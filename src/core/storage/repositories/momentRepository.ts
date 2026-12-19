@@ -86,8 +86,13 @@ const loadLegacyMoments = (fallback: Moment[]): StorageResult<Moment[]> => readA
 // fallback snapshot on IndexedDB failure and that fallback write reports
 // through the banner itself if it also fails. flushMoments (which retries
 // the retained snapshot, then the fallback) is the page-hide flush.
+// Identity clone: every enqueue argument is already a private copy
+// (saveMoments clones into cachedMoments, which is never exposed by
+// reference — load/initialize return clones — and never mutated in place),
+// so the writer's defensive clone would only duplicate that work. The
+// IndexedDB put still structured-clones at write time.
 const momentWriter = createLatestSnapshotWriter(
-  cloneMoments,
+  (moments: Moment[]) => moments,
   (snapshot) => readingAssetDb.saveMetadataValue(MOMENT_METADATA_KEY, snapshot),
   { key: MOMENT_METADATA_KEY, source: "indexeddb", notifyOnFailure: false, flushOnHide: false },
 );

@@ -2,7 +2,7 @@ import type { WorldBookEntry, WorldBookPosition } from "../types";
 import { loadWorldBookEntries } from "../core/storage/repositories/worldBookRepository";
 import { isWorldBookEntryVisible, type WorldBookReadContext } from "../domain/worldbook/worldBookVisibility";
 import { isWorldBookEntryForCharacter } from "../domain/worldbook/worldBookVisibility";
-import { normalizeWorldBookTriggerText, splitWorldBookKeywords, worldBookKeywordMatches } from "../domain/worldbook/worldBookTriggerScan";
+import { normalizeWorldBookTriggerText, splitWorldBookKeywords, worldBookNormalizedKeywordMatches } from "../domain/worldbook/worldBookTriggerScan";
 import { rankWorldBookVectorEntries } from "../domain/worldbook/worldBookVector";
 
 export const WORLD_BOOK_ENTRY_MAX_CHARS = 2400;
@@ -119,7 +119,7 @@ export function buildWorldBookSystemBlocks(
       // "keys" trigger
       const kwStr = entry.keywords || entry.title || "";
       const kws = splitWorldBookKeywords(kwStr);
-      if (kws.some((kw) => worldBookKeywordMatches(scanTextNormalized, kw))) {
+      if (kws.some((kw) => worldBookNormalizedKeywordMatches(scanTextNormalized, kw))) {
         isTriggered = true;
       }
     }

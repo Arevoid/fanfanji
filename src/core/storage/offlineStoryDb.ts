@@ -1,4 +1,4 @@
-import { SnapshotWriteGuard } from "./saveConflictGuard";
+import { SnapshotWriteGuard, expectedRowsSnapshot } from "./saveConflictGuard";
 import type { OfflineStory } from "../../types";
 import { canWriteMemoryStorage } from "./memoryWriterCoordination";
 import { storageKeys } from "./storageKeys";
@@ -104,7 +104,8 @@ export class OfflineStoryDB {
         const store = transaction.objectStore(this.storeName);
         store.clear();
         stories.forEach((story) => store.put(story));
-        this.guard.captureAfter(transaction,[this.storeName]);
+        this.guard.captureAfter(transaction,[this.storeName],
+          { [this.storeName]: expectedRowsSnapshot(stories, (story) => story.id) });
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error);
         transaction.onabort = () => reject(transaction.error);
@@ -140,7 +141,7 @@ export class OfflineStoryDB {
         const transaction = db.transaction(this.storeName, "readwrite");
         this.guard.protect(transaction,[this.storeName]);
         transaction.objectStore(this.storeName).clear();
-        this.guard.captureAfter(transaction,[this.storeName]);
+        this.guard.captureAfter(transaction,[this.storeName],{ [this.storeName]: "[]" });
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error);
         transaction.onabort = () => reject(transaction.error);
@@ -158,7 +159,7 @@ export class OfflineStoryDB {
         const transaction = db.transaction(this.storeName, "readwrite");
         this.guard.protect(transaction,[this.storeName]);
         transaction.objectStore(this.storeName).clear();
-        this.guard.captureAfter(transaction,[this.storeName]);
+        this.guard.captureAfter(transaction,[this.storeName],{ [this.storeName]: "[]" });
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error);
         transaction.onabort = () => reject(transaction.error);

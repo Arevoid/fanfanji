@@ -10,7 +10,7 @@ assert.equal(packageJson.scripts?.test, "tsx scripts/runAllTests.ts");
 assert.equal(packageJson.scripts?.check, "npm run install:check && npm run lint && npm test && npm run build && npm run release:check && npm run smoke:check && npm run security:check");
 assert.match(packageJson.scripts?.["install:check"] || "", /npm ci/);
 assert.match(runnerSource, /\.test\\\.\(\?:ts\|tsx\)\$/);
-assert.match(runnerSource, /spawnSync\(process\.execPath, \["--import", "tsx", testFile\]/);
+assert.match(runnerSource, /spawn\(process\.execPath, \["--import", "tsx", testFile\]/);
 assert.doesNotMatch(runnerSource, /powershell|npx(?:\.cmd)?|execSync|shell:\s*true/i);
 
 console.log("PASS cross-platform test runner and package release gate");

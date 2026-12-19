@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Camera, ChevronLeft, Heart, Image as ImageIcon, Languages, Loader2, MessageCircle, Plus, RefreshCw, Sparkles, X } from "lucide-react";
 import type { Character, Moment, MomentComment, MomentVisibility, UserSettings } from "../../types";
 import type { RelationshipNetworkPendingInteraction, RelationshipNetworkPendingMoment } from "../../domain/relationshipNetwork/relationshipNetworkTypes";
@@ -64,6 +64,8 @@ export const MomentsApp: React.FC<MomentsAppProps> = ({ moments, characters, set
   const [showPendingInteractions, setShowPendingInteractions] = useState(false);
   const [showPendingMoments, setShowPendingMoments] = useState(false);
   const [generatingMomentIds, setGeneratingMomentIds] = useState<Record<string, boolean>>({});
+  const [visibleCount, setVisibleCount] = useState(30);
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
 
   const filterCharacter = filterCharacterId ? characters.find((character) => character.id === filterCharacterId) : null;
   const profileName = feedProfile?.name?.trim() || settings.name;
@@ -72,6 +74,29 @@ export const MomentsApp: React.FC<MomentsAppProps> = ({ moments, characters, set
   const tabAvatar = filterCharacter ? filterCharacter.avatar : profileAvatar;
   const tabCover = filterCharacter ? filterCharacter.momentsCover || "https://images.unsplash.com/photo-1534447677768-be436bb09401?w=800&h=500&fit=crop" : settings.momentsCover || "https://images.unsplash.com/photo-1534447677768-be436bb09401?w=800&h=500&fit=crop";
   const visibleMoments = filterCharacterId ? moments.filter((moment) => moment.characterId === filterCharacterId) : moments;
+  const displayedMoments = visibleMoments.slice(0, visibleCount);
+  const hasMoreMoments = visibleCount < visibleMoments.length;
+
+  // Paginate the feed: render the first page only and grow it as the
+  // bottom sentinel approaches (button below is the no-IO fallback).
+  useEffect(() => {
+    setVisibleCount(30);
+  }, [filterCharacterId]);
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisibleCount((count) => count + 30);
+      }
+    }, { rootMargin: "300px" });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+    // Re-observe after each page grows (and when the sentinel first
+    // appears) so a still-visible sentinel immediately triggers the
+    // next page instead of stalling.
+  }, [visibleCount, hasMoreMoments]);
 
   const publish = (event: React.FormEvent) => {
     event.preventDefault();
@@ -239,7 +264,7 @@ export const MomentsApp: React.FC<MomentsAppProps> = ({ moments, characters, set
         {visibleMoments.length === 0 ? (
           <div className="text-center py-16 text-slate-400 text-xs">暂无动态，点击右上角相机发布第一条朋友圈吧！</div>
         ) : (
-          visibleMoments.map((moment) => {
+          displayedMoments.map((moment) => {
             const isRelationshipNetworkNpcMoment = Boolean(moment.relationshipNetworkNpcId);
             const character = !isRelationshipNetworkNpcMoment && moment.characterId
               ? characters.find((item) => item.id === resolveCanonicalCharacterId(moment.characterId!, characters))
@@ -269,7 +294,7 @@ export const MomentsApp: React.FC<MomentsAppProps> = ({ moments, characters, set
             const liked = isMomentLikedByIdentity(moment, feedProfile?.identityId, profileName);
             return (
               <div key={moment.id} className="py-5 first:pt-2 flex gap-3">
-                <img src={authorAvatar} alt="" className="w-10 h-10 rounded-[6px] object-cover bg-slate-50 shrink-0 border border-slate-100" />
+                <img src={authorAvatar} alt="" loading="lazy" decoding="async" className="w-10 h-10 rounded-[6px] object-cover bg-slate-50 shrink-0 border border-slate-100" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-3">
                     <h4 className="min-w-0 text-xs font-bold text-[#576b95] hover:underline cursor-pointer">{authorName}</h4>
@@ -300,7 +325,7 @@ export const MomentsApp: React.FC<MomentsAppProps> = ({ moments, characters, set
                   )}
                   {hasMomentPhoto && (
                     <div className="relative mt-2.5 inline-flex max-w-full rounded-lg overflow-hidden border border-slate-100 bg-slate-50 align-top">
-                      {moment.image ? <img src={moment.image} alt={moment.imageDescription || "朋友圈配图"} width={moment.imageWidth} height={moment.imageHeight} className="block h-auto w-auto max-w-[200px] max-h-52 object-contain rounded-lg" /> : moment.imageAssetId ? <StoredMomentImage assetId={moment.imageAssetId} alt={moment.imageDescription || "朋友圈配图"} width={moment.imageWidth} height={moment.imageHeight} /> : null}
+                      {moment.image ? <img src={moment.image} alt={moment.imageDescription || "朋友圈配图"} width={moment.imageWidth} height={moment.imageHeight} loading="lazy" decoding="async" className="block h-auto w-auto max-w-[200px] max-h-52 object-contain rounded-lg" /> : moment.imageAssetId ? <StoredMomentImage assetId={moment.imageAssetId} alt={moment.imageDescription || "朋友圈配图"} width={moment.imageWidth} height={moment.imageHeight} /> : null}
                       {momentImageAction}
                     </div>
                   )}
@@ -404,6 +429,13 @@ export const MomentsApp: React.FC<MomentsAppProps> = ({ moments, characters, set
               </div>
             );
           })
+        )}
+        {hasMoreMoments && (
+          <div ref={loadMoreSentinelRef} className="flex justify-center py-4">
+            <button type="button" onClick={() => setVisibleCount((count) => count + 30)} className="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-[11px] font-semibold text-slate-500 shadow-sm transition-colors hover:text-slate-700">
+              加载更多
+            </button>
+          </div>
         )}
       </div>
       {viewingAudience && (

@@ -1217,8 +1217,18 @@ export default function AppCharacterPhone({
     }
   }, []);
   useEffect(() => {
-    const timer = window.setInterval(() => setClockNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
+    // Status bar and dual-time widget only display to the minute; align to
+    // the minute boundary (same pattern as HomeScreenWidgets TimeWidget)
+    // instead of re-rendering the whole phone screen every second.
+    let interval: number | undefined;
+    const timeout = window.setTimeout(() => {
+      setClockNow(new Date());
+      interval = window.setInterval(() => setClockNow(new Date()), 60 * 1000);
+    }, 60 * 1000 - (Date.now() % (60 * 1000)) + 30);
+    return () => {
+      window.clearTimeout(timeout);
+      if (interval !== undefined) window.clearInterval(interval);
+    };
   }, []);
   useEffect(() => {
     if (previousIdentityIdRef.current === userIdentityId) return;
@@ -3905,6 +3915,7 @@ export default function AppCharacterPhone({
                 <StoredCharacterPhoneImage
                   assetId={selectedGallery.imageAssetId}
                   alt={selectedGallery.title}
+                  eager
                   className="max-h-[58vh] w-full rounded-2xl object-contain"
                   placeholderClassName="flex h-72 w-full items-center justify-center rounded-2xl bg-neutral-800 text-3xl text-white/50"
                 />
@@ -4051,7 +4062,7 @@ export default function AppCharacterPhone({
                         aria-label={`打开相册${item.title}`}
                       >
                         {getCharacterPhoneGalleryImageDataUrl(item) ? (
-                          <img src={getCharacterPhoneGalleryImageDataUrl(item)} alt={item.title} className="h-full w-full object-cover" />
+                          <img src={getCharacterPhoneGalleryImageDataUrl(item)} alt={item.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                         ) : item.imageAssetId ? (
                           <StoredCharacterPhoneImage
                             assetId={item.imageAssetId}

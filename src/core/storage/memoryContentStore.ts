@@ -13,6 +13,10 @@ const request = <T>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
 const complete = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onabort = tx.onerror = () => reject(tx.error || new Error("transaction_aborted")); });
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) => item && typeof item === "object" && !Array.isArray(item)
   ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+/** Raw-string equality is the common case (deterministic decode); only fall
+ * back to canonical comparison when key order or formatting may differ. */
+const sameCanonicalJson = (left: string, right: string): boolean =>
+  left === right || canonical(JSON.parse(left)) === canonical(JSON.parse(right));
 
 export function applyLegacyMemoryJournal(source: Map<string, string>, raw: string | null): void {
   if (!raw) return;
@@ -138,7 +142,7 @@ export class MemoryContentStore {
           const current = dataset ? decode(dataset,rows) : undefined;
           const before = this.committed.get(key);
           if ((current === undefined) !== (before === undefined)
-            || current !== undefined && before !== undefined && canonical(JSON.parse(current)) !== canonical(JSON.parse(before))) {
+            || current !== undefined && before !== undefined && !sameCanonicalJson(current, before)) {
             tx.abort(); await done.catch(() => {});
             this.cache = new Map(this.committed); this.pending.clear(); this.retainedBatch = undefined;
             reportSaveConflict(key);
@@ -195,7 +199,7 @@ export class MemoryContentStore {
         request(datasets.getAll()) as Promise<Dataset[]>, request(records.getAll()) as Promise<ContentRow[]>,
       ]);
       const verified = new Map(verifiedDatasets.map(dataset => [dataset.key, decode(dataset, verifiedRows.filter(row => row.dataset === dataset.key))]));
-      if (!verifySource() || !this.allowed() || [...source].some(([key, raw]) => !verified.has(key) || canonical(JSON.parse(verified.get(key)!)) !== canonical(JSON.parse(raw))))
+      if (!verifySource() || !this.allowed() || [...source].some(([key, raw]) => !verified.has(key) || !sameCanonicalJson(verified.get(key)!, raw)))
         throw new Error("Migration verification failed");
       tx.objectStore(META).put({version:1,at:Date.now()},"active");
       await done;
@@ -240,7 +244,7 @@ export class MemoryContentStore {
         const verifyTx = this.db.transaction([RECORDS, DATASETS], "readonly");
         const [verifiedDatasets, verifiedRows] = await Promise.all([request(verifyTx.objectStore(DATASETS).getAll()) as Promise<Dataset[]>, request(verifyTx.objectStore(RECORDS).getAll()) as Promise<ContentRow[]>]);
         const verified = new Map(verifiedDatasets.map(dataset => [dataset.key, decode(dataset, verifiedRows.filter(row => row.dataset === dataset.key))]));
-        for (const [key, raw] of source) if (!verified.has(key) || canonical(JSON.parse(verified.get(key)!)) !== canonical(JSON.parse(raw))) return this.fail(key, "verification");
+        for (const [key, raw] of source) if (!verified.has(key) || !sameCanonicalJson(verified.get(key)!, raw)) return this.fail(key, "verification");
         if ([...originals].some(([key, raw]) => input.legacy.getItem(key) !== raw) || input.legacy.getItem(LEGACY_MEMORY_TRANSACTION_KEY) !== journalRaw) return this.fail("legacy_changed", "verification");
         if (!this.allowed()) return this.fail("writer", "verification");
         const markerTx = this.db.transaction(META, "readwrite"), done = complete(markerTx);

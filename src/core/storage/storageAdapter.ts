@@ -196,7 +196,6 @@ export function writeJson<T>(key: string, value: T, options?: StorageWriteOption
       console.warn(`[storage] Refused to write non-serializable JSON to "${key}".`);
       return { success: false, error: "serialize" };
     }
-    JSON.parse(serialized);
     return writeString(key, encodeJsonStorageText(key, serialized), routedOptions);
   } catch (error) {
     console.warn(`[storage] Failed to serialize "${key}".`, error);

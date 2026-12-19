@@ -1,4 +1,4 @@
-import { SnapshotWriteGuard } from "./saveConflictGuard";
+import { SnapshotWriteGuard, compareIdbStringKeys } from "./saveConflictGuard";
 import type { Message } from "../../types";
 import { canWriteMemoryStorage } from "./memoryWriterCoordination";
 import { storageKeys } from "./storageKeys";
@@ -49,6 +49,17 @@ function toEntries(messages: readonly Message[]): MessageEntryRecord[] {
   }));
 }
 
+/** Whole-store snapshot JSON in IndexedDB key order, assembled from cached
+ * per-entry serializations so the guard never reads the store back. */
+function snapshotJson(jsonByRecordId: ReadonlyMap<string, string>): string {
+  const ordered = [...jsonByRecordId.entries()].sort(([left], [right]) => compareIdbStringKeys(left, right));
+  return `[${ordered.map(([, json]) => json).join(",")}]`;
+}
+
+function entryJsonByRecordId(entries: readonly MessageEntryRecord[]): Map<string, string> {
+  return new Map(entries.map((entry) => [entry.recordId, JSON.stringify(entry)]));
+}
+
 function fromEntries(entries: readonly MessageEntryRecord[]): Message[] {
   return [...entries]
     .sort((left, right) => left.position - right.position)
@@ -60,6 +71,10 @@ export class MessageEntryDB {
   private db: IDBDatabase | null = null;
   private writeQueue: Promise<void> = Promise.resolve();
   private persistedEntries: MessageEntryRecord[] | null = null;
+  /** Serialized form of persistedEntries, built lazily on the first diff and
+   * then maintained per save so unchanged entries are never re-stringified.
+   * Null means "not built for the current persistedEntries". */
+  private persistedEntryJson: Map<string, string> | null = null;
 
   private async init(): Promise<IDBDatabase> {
     if (this.db) return this.db;
@@ -116,6 +131,7 @@ export class MessageEntryDB {
       request.onerror = () => reject(request.error);
     });
     this.persistedEntries = entries;
+    this.persistedEntryJson = null;
     this.guard.capture(MESSAGE_ENTRY_STORE_NAME, entries);
     return fromEntries(entries);
   }
@@ -176,14 +192,20 @@ export class MessageEntryDB {
   async replaceAll(messages: readonly Message[]): Promise<void> {
     const entries = toEntries(messages);
     await this.enqueue((database) => new Promise<void>((resolve, reject) => {
+      // A non-JSON-serializable entry keeps the read-back capture instead of
+      // failing a write IndexedDB itself would accept.
+      let nextJson: Map<string, string> | null = null;
+      try { nextJson = entryJsonByRecordId(entries); } catch { nextJson = null; }
       const transaction = database.transaction(MESSAGE_ENTRY_STORE_NAME, "readwrite");
       this.guard.protect(transaction, [MESSAGE_ENTRY_STORE_NAME]);
       const store = transaction.objectStore(MESSAGE_ENTRY_STORE_NAME);
       store.clear();
       entries.forEach((entry) => store.put(entry));
-      this.guard.captureAfter(transaction, [MESSAGE_ENTRY_STORE_NAME]);
+      this.guard.captureAfter(transaction, [MESSAGE_ENTRY_STORE_NAME],
+        nextJson ? { [MESSAGE_ENTRY_STORE_NAME]: snapshotJson(nextJson) } : undefined);
       transaction.oncomplete = () => {
         this.persistedEntries = entries;
+        this.persistedEntryJson = nextJson;
         resolve();
       };
       transaction.onerror = () => reject(transaction.error);
@@ -194,21 +216,25 @@ export class MessageEntryDB {
   async saveSnapshot(messages: readonly Message[]): Promise<void> {
     const entries = toEntries(messages);
     await this.enqueue((database) => new Promise<void>((resolve, reject) => {
-      const previous = new Map((this.persistedEntries || []).map((entry) => [entry.recordId, entry]));
-      const nextIds = new Set(entries.map((entry) => entry.recordId));
+      // Only the new entries are stringified; the persisted side reuses the
+      // cached serializations (built once here after a load).
+      const previousJson = this.persistedEntryJson
+        ?? entryJsonByRecordId(this.persistedEntries || []);
+      const nextJson = entryJsonByRecordId(entries);
       const transaction = database.transaction(MESSAGE_ENTRY_STORE_NAME, "readwrite");
       this.guard.protect(transaction, [MESSAGE_ENTRY_STORE_NAME]);
       const store = transaction.objectStore(MESSAGE_ENTRY_STORE_NAME);
-      previous.forEach((entry, recordId) => {
-        if (!nextIds.has(recordId)) store.delete(recordId);
+      previousJson.forEach((_json, recordId) => {
+        if (!nextJson.has(recordId)) store.delete(recordId);
       });
       entries.forEach((entry) => {
-        const old = previous.get(entry.recordId);
-        if (!old || JSON.stringify(old) !== JSON.stringify(entry)) store.put(entry);
+        if (previousJson.get(entry.recordId) !== nextJson.get(entry.recordId)) store.put(entry);
       });
-      this.guard.captureAfter(transaction, [MESSAGE_ENTRY_STORE_NAME]);
+      this.guard.captureAfter(transaction, [MESSAGE_ENTRY_STORE_NAME],
+        { [MESSAGE_ENTRY_STORE_NAME]: snapshotJson(nextJson) });
       transaction.oncomplete = () => {
         this.persistedEntries = entries;
+        this.persistedEntryJson = nextJson;
         resolve();
       };
       transaction.onerror = () => reject(transaction.error);
@@ -225,9 +251,11 @@ export class MessageEntryDB {
       const transaction = database.transaction(MESSAGE_ENTRY_STORE_NAME, "readwrite");
       this.guard.protect(transaction, [MESSAGE_ENTRY_STORE_NAME]);
       transaction.objectStore(MESSAGE_ENTRY_STORE_NAME).clear();
-      this.guard.captureAfter(transaction, [MESSAGE_ENTRY_STORE_NAME]);
+      this.guard.captureAfter(transaction, [MESSAGE_ENTRY_STORE_NAME],
+        { [MESSAGE_ENTRY_STORE_NAME]: "[]" });
       transaction.oncomplete = () => {
         this.persistedEntries = [];
+        this.persistedEntryJson = new Map();
         resolve();
       };
       transaction.onerror = () => reject(transaction.error);

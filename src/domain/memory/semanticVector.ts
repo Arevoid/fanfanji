@@ -30,9 +30,9 @@ const hashToken = (token: string): number => {
   return hash >>> 0;
 };
 
-export function buildSemanticVector(text: string): number[] {
+export function buildSemanticVectorFromTokens(tokens: readonly string[]): number[] {
   const vector = Array.from({ length: MEMORY_VECTOR_DIMENSIONS }, () => 0);
-  tokenizeMemoryText(text).forEach((token) => {
+  tokens.forEach((token) => {
     const hash = hashToken(token);
     const bucket = hash % MEMORY_VECTOR_DIMENSIONS;
     const sign = (hash & 1) === 0 ? 1 : -1;
@@ -40,6 +40,10 @@ export function buildSemanticVector(text: string): number[] {
   });
   const magnitude = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
   return magnitude > 0 ? vector.map((value) => value / magnitude) : vector;
+}
+
+export function buildSemanticVector(text: string): number[] {
+  return buildSemanticVectorFromTokens(tokenizeMemoryText(text));
 }
 
 export function cosineSimilarity(left: readonly number[], right: readonly number[]): number {

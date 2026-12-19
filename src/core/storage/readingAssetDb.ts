@@ -1,4 +1,4 @@
-import { KeyWriteGuard } from "./saveConflictGuard";
+import { KeyWriteGuard, expectedValueSnapshot } from "./saveConflictGuard";
 import type { ReadingBookAsset, ReadingStore } from "../../domain/reading/types";
 import { canWriteMemoryStorage } from "./memoryWriterCoordination";
 import { storageKeys } from "./storageKeys";
@@ -201,7 +201,7 @@ export class ReadingAssetDB {
       const transaction = database.transaction(METADATA_STORE, "readwrite");
       this.metadataGuard.protect(transaction,METADATA_STORE,key);
       transaction.objectStore(METADATA_STORE).put(value, key);
-      this.metadataGuard.captureAfter(transaction,METADATA_STORE,key);
+      this.metadataGuard.captureAfter(transaction,METADATA_STORE,key,expectedValueSnapshot(value));
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
@@ -230,7 +230,7 @@ export class ReadingAssetDB {
       const transaction = database.transaction(METADATA_STORE, "readwrite");
       this.metadataGuard.protect(transaction,METADATA_STORE,key);
       transaction.objectStore(METADATA_STORE).delete(key);
-      this.metadataGuard.captureAfter(transaction,METADATA_STORE,key);
+      this.metadataGuard.captureAfter(transaction,METADATA_STORE,key,"undefined");
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);

@@ -1,4 +1,4 @@
-import { SnapshotWriteGuard } from "./saveConflictGuard";
+import { SnapshotWriteGuard, expectedRowsSnapshot } from "./saveConflictGuard";
 import type { Message, OfflineStory } from "../../types";
 import { canWriteMemoryStorage } from "./memoryWriterCoordination";
 import { storageKeys } from "./storageKeys";
@@ -125,11 +125,14 @@ export class OfflineStoryEntryDB {
       const messageStore = transaction.objectStore(OFFLINE_STORY_MESSAGE_STORE_NAME);
       metadataStore.clear();
       messageStore.clear();
-      stories.forEach((story, position) => {
-        metadataStore.put(toMetadata(story, position));
-        toMessageEntries(story).forEach((entry) => messageStore.put(entry));
+      const metadata = stories.map((story, position) => toMetadata(story, position));
+      const messageEntries = stories.flatMap((story) => toMessageEntries(story));
+      metadata.forEach((record) => metadataStore.put(record));
+      messageEntries.forEach((entry) => messageStore.put(entry));
+      this.guard.captureAfter(transaction, [OFFLINE_STORY_METADATA_STORE_NAME, OFFLINE_STORY_MESSAGE_STORE_NAME], {
+        [OFFLINE_STORY_METADATA_STORE_NAME]: expectedRowsSnapshot(metadata, (record) => record.id),
+        [OFFLINE_STORY_MESSAGE_STORE_NAME]: expectedRowsSnapshot(messageEntries, (entry) => entry.recordId),
       });
-      this.guard.captureAfter(transaction, [OFFLINE_STORY_METADATA_STORE_NAME, OFFLINE_STORY_MESSAGE_STORE_NAME]);
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
@@ -197,7 +200,10 @@ export class OfflineStoryEntryDB {
       this.guard.protect(transaction, [OFFLINE_STORY_METADATA_STORE_NAME, OFFLINE_STORY_MESSAGE_STORE_NAME]);
       transaction.objectStore(OFFLINE_STORY_METADATA_STORE_NAME).clear();
       transaction.objectStore(OFFLINE_STORY_MESSAGE_STORE_NAME).clear();
-      this.guard.captureAfter(transaction, [OFFLINE_STORY_METADATA_STORE_NAME, OFFLINE_STORY_MESSAGE_STORE_NAME]);
+      this.guard.captureAfter(transaction, [OFFLINE_STORY_METADATA_STORE_NAME, OFFLINE_STORY_MESSAGE_STORE_NAME], {
+        [OFFLINE_STORY_METADATA_STORE_NAME]: "[]",
+        [OFFLINE_STORY_MESSAGE_STORE_NAME]: "[]",
+      });
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);

@@ -1,4 +1,4 @@
-export const COMMON_APP_PRELOAD_ORDER = ["chat", "offline", "archives", "worldbook", "relationship-network", "forum", "reading"] as const;
+export const COMMON_APP_PRELOAD_ORDER = ["chat", "archives", "worldbook"] as const;
 
 /** Share the exact import promise between pointer intent, idle work and rendering. */
 export function cachedModule<T>(load: () => Promise<T>): () => Promise<T> {

@@ -29,8 +29,18 @@ export default function StatusBar({
       setTime(`${hours}:${minutes}`);
     };
     updateClock();
-    const timer = setInterval(updateClock, 1000);
-    return () => clearInterval(timer);
+    // Display only goes to the minute; align to the minute boundary
+    // (same pattern as HomeScreenWidgets TimeWidget) instead of ticking
+    // every second.
+    let interval: number | undefined;
+    const timeout = window.setTimeout(() => {
+      updateClock();
+      interval = window.setInterval(updateClock, 60 * 1000);
+    }, 60 * 1000 - (Date.now() % (60 * 1000)) + 30);
+    return () => {
+      window.clearTimeout(timeout);
+      if (interval !== undefined) window.clearInterval(interval);
+    };
   }, []);
 
   useEffect(() => {

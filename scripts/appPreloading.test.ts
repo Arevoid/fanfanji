@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cachedModule, COMMON_APP_PRELOAD_ORDER, startAppPreloading } from "../src/features/home/appPreloading";
-assert.deepEqual(COMMON_APP_PRELOAD_ORDER, ["chat","offline","archives","worldbook","relationship-network","forum","reading"]);
+assert.deepEqual(COMMON_APP_PRELOAD_ORDER, ["chat","archives","worldbook"]);
 let calls = 0;
 let complete!: (value:string) => void;
 const module = cachedModule(() => { calls++; return new Promise<string>(resolve => complete=resolve); });
@@ -21,6 +21,6 @@ const runner = startAppPreloading({
 });
 jobs.shift()!(); assert.deepEqual(loaded,["chat"]); assert.equal(jobs.length,0,"only one background import at a time");
 allowed=false;release();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(jobs.length,0);
-allowed=true;runner.wake();jobs.shift()!();await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(loaded,["chat","offline"]);
+allowed=true;runner.wake();jobs.shift()!();await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(loaded,["chat","archives"]);
 runner.stop();assert.equal(jobs.length,0);runner.wake();assert.equal(jobs.length,0,"unmounted scheduler cannot start another job");
 console.log("PASS ordered idle preload, pause/resume, cancellation and shared module imports");

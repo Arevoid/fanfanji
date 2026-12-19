@@ -125,12 +125,16 @@ export default function AppMemory({
 }: AppMemoryProps) {
   const [, refreshStoredMemory] = useState(0);
   useEffect(() => {
+    // Keep-alive mounts this app hidden; only poll/listen while visible and
+    // refresh once on becoming active so the data is just as fresh on show.
+    if (!isActive) return;
     const refresh = () => refreshStoredMemory((value) => value + 1);
+    refresh();
     const timer = window.setInterval(refresh, 30_000);
     window.addEventListener("focus", refresh);
     document.addEventListener("fanfanji:memory-data-updated",refresh);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh);document.removeEventListener("fanfanji:memory-data-updated",refresh); };
-  }, []);
+  }, [isActive]);
   const identityScope = createIdentityScope(activeIdentityId, identities);
   const displayCharacters = characters.filter((character) => !character.isGroupChat && !character.isContactInstance);
   const normalizeCharacterId = (characterId: string) => resolveCanonicalCharacterId(characterId, characters);

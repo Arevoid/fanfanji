@@ -748,13 +748,15 @@ export default function App() {
   useEffect(() => {
     if (!settingsOverlaysReady) return;
     const connection = (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean; effectiveType?: string } }).connection;
-    const idleWindow = window as Window & { requestIdleCallback?: (work: () => void, options: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const idleWindow = window as Window & { requestIdleCallback?: (work: () => void, options?: { timeout?: number }) => number; cancelIdleCallback?: (id: number) => void };
     const preloader = startAppPreloading({
       order: IDLE_PRELOAD_APP_IDS,
       load: id => APP_LOADERS[id]?.() || Promise.resolve(),
       allowed: () => !desktopInteractionRef.current && document.visibilityState !== "hidden" && navigator.onLine !== false && !connection?.saveData && !/^(slow-2g|2g|3g)$/.test(connection?.effectiveType || ""),
       schedule: work => {
-        if (idleWindow.requestIdleCallback) { const id = idleWindow.requestIdleCallback(work, {timeout:4000}); return () => idleWindow.cancelIdleCallback?.(id); }
+        // No timeout: preload only in genuinely idle time, never force it
+        // into a busy main thread (pointerdown preload covers intent).
+        if (idleWindow.requestIdleCallback) { const id = idleWindow.requestIdleCallback(work); return () => idleWindow.cancelIdleCallback?.(id); }
         const id = window.setTimeout(work, 600); return () => window.clearTimeout(id);
       },
     });
@@ -5366,6 +5368,7 @@ export default function App() {
                                         style={explicitGridStyle}
                                         onPointerDown={(e) => {
                                           if (isEditingHomeScreen) e.preventDefault();
+                                          else preloadApp(item.id);
                                           handleItemPointerDown(e, item);
                                         }}
                                         onClick={(event) => handleItemClick(item, event.currentTarget)}

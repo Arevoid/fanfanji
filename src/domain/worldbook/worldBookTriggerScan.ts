@@ -29,8 +29,14 @@ export function splitWorldBookKeywords(value: string): string[] {
     .filter(Boolean);
 }
 
-export function worldBookKeywordMatches(scanText: string, keyword: string): boolean {
-  const normalizedText = normalizeWorldBookTriggerText(scanText);
-  const normalizedKeyword = normalizeWorldBookTriggerText(keyword);
+/** Match when both inputs already went through normalizeWorldBookTriggerText. */
+export function worldBookNormalizedKeywordMatches(normalizedText: string, normalizedKeyword: string): boolean {
   return Boolean(normalizedKeyword && normalizedText.includes(normalizedKeyword));
+}
+
+export function worldBookKeywordMatches(scanText: string, keyword: string): boolean {
+  return worldBookNormalizedKeywordMatches(
+    normalizeWorldBookTriggerText(scanText),
+    normalizeWorldBookTriggerText(keyword),
+  );
 }

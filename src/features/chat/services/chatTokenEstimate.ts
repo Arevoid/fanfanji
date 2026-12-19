@@ -86,16 +86,19 @@ export function estimateChatTokens(input: {
   ].filter(Boolean).join("\n");
   const historyText = input.messages.slice(-input.contextLimit).map((message) => message.content).join("\n");
   const historyTextLength = historyText.length;
-  const activeMemories = input.memories.filter((memory) =>
+  const retrievalText = input.retrievalText?.trim();
+  // A non-empty retrieval projection already is the memory text; scanning the
+  // full memory list only to discard the result is wasted work on every call.
+  const memoryText = retrievalText || input.memories.filter((memory) =>
     memory.characterId === character.id
     && (input.relationId ? memory.relationId === input.relationId : Boolean(input.isGroupChat) && !memory.relationId)
     && (!input.userIdentityId || !memory.userIdentityId || memory.userIdentityId === input.userIdentityId)
     && !memory.sourceKnowledgeClaimIds?.length,
-  );
-  // Match the count-only direct-chat policy; a character cap here would make
-  // the cost preview under-report long selected memories.
-  const selectedMemories = activeMemories.slice(0, input.recallCount ?? 5);
-  const memoryText = input.retrievalText?.trim() || selectedMemories.map((memory) => memory.content).join("\n");
+  )
+    // Match the count-only direct-chat policy; a character cap here would make
+    // the cost preview under-report long selected memories.
+    .slice(0, input.recallCount ?? 5)
+    .map((memory) => memory.content).join("\n");
   const contextText = [historyText, input.currentMessageText || ""].filter(Boolean).join("\n");
   const tokenEstimate = estimatePromptTextTokens([
     "[prompt envelope]",

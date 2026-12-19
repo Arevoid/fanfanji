@@ -247,10 +247,10 @@ import { appendMomentTopicRecord, loadMomentTopicRecords } from "../core/storage
 import { appendProactiveTopicRecord, loadProactiveTopicRecords, removeProactiveTopicsForRelations } from "../core/storage/repositories/proactiveTopicRepository";
 import { imageAssetDb } from "../utils/imageAssetDb";
 import { loadImageGenerationRecords, removeImageGenerationRecordsByRelation, saveImageGenerationRecords } from "../core/storage/repositories/imageGenerationRepository";
-import { commitForumMutation, loadForumActivityTasks, loadForumActorStates, loadForumGenerationTasks, loadForumReplies, loadForumShares, loadForumThreads } from "../core/storage/repositories/forumRepository";
+import { commitForumMutation, loadForumActivityTasks, loadForumActorStates, loadForumGenerationTasks, loadForumReplies, loadForumShares, loadForumThreads, subscribeForumState } from "../core/storage/repositories/forumRepository";
 import { removeForumSharesByRelation, unlinkForumPrivateAuthorByRelation } from "../domain/forum/forumShare";
 import { removeForumGenerationTasksByRelation } from "../domain/forum/forumGenerationGuard";
-import { loadDiaryEntries, loadDiaryGenerationTasks, loadDiaryShares, loadDiaryTranslations, saveDiaryEntries, saveDiaryGenerationTasks, saveDiaryShares, saveDiaryTranslations } from "../core/storage/repositories/diaryRepository";
+import { loadDiaryEntries, loadDiaryGenerationTasks, loadDiaryShares, loadDiaryTranslations, saveDiaryEntries, saveDiaryGenerationTasks, saveDiaryShares, saveDiaryTranslations, subscribeDiaryState } from "../core/storage/repositories/diaryRepository";
 import { maybeGenerateDiaryAfterChat } from "../features/diary/services/diaryGenerationService";
 import { cleanupDiaryForRelations } from "../domain/diary/diaryCleanup";
 import { useProactiveChatScheduler } from "../features/chat/hooks/useProactiveChatScheduler";
@@ -1242,10 +1242,40 @@ export default function AppChat({
     relationship: activeRelationship,
     isGroupChat: Boolean(activeCharacter?.isGroupChat),
   });
-  const forumSharesForCurrentIdentity = loadForumShares().value.filter((share) =>
-    share.ownerIdentityId === activeIdentityId);
-  const diarySharesForCurrentIdentity = loadDiaryShares().value.filter((share) =>
-    share.ownerIdentityId === activeIdentityId);
+  // Shares are read once and refreshed through the repository subscriptions
+  // (same pattern as AppDiary) instead of re-parsing storage on every render.
+  // The equality guard keeps unrelated forum/diary writes from re-rendering
+  // the whole chat when the shares themselves did not change.
+  const [forumShares, setForumShares] = useState(() => loadForumShares().value);
+  const [diaryShares, setDiaryShares] = useState(() => loadDiaryShares().value);
+  useEffect(() => subscribeForumState(() => {
+    const next = loadForumShares().value;
+    setForumShares((previous) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+  }), []);
+  useEffect(() => subscribeDiaryState(() => {
+    const next = loadDiaryShares().value;
+    setDiaryShares((previous) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+  }), []);
+  // Message rows look shares up by the full identity tuple the old linear
+  // find() matched on; first record wins, exactly as find() behaved.
+  const forumShareByMessageKey = useMemo(() => {
+    const byKey = new Map<string, (typeof forumShares)[number]>();
+    for (const share of forumShares) {
+      if (share.ownerIdentityId !== activeIdentityId) continue;
+      const key = JSON.stringify([share.id, share.sourceMessageId, share.targetRelationId, share.conversationId]);
+      if (!byKey.has(key)) byKey.set(key, share);
+    }
+    return byKey;
+  }, [forumShares, activeIdentityId]);
+  const diaryShareByMessageKey = useMemo(() => {
+    const byKey = new Map<string, (typeof diaryShares)[number]>();
+    for (const share of diaryShares) {
+      if (share.ownerIdentityId !== activeIdentityId) continue;
+      const key = JSON.stringify([share.id, share.messageId, share.targetRelationId, share.conversationId]);
+      if (!byKey.has(key)) byKey.set(key, share);
+    }
+    return byKey;
+  }, [diaryShares, activeIdentityId]);
   // Old records may contain model-facing scheduling metadata. The projection
   // hook removes it only from the rendered timeline, retaining source history.
   const getPendingOfflineHandoff = (): OfflineStory | undefined => recoverPendingOfflineHandoff({
@@ -1307,10 +1337,15 @@ export default function AppChat({
   useEffect(() => { const refresh = () => setTimelineEvidenceRevision(value => value + 1);
     window.addEventListener("fanfanji:memory-evidence-updated", refresh);
     return () => window.removeEventListener("fanfanji:memory-evidence-updated", refresh); }, []);
-  const getOfflineTimelineStoriesBetween = useMemo(() => createOfflineTimelineLookup({
-    relationId: activeRelationship?.id, isGroup: Boolean(activeCharacter?.isGroupChat), offlineStories,
-    memories: memories || [], summaries: loadConversationSummaries().value,
-  }), [activeRelationship?.id, activeCharacter?.isGroupChat, offlineStories, memories, timelineEvidenceRevision, currentChatMessages]);
+  const getOfflineTimelineStoriesBetween = useMemo(() => {
+    // Load summaries inside the memo callback so storage is only re-read
+    // when a dependency below actually changes, not on every render.
+    const summaries = loadConversationSummaries().value;
+    return createOfflineTimelineLookup({
+      relationId: activeRelationship?.id, isGroup: Boolean(activeCharacter?.isGroupChat), offlineStories,
+      memories: memories || [], summaries,
+    });
+  }, [activeRelationship?.id, activeCharacter?.isGroupChat, offlineStories, memories, timelineEvidenceRevision, currentChatMessages]);
   const activeStylePreset = resolveActiveChatStylePreset(
     activeCharacter?.chatStylePreset,
     settings.globalChatStylePreset,
@@ -2050,52 +2085,72 @@ export default function AppChat({
     longTermMemoryLimit: number;
   }) | null>(null);
   const tokenEstimateScopeKey = `${activeCharacter?.id || ""}:${activeRelationship?.id || "group"}`;
-  const estimatedLongTermPrompt = React.useMemo(() => {
-    if (!activeCharacter || activeCharacter.isGroupChat) return "";
-    const recallLimit = resolveChatLongTermMemoryLimit(draftRetrievalHistoryLimit);
-    const previewPromptedMessages = currentChatMessages.slice(-resolveChatContextMemoryLimit(draftContextMemoryLimit));
-    const latestUserMessage = [...currentChatMessages].reverse().find((message) => message.sender === "user");
-    const queryText = [
-      latestUserMessage?.content || "",
-      ...currentChatMessages.slice(-2).map((message) => message.content),
-    ].filter(Boolean).join("\n");
-    const truthRetrieval = activeRelationship
-      ? contributeDirectReplyTruthContext({
-        scope: {
-          relationId: activeRelationship.id,
-          characterId: activeRelationship.characterId,
-          userIdentityId: activeRelationship.userIdentityId,
-          conversationId: activeRelationship.conversationId,
-        },
-        queryText,
-        limit: recallLimit,
-        unboundedMemory: true,
-        alreadyPromptedMessageIds: previewPromptedMessages.map((message) => message.id),
-        alreadyPromptedTexts: previewPromptedMessages.map((message) => serializeMessageContentForPrompt(message, {
-          mode: "history",
-          userName: activeIdentityName,
-          characterName: activeCharacter.name,
-        })),
-        claims: loadKnowledgeClaims().value,
-        summaries: loadConversationSummaries().value,
-        corrections: loadBehaviorCorrections().value,
-      })
-      : undefined;
-    const truthPrompt = truthRetrieval ? formatTruthRetrievalForPrompt(truthRetrieval) : "";
-    return truthPrompt;
-  }, [activeCharacter, activeIdentityName, activeRelationship, currentChatMessages, draftContextMemoryLimit, draftRetrievalHistoryLimit, memories]);
-  const estimatedTokens = React.useMemo(() => estimateChatTokens({
-    character: activeCharacter,
-    relationshipCompressedMemory: activeRelationship?.compressedMemory,
-    messages: currentChatMessages,
-    contextLimit: resolveChatContextMemoryLimit(draftContextMemoryLimit),
-    memories: memories || [],
-    relationId: activeRelationship?.id,
-    userIdentityId: activeRelationship?.userIdentityId,
-    isGroupChat: activeCharacter?.isGroupChat,
-    recallCount: resolveChatLongTermMemoryLimit(draftRetrievalHistoryLimit),
-    retrievalText: estimatedLongTermPrompt || undefined,
-  }), [draftContextMemoryLimit, draftRetrievalHistoryLimit, activeCharacter, activeRelationship?.compressedMemory, activeRelationship?.id, currentChatMessages, estimatedLongTermPrompt, memories]);
+  // The token preview is only visible inside the memory settings section,
+  // so gate the (truth-retrieval + estimate) work on that panel being open
+  // and debounce it while open: slider drags and incoming messages keep
+  // showing the previous value instead of recomputing on every render.
+  const isMemorySettingsVisible = isShowingCardModal && advancedSettingsSection === "memory";
+  const [estimatedTokens, setEstimatedTokens] = React.useState<ChatTokenEstimate>(
+    { total: 0, context: 0, retrieval: 0, persona: 0 },
+  );
+  React.useEffect(() => {
+    if (!isMemorySettingsVisible) return;
+    const timer = window.setTimeout(() => {
+      const estimatedLongTermPrompt = (() => {
+        if (!activeCharacter || activeCharacter.isGroupChat) return "";
+        const recallLimit = resolveChatLongTermMemoryLimit(draftRetrievalHistoryLimit);
+        const previewPromptedMessages = currentChatMessages.slice(-resolveChatContextMemoryLimit(draftContextMemoryLimit));
+        // Scan backwards in place instead of copying + reversing the history.
+        let latestUserMessage: (typeof currentChatMessages)[number] | undefined;
+        for (let index = currentChatMessages.length - 1; index >= 0; index -= 1) {
+          if (currentChatMessages[index].sender === "user") {
+            latestUserMessage = currentChatMessages[index];
+            break;
+          }
+        }
+        const queryText = [
+          latestUserMessage?.content || "",
+          ...currentChatMessages.slice(-2).map((message) => message.content),
+        ].filter(Boolean).join("\n");
+        const truthRetrieval = activeRelationship
+          ? contributeDirectReplyTruthContext({
+            scope: {
+              relationId: activeRelationship.id,
+              characterId: activeRelationship.characterId,
+              userIdentityId: activeRelationship.userIdentityId,
+              conversationId: activeRelationship.conversationId,
+            },
+            queryText,
+            limit: recallLimit,
+            unboundedMemory: true,
+            alreadyPromptedMessageIds: previewPromptedMessages.map((message) => message.id),
+            alreadyPromptedTexts: previewPromptedMessages.map((message) => serializeMessageContentForPrompt(message, {
+              mode: "history",
+              userName: activeIdentityName,
+              characterName: activeCharacter.name,
+            })),
+            claims: loadKnowledgeClaims().value,
+            summaries: loadConversationSummaries().value,
+            corrections: loadBehaviorCorrections().value,
+          })
+          : undefined;
+        return truthRetrieval ? formatTruthRetrievalForPrompt(truthRetrieval) : "";
+      })();
+      setEstimatedTokens(estimateChatTokens({
+        character: activeCharacter,
+        relationshipCompressedMemory: activeRelationship?.compressedMemory,
+        messages: currentChatMessages,
+        contextLimit: resolveChatContextMemoryLimit(draftContextMemoryLimit),
+        memories: memories || [],
+        relationId: activeRelationship?.id,
+        userIdentityId: activeRelationship?.userIdentityId,
+        isGroupChat: activeCharacter?.isGroupChat,
+        recallCount: resolveChatLongTermMemoryLimit(draftRetrievalHistoryLimit),
+        retrievalText: estimatedLongTermPrompt || undefined,
+      }));
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [isMemorySettingsVisible, activeCharacter, activeIdentityName, activeRelationship, currentChatMessages, draftContextMemoryLimit, draftRetrievalHistoryLimit, memories]);
   const isShowingLastChatRequestEstimate = Boolean(lastChatRequestEstimate
     && lastChatRequestEstimate.scopeKey === tokenEstimateScopeKey
     && lastChatRequestEstimate.contextLimit === resolveChatContextMemoryLimit(activeCharacter?.contextMemoryLimit ?? draftContextMemoryLimit)
@@ -7487,6 +7542,11 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
 
   const callOverlayTarget = typeof document !== "undefined" ? document.querySelector<HTMLElement>("[data-call-overlay-host]") : null;
 
+  // Read once per render instead of once per message row below.
+  const isActiveOfflineStoryActive = activeChatCharId
+    ? isOfflineStoryActiveFor(activeChatCharId)
+    : false;
+
   return (
     <div className="flex min-h-0 flex-col h-full bg-[var(--app-bg)] text-[var(--text-primary)] font-sans select-none overflow-hidden relative" data-chat-shell>
       <InnerVoiceModal
@@ -9820,7 +9880,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
               // live channel. Keep their avatars visible instead of treating them as
               // one collapsed story paragraph.
               const shouldCollapse = settings.collapseConsecutiveAvatars !== false
-                && !isOfflineStoryActiveFor(activeChatCharId);
+                && !isActiveOfflineStoryActive;
               const isConsecutivePrev = hasPreviousInGroup;
               // Security-awareness messages are a distinct incoming event even
               // when they follow another character bubble. Keep the character
@@ -9915,14 +9975,10 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
                     <div className={`bubble-deco-wrapper relative w-fit max-w-full overflow-visible ${messageGroupClass}`}>
                       <div className="max-w-full">
                       {msg.diaryShareId ? (() => {
-                        const share = diarySharesForCurrentIdentity.find((item) => item.id === msg.diaryShareId && item.messageId === msg.id && item.targetRelationId === msg.relationId && item.conversationId === msg.conversationId);
+                        const share = diaryShareByMessageKey.get(JSON.stringify([msg.diaryShareId, msg.id, msg.relationId, msg.conversationId]));
                         return share ? <div className="chat-message--diary-share w-[210px] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left shadow-sm"><div className="flex items-center gap-2 text-xs font-bold"><BookOpen size={15}/>日记分享</div><p className="mt-2 text-[11px] text-[var(--text-secondary)]">{share.snapshot.authorName} · {new Date(share.snapshot.occurredAt).toLocaleDateString("zh-CN")}</p><p className="mt-2 line-clamp-3 text-xs leading-5">{share.snapshot.body}</p></div> : <div className="chat-message--diary-share rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">日记分享已不可用</div>;
                       })() : msg.forumShareId ? (() => {
-                        const share = forumSharesForCurrentIdentity.find((item) =>
-                          item.id === msg.forumShareId
-                          && item.sourceMessageId === msg.id
-                          && item.targetRelationId === msg.relationId
-                          && item.conversationId === msg.conversationId);
+                        const share = forumShareByMessageKey.get(JSON.stringify([msg.forumShareId, msg.id, msg.relationId, msg.conversationId]));
                         return share ? (
                           <ForumShareCard
                             share={share}

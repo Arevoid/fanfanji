@@ -6,6 +6,38 @@ import { notifyStorageWriteFailure } from "./storageDurability";
 export function reportSaveConflict(key: string): void {
   notifyStorageWriteFailure(key, "conflict", "save-conflict");
 }
+
+/** IndexedDB returns rows in key order; string keys compare by code unit. */
+export const compareIdbStringKeys = (left: string, right: string): number =>
+  left < right ? -1 : left > right ? 1 : 0;
+
+/**
+ * Pre-serializes the rows a full-store write will leave behind, in IndexedDB
+ * key order, so captureAfter can adopt it as the next baseline instead of
+ * reading the whole store back. Duplicate keys keep the last row, matching
+ * put() overwrite semantics. Returns undefined when the rows are not
+ * JSON-serializable; callers then fall back to the read-back capture.
+ */
+export function expectedRowsSnapshot<T>(rows: readonly T[], keyOf: (row: T) => string): string | undefined {
+  try {
+    const byKey = new Map<string, T>();
+    for (const row of rows) byKey.set(keyOf(row), row);
+    const ordered = [...byKey.entries()].sort(([left], [right]) => compareIdbStringKeys(left, right)).map(([, row]) => row);
+    return JSON.stringify(ordered);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Same as expectedRowsSnapshot for a single out-of-line keyed value. */
+export function expectedValueSnapshot(value: unknown): string | undefined {
+  try {
+    return JSON.stringify(value) ?? "undefined";
+  } catch {
+    return undefined;
+  }
+}
+
 export class SnapshotWriteGuard {
   private snapshots = new Map<string, string>();
   // Do not let an incidental background read authorize stale UI state. Only
@@ -24,10 +56,16 @@ export class SnapshotWriteGuard {
     }
   }
   /** Call after the final business writes have been queued, including writes
-   * queued from request callbacks. Capture only on durable transaction success. */
-  captureAfter(tx: IDBTransaction, stores: string[]): void {
+   * queued from request callbacks. Capture only on durable transaction success.
+   * Stores with a pre-serialized expected snapshot (see expectedRowsSnapshot)
+   * skip the read-back; partial writes without one keep it. The expected
+   * snapshot is adopted only when the transaction completes, so a conflict
+   * abort leaves the previous baseline untouched. */
+  captureAfter(tx: IDBTransaction, stores: string[], expected?: Readonly<Record<string, string | undefined>>): void {
     const after = new Map<string, string>();
     for (const name of stores) {
+      const snapshot = expected?.[name];
+      if (snapshot !== undefined) { after.set(name, snapshot); continue; }
       const read = tx.objectStore(name).getAll();
       read.onsuccess = () => after.set(name, JSON.stringify(read.result));
     }
@@ -48,7 +86,14 @@ export class KeyWriteGuard {
       if ((JSON.stringify(read.result) ?? "undefined") !== expected) { reportSaveConflict(key); tx.abort(); }
     };
   }
-  captureAfter(tx:IDBTransaction,store:string,key:string): void {
+  /** expectedSnapshot is the pre-serialized value this transaction writes
+   * (see expectedValueSnapshot; "undefined" for a delete). Without it the
+   * value is read back inside the transaction as before. */
+  captureAfter(tx:IDBTransaction,store:string,key:string,expectedSnapshot?:string): void {
+    if (expectedSnapshot !== undefined) {
+      tx.addEventListener("complete",()=>this.snapshots.set(key,expectedSnapshot));
+      return;
+    }
     let next = "undefined";
     const read = tx.objectStore(store).get(key);
     read.onsuccess = () => {next = JSON.stringify(read.result) ?? "undefined";};
