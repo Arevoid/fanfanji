@@ -51,9 +51,24 @@ class ImageAssetDB {
     });
   }
 
-  async saveImage(id: string, image: Blob): Promise<void> { await this.run("readwrite", (store) => store.put(image, id)); }
+  async saveImage(id: string, image: Blob): Promise<void> {
+    await this.run("readwrite", (store) => store.put(image, id));
+    // Overwriting an original invalidates its derived thumbnail so a reused
+    // assetId never shows the previous image. Thumbnail writes themselves
+    // (thumb: prefix) must not recurse into invalidation.
+    if (!id.startsWith("thumb:")) {
+      await this.run("readwrite", (store) => store.delete(`thumb:v1:320:${id}`)).catch(() => undefined);
+    }
+  }
   async getImage(id: string): Promise<Blob | null> { return (await this.run("readonly", (store) => store.get(id))) || null; }
-  async deleteImage(id: string): Promise<void> { await this.run("readwrite", (store) => store.delete(id)); }
+  async deleteImage(id: string): Promise<void> {
+    await this.run("readwrite", (store) => store.delete(id));
+    // Deleting an original must also delete its thumbnail (privacy: hidden
+    // album photos must not leave a readable copy behind).
+    if (!id.startsWith("thumb:")) {
+      await this.run("readwrite", (store) => store.delete(`thumb:v1:320:${id}`)).catch(() => undefined);
+    }
+  }
   async listImages(ids?: readonly string[]): Promise<Array<{ id: string; blob: Blob }>> {
     const db = await this.init();
     return new Promise((resolve, reject) => {

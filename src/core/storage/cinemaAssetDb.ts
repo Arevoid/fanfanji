@@ -66,7 +66,7 @@ class CinemaAssetDB {
     });
   }
 
-  async save(input: { assetId: string; kind: CinemaAssetKind; blob: Blob }): Promise<void> {
+  async save(input: { assetId: string; kind: CinemaAssetKind; blob: Blob; createdAt?: number }): Promise<void> {
     if (!input.assetId || !(input.blob instanceof Blob)) throw new Error("影视资源无效");
     try {
       // Android document providers may grant a short-lived read permission.
@@ -80,7 +80,7 @@ class CinemaAssetDB {
         mimeType: input.blob.type || "application/octet-stream",
         data,
         byteLength: input.blob.size,
-        createdAt: Date.now(),
+        createdAt: Number.isFinite(input.createdAt) ? input.createdAt as number : Date.now(),
       };
       await new Promise<void>((resolve, reject) => {
         const transaction = database.transaction(STORE_NAME, "readwrite");
@@ -117,6 +117,22 @@ class CinemaAssetDB {
       };
       request.onerror = () => reject(getStorageError(request.error, "影视资源读取失败"));
     });
+  }
+
+  async listAll(): Promise<StoredCinemaAsset[]> {
+    const database = await this.init();
+    const records = await new Promise<PersistedCinemaAsset[]>((resolve, reject) => {
+      const request = database.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
+      request.onsuccess = () => resolve((request.result || []) as PersistedCinemaAsset[]);
+      request.onerror = () => reject(getStorageError(request.error, "影视资源读取失败"));
+    });
+    const assets: StoredCinemaAsset[] = [];
+    for (const record of records) {
+      if (!record || typeof record !== "object" || !record.assetId) continue;
+      if (record.blob instanceof Blob) assets.push(record as StoredCinemaAsset);
+      else if (record.data instanceof ArrayBuffer) assets.push({ ...record, blob: new Blob([record.data], { type: record.mimeType }) } as StoredCinemaAsset);
+    }
+    return assets;
   }
 
   async delete(assetId: string): Promise<void> {

@@ -194,7 +194,7 @@ export function CharacterPhoneCameraApp({
           <div className="mt-3 grid grid-cols-4 gap-2">
             {recentImages.map((item) => (
               <button key={item.id} type="button" onClick={onOpenGallery} className="aspect-square overflow-hidden rounded-xl bg-white/10 text-left">
-                {item.imageAssetId ? <StoredCharacterPhoneImage assetId={item.imageAssetId} alt={item.title} className="h-full w-full object-cover" /> : getCharacterPhoneGalleryImageDataUrl(item) ? <img src={getCharacterPhoneGalleryImageDataUrl(item)} alt={item.title} className="h-full w-full object-cover" /> : null}
+                {item.imageAssetId ? <StoredCharacterPhoneImage variant="thumbnail" assetId={item.imageAssetId} alt={item.title} className="h-full w-full object-cover" /> : getCharacterPhoneGalleryImageDataUrl(item) ? <img src={getCharacterPhoneGalleryImageDataUrl(item)} alt={item.title} className="h-full w-full object-cover" /> : null}
               </button>
             ))}
           </div>

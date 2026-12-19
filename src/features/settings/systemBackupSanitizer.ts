@@ -131,7 +131,7 @@ export function sanitizeSystemBackupValue(
       if (!Array.isArray(parsed)) return "[]";
       return JSON.stringify(parsed.map((item) => {
         if (!item || typeof item !== "object") return item;
-        const { avatarAssetId: _asset, privateActor: _actor, privateAuthorRelationId: _relation, privateAuthorCharacterId: _character, ...safe } = item as Record<string, unknown>;
+        const { privateActor: _actor, privateAuthorRelationId: _relation, privateAuthorCharacterId: _character, ...safe } = item as Record<string, unknown>;
         return safe;
       }));
     } catch {

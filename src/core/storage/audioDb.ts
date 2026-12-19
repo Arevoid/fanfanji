@@ -109,6 +109,24 @@ class AudioDB {
     });
   }
 
+  private async listStore(storeName: string): Promise<Array<{ id: string; blob: Blob }>> {
+    const db = await this.init();
+    return new Promise((resolve, reject) => {
+      const result: Array<{ id: string; blob: Blob }> = [];
+      const request = db.transaction(storeName, "readonly").objectStore(storeName).openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) { resolve(result); return; }
+        if (typeof cursor.key === "string" && cursor.value instanceof Blob) result.push({ id: cursor.key, blob: cursor.value });
+        cursor.continue();
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async listTrackFiles(): Promise<Array<{ id: string; blob: Blob }>> { return this.listStore(this.storeName); }
+  async listTrackCovers(): Promise<Array<{ id: string; blob: Blob }>> { return this.listStore(this.coverStoreName); }
+
   async clearAll(): Promise<void> {
     const db = await this.init();
     return new Promise((resolve, reject) => {

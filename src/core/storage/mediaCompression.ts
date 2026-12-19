@@ -83,6 +83,50 @@ export async function compressImageBlob(blob: Blob, quality = DEFAULT_WEBP_QUALI
   return compressed;
 }
 
+/**
+ * Creates a downscaled thumbnail (long edge <= maxEdge) as WebP. Returns
+ * null when no thumbnail is worthwhile: unsupported type (GIF/SVG keep
+ * their semantics), undecodable, already within maxEdge, or the result
+ * would not be smaller. Callers fall back to the original Blob.
+ */
+export async function createThumbnailBlob(blob: Blob, maxEdge = 320, quality = 0.72): Promise<Blob | null> {
+  if (!isBlob(blob) || !isSupportedSource(blob) || typeof document === "undefined") return null;
+  const dimensions = await readImageDimensions(blob);
+  if (!dimensions || dimensions.width <= 0 || dimensions.height <= 0) return null;
+  const longEdge = Math.max(dimensions.width, dimensions.height);
+  if (longEdge <= maxEdge) return null;
+  const scale = maxEdge / longEdge;
+  const width = Math.max(1, Math.round(dimensions.width * scale));
+  const height = Math.max(1, Math.round(dimensions.height * scale));
+  const image = new Image();
+  const objectUrl = URL.createObjectURL(blob);
+  const thumbnail = await new Promise<Blob | null>((resolve) => {
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) {
+        URL.revokeObjectURL(objectUrl);
+        resolve(null);
+        return;
+      }
+      context.drawImage(image, 0, 0, width, height);
+      canvas.toBlob((result) => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(result);
+      }, "image/webp", quality);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(null);
+    };
+    image.src = objectUrl;
+  });
+  if (!thumbnail || thumbnail.size >= blob.size) return null;
+  return thumbnail;
+}
+
 async function compressImageEntries(
   entries: Array<{ id: string; blob: Blob }>,
   save: (id: string, blob: Blob) => Promise<void>,
@@ -115,7 +159,8 @@ async function compressImageEntries(
 export async function compressImageAssets(ids?: readonly string[]): Promise<MediaCompressionResult> {
   if (ids && ids.length === 0) return { kind: "images", processed: 0, compressed: 0, bytesBefore: 0, bytesAfter: 0, failed: 0 };
   try {
-    const entries = await imageAssetDb.listImages(ids);
+    // Derived thumbnails are rebuildable cache; never re-compress them.
+    const entries = (await imageAssetDb.listImages(ids)).filter((entry) => !entry.id.startsWith("thumb:"));
     return { kind: "images", ...(await compressImageEntries(entries, (id, blob) => imageAssetDb.saveImage(id, blob))) };
   } catch {
     return { kind: "images", processed: 0, compressed: 0, bytesBefore: 0, bytesAfter: 0, failed: 1 };

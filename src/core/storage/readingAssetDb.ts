@@ -189,6 +189,56 @@ export class ReadingAssetDB {
     for (const key of READING_METADATA_KEYS) await this.deleteMetadataValue(key);
   }
 
+  async listAssets(): Promise<ReadingBookAsset[]> {
+    const database = await this.init();
+    const records = await new Promise<ReadingBookAsset[]>((resolve, reject) => {
+      const request = database.transaction(ASSET_STORE, "readonly").objectStore(ASSET_STORE).getAll();
+      request.onsuccess = () => resolve((request.result || []) as ReadingBookAsset[]);
+      request.onerror = () => reject(request.error);
+    });
+    return records.filter((asset) => asset && isValidAsset(asset));
+  }
+
+  async listCovers(): Promise<Array<{ id: string; blob: Blob }>> {
+    const collect = (database: IDBDatabase, storeName: string) => new Promise<Array<{ id: string; blob: Blob }>>((resolve, reject) => {
+      const result: Array<{ id: string; blob: Blob }> = [];
+      const request = database.transaction(storeName, "readonly").objectStore(storeName).openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) { resolve(result); return; }
+        if (typeof cursor.key === "string" && cursor.value instanceof Blob) result.push({ id: cursor.key, blob: cursor.value });
+        cursor.continue();
+      };
+      request.onerror = () => reject(request.error);
+    });
+    const covers = await collect(await this.initCover(), COVER_STORE);
+    const seen = new Set(covers.map((cover) => cover.id));
+    const legacyDatabase = await this.init();
+    if (legacyDatabase.objectStoreNames.contains(COVER_STORE)) {
+      for (const cover of await collect(legacyDatabase, COVER_STORE)) {
+        if (!seen.has(cover.id)) covers.push(cover);
+      }
+    }
+    return covers;
+  }
+
+  /** Clears book assets and covers only; shared metadata is untouched.
+   * Backup media restore uses this before writing restored assets. */
+  async clearBookAssets(): Promise<void> {
+    const database = await this.init();
+    const coverDatabase = await this.initCover();
+    const clearStore = (target: IDBDatabase, storeName: string) => new Promise<void>((resolve, reject) => {
+      const transaction = target.transaction(storeName, "readwrite");
+      transaction.objectStore(storeName).clear();
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    const tasks = [clearStore(database, ASSET_STORE), clearStore(coverDatabase, COVER_STORE)];
+    if (database.objectStoreNames.contains(COVER_STORE)) tasks.push(clearStore(database, COVER_STORE));
+    await Promise.all(tasks);
+  }
+
   async saveMetadata(store: ReadingStore): Promise<void> {
     return this.saveMetadataValue(METADATA_KEY, store);
   }

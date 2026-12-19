@@ -139,6 +139,8 @@ export async function cleanupOrphanedStorageResources(
     let failed = 0;
     for (const id of storedIds) {
       if (referencedIds.has(id)) continue;
+      // Derived thumbnails are cache for a referenced original, not orphans.
+      if (id.startsWith("thumb:v1:320:") && referencedIds.has(id.slice("thumb:v1:320:".length))) continue;
       try {
         await imageAssetDb.deleteImage(id);
         removed += 1;
@@ -576,7 +578,7 @@ async function inspectIndexedDbResources(storage: Storage, existingNames: Set<st
       // If any source could not be read, report an indeterminate result as
       // zero actionable findings. The cleanup action separately refuses to
       // run until the scan is complete.
-      orphaned: referencedScan.complete ? [...storedIds].filter((id) => !referencedIds.has(id)).length : 0,
+      orphaned: referencedScan.complete ? [...storedIds].filter((id) => !referencedIds.has(id) && !(id.startsWith("thumb:v1:320:") && referencedIds.has(id.slice("thumb:v1:320:".length)))).length : 0,
       missing: referencedScan.complete ? [...referencedIds].filter((id) => !storedIds.has(id)).length : 0,
     });
   }

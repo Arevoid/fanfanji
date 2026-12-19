@@ -4064,7 +4064,7 @@ export default function AppCharacterPhone({
                         {getCharacterPhoneGalleryImageDataUrl(item) ? (
                           <img src={getCharacterPhoneGalleryImageDataUrl(item)} alt={item.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                         ) : item.imageAssetId ? (
-                          <StoredCharacterPhoneImage
+                          <StoredCharacterPhoneImage variant="thumbnail"
                             assetId={item.imageAssetId}
                             alt={item.title}
                             className="h-full w-full object-cover"

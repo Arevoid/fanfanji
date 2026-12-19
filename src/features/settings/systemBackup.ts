@@ -50,14 +50,24 @@ import { flushInnerVoiceRepository, loadInnerVoiceRecords, loadInnerVoiceRecords
 import { storageKeys } from "../../core/storage/storageKeys";
 import type { StorageWriteResult } from "../../core/storage/storageTypes";
 import type { Moment } from "../../types";
+import {
+  collectSystemBackupMedia,
+  countSystemBackupMedia,
+  parseSystemBackupMedia,
+  type SystemBackupMedia,
+  type SystemBackupMediaProgress,
+} from "./systemBackupMedia";
+
+export { restoreSystemBackupMedia, collectSystemBackupMedia, countSystemBackupMedia } from "./systemBackupMedia";
+export type { SystemBackupMedia, SystemBackupMediaProgress } from "./systemBackupMedia";
 
 export const SYSTEM_BACKUP_FORMAT = "fanfanji-system-backup" as const;
 export const SYSTEM_BACKUP_VERSION = 3 as const;
 const SYSTEM_BACKUP_SUPPORTED_VERSIONS = new Set([2, SYSTEM_BACKUP_VERSION]);
 export const SYSTEM_BACKUP_JSON_CHUNK_SIZE = 256 * 1024;
 
-/** IndexedDB metadata used by the chat and social modules. Reading books and
- * binary assets remain in the dedicated Reading archive flow. */
+/** IndexedDB metadata used by the chat and social modules. Binary assets
+ * travel in the envelope's media section on full backups. */
 export const SYSTEM_BACKUP_INDEXED_DB_KEYS = [
   "character-archive-v4",
   "moments-v4",
@@ -147,6 +157,13 @@ export interface SystemBackupEnvelope {
   exportedAt: number;
   localStorage: SystemBackupLocalStorage;
   indexedDb: SystemBackupIndexedDb;
+  /**
+   * Binary asset stores (stickers, images, audio, fonts, cinema, reading
+   * books/covers), full backups only. Absent on light backups and on
+   * backups written before media was included; restoring those leaves the
+   * target device's media untouched.
+   */
+  media?: SystemBackupMedia;
   /** Optional integrity marker. Legacy v2/v3 backups without it remain valid. */
   checksum?: string;
 }
@@ -163,6 +180,8 @@ interface SystemBackupInspectionReport {
   kind?: SystemBackupKind;
   version?: number;
   localStorageKeyCount: number;
+  mediaEntryCount: number;
+  mediaBytes: number;
   modules: SystemBackupInspectionModule[];
   error?: string;
 }
@@ -264,7 +283,7 @@ export function* iterateSystemBackupJson(value: SystemBackupEnvelope): Generator
   if (buffer) yield buffer;
 }
 
-export function checksumPayload(value: Pick<SystemBackupEnvelope, "format" | "version" | "kind" | "exportedAt" | "localStorage" | "indexedDb">): string {
+export function checksumPayload(value: Pick<SystemBackupEnvelope, "format" | "version" | "kind" | "exportedAt" | "localStorage" | "indexedDb" | "media">): string {
   // Serialize only the signed envelope fields. Callers may pass an envelope
   // that already has a stale `checksum` property while re-signing sanitized data.
   const parts = jsonParts({
@@ -274,6 +293,7 @@ export function checksumPayload(value: Pick<SystemBackupEnvelope, "format" | "ve
     exportedAt: value.exportedAt,
     localStorage: value.localStorage,
     indexedDb: value.indexedDb,
+    media: value.media,
   });
   let hash = 2166136261;
   for (const part of parts) for (let index = 0; index < part.length; index += 1) {
@@ -413,6 +433,7 @@ export async function buildSystemBackup(
   flushers: SystemBackupFlushers = DEFAULT_SYSTEM_BACKUP_FLUSHERS,
   includeDynamicKeys = false,
   kind: SystemBackupKind = "full",
+  onMediaProgress?: SystemBackupMediaProgress,
 ): Promise<SystemBackupEnvelope> {
   if (memoryContentStore.active && !(await memoryContentStore.flush()).success) throw new Error("记忆尚未保存，不能导出成功备份。请保留页面并检查存储诊断。");
   const memoryKeys = localStorageKeys.includes(storageKeys.characterKnowledgeClaims) || localStorageKeys.includes(storageKeys.memoryVaultItems) ? Object.keys(memoryBackupSnapshot()) : [];
@@ -448,6 +469,11 @@ export async function buildSystemBackup(
   ].map(([key, value]) => [key, value === null || value === undefined ? null : cloneJson(value)]));
   mergeMomentBackupCopies(localStorage, indexedDb);
 
+  // Full backups carry every binary asset store so assetId references
+  // resolve after restore. A media read failure aborts the export rather
+  // than silently producing a backup with dangling references.
+  const media = kind === "full" ? await collectSystemBackupMedia(onMediaProgress) : undefined;
+
   const envelope = {
     format: SYSTEM_BACKUP_FORMAT,
     version: SYSTEM_BACKUP_VERSION,
@@ -455,6 +481,7 @@ export async function buildSystemBackup(
     exportedAt: Date.now(),
     localStorage,
     indexedDb,
+    ...(media ? { media } : {}),
   };
   return { ...envelope, checksum: checksumPayload(envelope) };
 }
@@ -485,6 +512,7 @@ export async function snapshotSystemBackupIndexedDb(): Promise<SystemBackupIndex
 export function parseSystemBackup(value: unknown): {
   localStorage: SystemBackupLocalStorage;
   indexedDb: SystemBackupIndexedDb;
+  media?: SystemBackupMedia;
   legacy: boolean;
   kind?: SystemBackupKind;
   integrityWarning?: string;
@@ -502,6 +530,7 @@ export function parseSystemBackup(value: unknown): {
       if (entry !== null && typeof entry !== "string") throw new Error("系统备份中的本地数据格式无效！");
       return [key, entry];
     })) as SystemBackupLocalStorage;
+    const media = value.media === undefined ? undefined : parseSystemBackupMedia(value.media);
     let integrityWarning: string | undefined;
     if (value.checksum !== undefined) {
       if (typeof value.checksum !== "string" || value.checksum !== checksumPayload({
@@ -511,6 +540,7 @@ export function parseSystemBackup(value: unknown): {
         exportedAt: value.exportedAt as number,
         localStorage,
         indexedDb: value.indexedDb,
+        media,
       })) {
         // Older v3 exports signed the payload before the final sanitization and
         // offline-story merge. Keep the data recoverable, but make the caller
@@ -534,6 +564,7 @@ export function parseSystemBackup(value: unknown): {
     return {
       localStorage,
       indexedDb,
+      ...(media ? { media } : {}),
       legacy: false,
       kind: value.kind as SystemBackupKind | undefined,
       integrityWarning,
@@ -580,12 +611,15 @@ export function inspectSystemBackup(value: unknown): SystemBackupInspectionRepor
       kind: Array.isArray(entry) ? "array" as const : entry === null ? "null" as const : isRecord(entry) ? "object" as const : "invalid" as const,
       ...(Array.isArray(entry) ? { recordCount: entry.length } : {}),
     }));
+    const mediaCounts = countSystemBackupMedia(parsed.media);
     return {
       valid: modules.every((module) => module.kind !== "invalid"),
       legacy: parsed.legacy,
       kind: parsed.kind,
       version: isRecord(value) && typeof value.version === "number" ? value.version : undefined,
       localStorageKeyCount: Object.keys(parsed.localStorage).length,
+      mediaEntryCount: mediaCounts.entries,
+      mediaBytes: mediaCounts.bytes,
       modules,
     };
   } catch (error) {
@@ -593,6 +627,8 @@ export function inspectSystemBackup(value: unknown): SystemBackupInspectionRepor
       valid: false,
       legacy: false,
       localStorageKeyCount: 0,
+      mediaEntryCount: 0,
+      mediaBytes: 0,
       modules: [],
       error: error instanceof Error ? error.message : String(error),
     };

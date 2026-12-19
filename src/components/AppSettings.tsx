@@ -460,12 +460,14 @@ export default function AppSettings({
     showBackupExportOptions, setShowBackupExportOptions, lastBackupAt, setLastBackupAt,
     isClearingApplicationData, setIsClearingApplicationData,
   } = useSettingsBackupUiState();
+  const [backupProgress, setBackupProgress] = React.useState<{ phase: "export" | "import"; done: number; total: number; label: string } | null>(null);
   const { handleExportFull, handleExportLight, handleSystemBackupImport, handleSystemBackupInspect } = useSystemBackupActions({
     backupKeys: BACKUP_KEY_SET,
     fullBackupKeys: BACKUP_KEYS,
     lightBackupKeys: LIGHT_BACKUP_KEYS,
     sanitizeValue: sanitizeSystemBackupValue,
     onBackupCompleted: (timestamp) => setLastBackupAt(String(timestamp)),
+    onBackupProgress: setBackupProgress,
   });
   const {
     storageDiagnostics,
@@ -926,6 +928,7 @@ export default function AppSettings({
           {activeTab === "data" && (
             <div className="space-y-4 text-left">
               <SystemBackupPanel
+                backupProgress={backupProgress}
                 showExportOptions={showBackupExportOptions}
                 onOpenExportOptions={() => setShowBackupExportOptions(true)}
                 onCloseExportOptions={() => setShowBackupExportOptions(false)}

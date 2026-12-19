@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { imageAssetDb } from "../../../core/storage/imageAssetDb";
+import { getOrCreateThumbnail } from "../../../core/storage/imageThumbnail";
 
 interface StoredCharacterPhoneImageProps {
   assetId: string;
@@ -8,6 +9,8 @@ interface StoredCharacterPhoneImageProps {
   placeholderClassName?: string;
   /** Load immediately instead of waiting until near the viewport (detail views). */
   eager?: boolean;
+  /** Grid cells render a derived thumbnail; detail views keep the original. */
+  variant?: "original" | "thumbnail";
 }
 
 /** Loads a gallery image from IndexedDB without putting binary data in phone metadata. */
@@ -17,6 +20,7 @@ export function StoredCharacterPhoneImage({
   className = "h-full w-full object-cover",
   placeholderClassName = "h-full w-full bg-neutral-200",
   eager = false,
+  variant = "original",
 }: StoredCharacterPhoneImageProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [shouldLoad, setShouldLoad] = useState(eager);
@@ -51,16 +55,21 @@ export function StoredCharacterPhoneImage({
     let cancelled = false;
     let url: string | null = null;
     setObjectUrl(null);
-    void imageAssetDb.getImage(assetId).then((blob) => {
+    void (async () => {
+      // Thumbnail variant: cached/generated small copy first; small or
+      // unsupported originals fall back to rendering the original directly.
+      const blob = variant === "thumbnail"
+        ? (await getOrCreateThumbnail(assetId).catch(() => null)) ?? await imageAssetDb.getImage(assetId)
+        : await imageAssetDb.getImage(assetId);
       if (cancelled || !blob) return;
       url = URL.createObjectURL(blob);
       setObjectUrl(url);
-    }).catch(() => undefined);
+    })().catch(() => undefined);
     return () => {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [assetId, shouldLoad]);
+  }, [assetId, shouldLoad, variant]);
 
   return objectUrl
     ? <img src={objectUrl} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" className={className} />

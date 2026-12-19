@@ -46,7 +46,7 @@ assert.match(
   library,
   /已恢复 \$\{restored\.restoredBooks\} 本书，正文、进度和标注均已写回本地/,
 );
-assert.match(backupPanel, /阅读小说请在“阅读”应用导出含正文的阅读归档/);
+assert.match(backupPanel, /完整导出包含表情包、聊天与相册图片、语音与音频、上传的字体、影视本地文件、小说正文与封面/);
 assert.doesNotMatch(settings, /本机内的所有数据完整导出/);
 
 console.log("reading round 6 tools and archive interface tests passed");

@@ -106,6 +106,16 @@ class StickerDB {
     });
   }
 
+  /** Raw groups without ObjectURL hydration, for backup export. Local
+   * stickers keep url:"" and resolve through stickerImages on restore. */
+  async getRawGroups(): Promise<StickerGroup[]> {
+    const groups = (await this.run(this.storeGroups, "readonly", (store) => store.getAll())) as StickerGroup[];
+    return (groups || []).map((group) => ({
+      ...group,
+      stickers: (group.stickers || []).map((s) => ({ ...s, url: s.url?.startsWith("blob:") ? "" : s.url })),
+    }));
+  }
+
   async deleteGroup(id: string): Promise<void> {
     await this.run(this.storeGroups, "readwrite", (store) => store.delete(id));
   }

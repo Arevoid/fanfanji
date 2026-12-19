@@ -4,7 +4,7 @@ import { notifyForumStateChanged } from "../../../core/storage/repositories/foru
 import { notifyAppearanceSettingsChanged } from "../../../core/storage/repositories/appearanceRepository";
 import { offlineStoryDb } from "../../../core/storage/offlineStoryDb";
 import { mergeOfflineStoryCollections } from "../../../core/storage/repositories/offlineRepository";
-import { buildSystemBackup, checksumPayload, filterSystemBackupLocalStorageForRestore, inspectSystemBackup, parseSystemBackup, restoreSystemBackupIndexedDb, snapshotSystemBackupIndexedDb, iterateSystemBackupJson, memoryBackupSnapshot, isMemoryContentKey, restoreMemoryBackupEntries, applyLegacyMemoryJournal, prepareMemoryBackupEntries, isSystemBackupDynamicKey, stripSystemBackupApiKeys, SYSTEM_BACKUP_INDEXED_DB_KEYS, SYSTEM_BACKUP_CONTENT_ENTRY_KEYS, type SystemBackupKind } from "../systemBackup";
+import { buildSystemBackup, checksumPayload, collectSystemBackupMedia, countSystemBackupMedia, filterSystemBackupLocalStorageForRestore, inspectSystemBackup, parseSystemBackup, restoreSystemBackupIndexedDb, restoreSystemBackupMedia, snapshotSystemBackupIndexedDb, iterateSystemBackupJson, memoryBackupSnapshot, isMemoryContentKey, restoreMemoryBackupEntries, applyLegacyMemoryJournal, prepareMemoryBackupEntries, isSystemBackupDynamicKey, stripSystemBackupApiKeys, SYSTEM_BACKUP_INDEXED_DB_KEYS, SYSTEM_BACKUP_CONTENT_ENTRY_KEYS, type SystemBackupKind } from "../systemBackup";
 import { getLocalStorage, listLocalStorageKeys, readString, remove as removeStoredValue, writeString } from "../../../core/storage/storageAdapter";
 import { storageKeys } from "../../../core/storage/storageKeys";
 import { missingMemoryBackupKeys } from "../../../core/storage/memoryBackupKeys";
@@ -15,6 +15,7 @@ interface UseSystemBackupActionsOptions {
   lightBackupKeys: readonly string[];
   sanitizeValue: (key: string, value: string | null, source?: Record<string, unknown>) => string | null;
   onBackupCompleted?: (timestamp: number) => void;
+  onBackupProgress?: (progress: SystemBackupProgress | null) => void;
 }
 
 function snapshotLocalStorage(): Map<string, string> {
@@ -50,9 +51,23 @@ async function assertBackupStorageCapacity(entries: readonly [string, string | n
   }
 }
 
-export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackupKeys, sanitizeValue, onBackupCompleted }: UseSystemBackupActionsOptions) {
+export interface SystemBackupProgress {
+  phase: "export" | "import";
+  done: number;
+  total: number;
+  label: string;
+}
+
+export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackupKeys, sanitizeValue, onBackupCompleted, onBackupProgress }: UseSystemBackupActionsOptions) {
+  // Progress lives in the caller so this hook stays callable outside a
+  // component render in tests; the panel receives it as a prop.
+  const setBackupProgress = (progress: SystemBackupProgress | null) => onBackupProgress?.(progress);
   const downloadBackup = async (keys: readonly string[], includeDynamicKeys = false, kind: SystemBackupKind = "full", includeApiKeys = false): Promise<void> => {
-    const backup = await buildSystemBackup(getLocalStorage()!, keys, undefined, includeDynamicKeys, kind);
+    setBackupProgress({ phase: "export", done: 0, total: 0, label: "准备" });
+    try {
+    const backup = await buildSystemBackup(getLocalStorage()!, keys, undefined, includeDynamicKeys, kind, (done, total, label) => {
+      setBackupProgress({ phase: "export", done, total, label });
+    });
     const backupData = {
       ...backup,
       localStorage: Object.fromEntries(Object.entries(backup.localStorage).map(([key, value]) => [
@@ -92,6 +107,9 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
     onBackupCompleted?.(timestamp);
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    } finally {
+      setBackupProgress(null);
+    }
   };
 
   const handleExportFull = (includeApiKeys = false) => downloadBackup(fullBackupKeys, true, "full", includeApiKeys);
@@ -111,9 +129,12 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
         if (entries.length === 0 || entries.some(([key, value]) => !isAllowedLocalStorageKey(key) || (value !== null && typeof value !== "string"))) {
           throw new Error("非有效的小手机备份文件！");
         }
+        const mediaCounts = countSystemBackupMedia(parsedBackup.media);
         const scopeText = parsedBackup.kind === "light"
-          ? "这是轻量备份，只会覆盖聊天、档案馆、世界书、记忆书、日记和线上线下数据，其他应用和设置不会被改动"
-          : "这将会覆盖当前所有对话、人设、设置和世界书数据";
+          ? "这是轻量备份，只会覆盖聊天、档案馆、世界书、记忆书、日记和线上线下数据，其他应用、设置和媒体文件不会被改动"
+          : parsedBackup.media
+            ? `这将会覆盖当前所有对话、人设、设置、世界书数据，以及全部媒体文件（表情包、图片、音频、字体、影视与阅读文件，共 ${mediaCounts.entries} 项）`
+            : "这将会覆盖当前所有对话、人设、设置和世界书数据；这份备份不含媒体文件，当前设备上的表情包、图片等媒体不会被改动";
         const confirmationMessage = parsedBackup.integrityWarning
           ? `${parsedBackup.integrityWarning}\n\n文件结构仍然完整，但无法证明内容未被修改。确定仍要尝试恢复吗？${scopeText}，且不可撤销！`
           : `确定要导入此备份吗？${scopeText}且不可撤销！`;
@@ -122,6 +143,9 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
         await assertBackupStorageCapacity(entriesToWrite);
         const snapshot = snapshotLocalStorage();
         const indexedDbSnapshot = await snapshotSystemBackupIndexedDb();
+        // Snapshot current media only when the backup carries a media
+        // section; old/light backups must not touch target media at all.
+        const mediaSnapshot = parsedBackup.media ? await collectSystemBackupMedia() : undefined;
         const writtenKeys: string[] = [];
         const memoryEntries = prepareMemoryBackupEntries(parsedBackup.localStorage);
         const previousOfflineStories = await offlineStoryDb.loadAll();
@@ -185,6 +209,12 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
               if (!removed.success) throw new Error(`清理旧数据失败：${key}`);
             }
           }
+          if (parsedBackup.media) {
+            setBackupProgress({ phase: "import", done: 0, total: mediaCounts.entries, label: "媒体" });
+            await restoreSystemBackupMedia(parsedBackup.media, (done, total, label) => {
+              setBackupProgress({ phase: "import", done, total, label });
+            });
+          }
           const memoryWrite = await restoreMemoryBackupEntries(memoryEntries);
           if (!memoryWrite.success) throw new Error(`记忆数据库恢复失败：${memoryWrite.error}`);
         } catch (writeError) {
@@ -210,6 +240,13 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
           } catch (indexedDbRollbackError) {
             console.error("Backup restore IndexedDB rollback failed:", indexedDbRollbackError);
           }
+          if (mediaSnapshot) {
+            try {
+              await restoreSystemBackupMedia(mediaSnapshot);
+            } catch (mediaRollbackError) {
+              console.error("Backup restore media rollback failed:", mediaRollbackError);
+            }
+          }
           throw writeError;
         }
         if (entries.some(([key]) => key.startsWith("phone_forum_"))) notifyForumStateChanged();
@@ -225,6 +262,7 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
       } catch (error: any) {
         alert("导入备份失败: " + error.message);
       } finally {
+        setBackupProgress(null);
         event.target.value = "";
       }
     };
@@ -240,7 +278,7 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
         const report = inspectSystemBackup(JSON.parse(reader.result as string));
         const modules = report.modules.map((module) => `${module.key}: ${module.kind}${module.recordCount === undefined ? "" : ` (${module.recordCount} 条)`}`).join("；") || "无 IndexedDB 模块";
         const message = report.valid
-          ? `只读检查通过：${report.legacy ? "旧版" : `v${report.version ?? "?"}`} 备份，${report.localStorageKeyCount} 个本地数据项。${modules}`
+          ? `只读检查通过：${report.legacy ? "旧版" : `v${report.version ?? "?"}`} 备份，${report.localStorageKeyCount} 个本地数据项，媒体 ${report.mediaEntryCount} 项（约 ${(report.mediaBytes / 1024 / 1024).toFixed(1)} MB）。${modules}`
           : `只读检查未通过：${report.error || "备份包含无法识别的数据模块"}`;
         alert(message);
         if (confirm("只读恢复模式不会修改当前数据。是否另存这份原始备份，以便后续恢复或交给维护者分析？")) {

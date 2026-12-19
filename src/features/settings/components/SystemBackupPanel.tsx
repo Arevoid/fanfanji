@@ -2,6 +2,7 @@ import { useState, type ChangeEvent } from "react";
 import { Download, Upload } from "lucide-react";
 
 interface SystemBackupPanelProps {
+  backupProgress?: { phase: "export" | "import"; done: number; total: number; label: string } | null;
   showExportOptions: boolean;
   onOpenExportOptions: () => void;
   onCloseExportOptions: () => void;
@@ -12,6 +13,7 @@ interface SystemBackupPanelProps {
 }
 
 export function SystemBackupPanel({
+  backupProgress,
   showExportOptions,
   onOpenExportOptions,
   onCloseExportOptions,
@@ -34,11 +36,11 @@ export function SystemBackupPanel({
             <div className="space-y-2">
               <button type="button" onClick={() => onExportFull(includeApiKeys)} className="w-full rounded-[12px] border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-left transition-colors hover:bg-[var(--surface-raised)]">
                 <span className="block text-sm font-semibold text-[var(--text-primary)]">完整导出</span>
-                <span className="mt-1 block text-xs leading-5 text-[var(--text-tertiary)]">导出全部系统配置与结构化数据；默认不包含 API Key 等凭据。阅读小说请在“阅读”应用导出含正文的阅读归档</span>
+                <span className="mt-1 block text-xs leading-5 text-[var(--text-tertiary)]">导出全部系统配置、结构化数据与媒体文件（表情包、图片、音频、字体、影视与阅读文件）；文件体积会明显变大。默认不包含 API Key 等凭据</span>
               </button>
               <button type="button" onClick={() => onExportLight(includeApiKeys)} className="w-full rounded-[12px] border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-left transition-colors hover:bg-[var(--surface-raised)]">
                 <span className="block text-sm font-semibold text-[var(--text-primary)]">轻量导出</span>
-                <span className="mt-1 block text-xs leading-5 text-[var(--text-tertiary)]">仅包含聊天、档案馆、世界书、记忆书、日记、线上线下，不含朋友圈、论坛、阅读、影视、角色手机与系统设置</span>
+                <span className="mt-1 block text-xs leading-5 text-[var(--text-tertiary)]">仅包含聊天、档案馆、世界书、记忆书、日记、线上线下，不含媒体文件、朋友圈、论坛、阅读、影视、角色手机与系统设置</span>
               </button>
             </div>
             <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5 text-[var(--text-secondary)]">
@@ -51,8 +53,19 @@ export function SystemBackupPanel({
       <div className="bg-white p-5 rounded-[24px] border border-slate-100 shadow-sm space-y-4">
         <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">数据备份与还原</h3>
         <p className="text-[10px] text-slate-400 leading-relaxed">
-          可以将本机配置和结构化数据打包导出，包含角色与朋友圈等 IndexedDB 数据。导出默认不包含 API Key 等凭据，只有勾选后才会以明文写入备份文件，勾选导出的备份请妥善保管、不要分享。表情包、聊天与相册图片、语音与音频、上传的字体、影视本地视频文件不会写入备份 JSON，恢复后需要重新上传；小说正文也不会写入系统 JSON，小说请在“阅读”应用使用独立阅读归档，才能连同正文、进度和标注一起恢复。
+          可以将本机配置和结构化数据打包导出，包含角色与朋友圈等 IndexedDB 数据。导出默认不包含 API Key 等凭据，只有勾选后才会以明文写入备份文件，勾选导出的备份请妥善保管、不要分享。完整导出包含表情包、聊天与相册图片、语音与音频、上传的字体、影视本地文件、小说正文与封面，恢复后无需重新上传，备份文件体积会随媒体总量明显变大；轻量导出不含媒体文件。
         </p>
+        {backupProgress && (
+          <div className="rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2" role="status" aria-live="polite">
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+              <span>{backupProgress.phase === "export" ? "正在导出媒体" : "正在恢复媒体"}（{backupProgress.label}）</span>
+              <span>{backupProgress.total > 0 ? `${backupProgress.done}/${backupProgress.total}` : "准备中"}</span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
+              <div className="h-full rounded-full bg-slate-500 transition-all" style={{ width: backupProgress.total > 0 ? `${Math.min(100, Math.round(backupProgress.done / backupProgress.total * 100))}%` : "8%" }} />
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={onOpenExportOptions} className="flex flex-col items-center justify-center p-4 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-[16px] transition-all group">
             <Download className="w-5 h-5 text-slate-600 mb-1.5 group-hover:scale-110 transition-transform" />

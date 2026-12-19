@@ -54,6 +54,20 @@ class FontAssetDB {
   async saveFont(id: string, font: Blob): Promise<void> { await this.run("readwrite", (store) => store.put(font, id)); }
   async getFont(id: string): Promise<Blob | null> { return (await this.run("readonly", (store) => store.get(id))) || null; }
   async deleteFont(id: string): Promise<void> { await this.run("readwrite", (store) => store.delete(id)); }
+  async listFonts(): Promise<Array<{ id: string; blob: Blob }>> {
+    const db = await this.init();
+    return new Promise((resolve, reject) => {
+      const result: Array<{ id: string; blob: Blob }> = [];
+      const request = db.transaction(this.storeName, "readonly").objectStore(this.storeName).openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) { resolve(result); return; }
+        if (typeof cursor.key === "string" && cursor.value instanceof Blob) result.push({ id: cursor.key, blob: cursor.value });
+        cursor.continue();
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
   async clearAll(): Promise<void> { await this.run("readwrite", (store) => store.clear()); }
 }
 

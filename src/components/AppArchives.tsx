@@ -1015,7 +1015,7 @@ export default function AppArchives({
                         const isCurrentBg = char.momentsCover === img;
                         return (
                           <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-slate-100 bg-slate-50 group">
-                            <img src={img} alt="" className="w-full h-full object-cover" />
+                            <img src={img} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                             <button
                               type="button"
                               onClick={() => handleDeleteAlbumImage(char, idx)}

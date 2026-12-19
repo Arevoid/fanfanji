@@ -33,5 +33,5 @@ assert.deepEqual(Object.keys(backup.storage).sort(), [
 const settingsSource = readFileSync(new URL("../src/components/AppSettings.tsx", import.meta.url), "utf8");
 const backupPanelSource = readFileSync(new URL("../src/features/settings/components/SystemBackupPanel.tsx", import.meta.url), "utf8");
 assert.match(settingsSource, /"phone_dual_music_widget_configs"/);
-assert.match(backupPanelSource, /语音与音频、上传的字体、影视本地视频文件不会写入备份 JSON/);
+assert.match(backupPanelSource, /完整导出包含表情包、聊天与相册图片、语音与音频、上传的字体、影视本地文件/);
 console.log("dual music cleanup and backup tests passed");
