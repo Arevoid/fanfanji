@@ -14,8 +14,14 @@ saveMessages([message]);assert.deepEqual((await loadCommittedMessages()).value,[
 readingAssetDb.saveMetadataValue=async()=>{throw Error("synthetic failed save");};
 saveMessages([{...message,id:"failed",content:"不能当作已说过"}]);
 assert.equal((await loadCommittedMessages()).valid,false,"first lookup reports failed durable write");
-assert.deepEqual((await loadCommittedMessages()).value,[message],"a consumed writer error cannot turn optimistic cache into durable evidence");
+const stillFailed=await loadCommittedMessages();
+assert.equal(stillFailed.valid,false,"a retained failed snapshot keeps reporting failure instead of turning optimistic cache or stale durable data into evidence");
+assert.deepEqual(stillFailed.value,[],"failed optimistic snapshot is never returned as committed evidence");
 saveCoReadingStore(createEmptyCoReadingStore());assert.equal((await loadCommittedCoReadingStore()).valid,false);
-assert.equal((await loadCommittedCoReadingStore()).found,false,"failed initial reading write cannot create committed evidence on the second read");
+const coReadingStillFailed=await loadCommittedCoReadingStore();
+assert.equal(coReadingStillFailed.valid,false,"failed initial reading write cannot create committed evidence on the second read");
+assert.deepEqual(coReadingStillFailed.value,createEmptyCoReadingStore());
 readingAssetDb.saveMetadataValue=original;
-console.log("PASS committed output durability: cold reads never migrate, queued save awaited, failed optimistic snapshots never become evidence after error consumption");
+assert.deepEqual((await loadCommittedMessages()).value.map(item=>item.id),["failed"],"flush retries the retained snapshot once persistence recovers");
+assert.equal((await loadCommittedCoReadingStore()).valid,true,"retained co-reading snapshot recovers on flush");
+console.log("PASS committed output durability: cold reads never migrate, queued save awaited, retained failed snapshots never become evidence and recover on flush");

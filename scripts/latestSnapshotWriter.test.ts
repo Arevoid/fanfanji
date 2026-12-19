@@ -78,4 +78,53 @@ const failedFlushWriter = createLatestSnapshotWriter(
 void failedFlushWriter.enqueue(20).catch(() => undefined);
 await assert.rejects(failedFlushWriter.flush(), /flush persistence failure/, "flush reports a completed write failure");
 
+// A failed snapshot is retained and reported, then retried by flush().
+const failureEvents: Array<{ key?: string; error?: string; source?: string }> = [];
+Object.assign(globalThis, {
+  window: {
+    dispatchEvent: (event: Event) => {
+      failureEvents.push((event as CustomEvent).detail);
+      return true;
+    },
+    addEventListener: () => undefined,
+  },
+});
+let failNextPersist = true;
+const retainedAttempts: number[] = [];
+const retainedWriter = createLatestSnapshotWriter(
+  (value: number) => value,
+  async (value) => {
+    retainedAttempts.push(value);
+    if (failNextPersist) {
+      failNextPersist = false;
+      const error = new Error("quota") as Error & { name: string };
+      error.name = "QuotaExceededError";
+      throw error;
+    }
+  },
+  { key: "messages-v4", source: "indexeddb" },
+);
+await assert.rejects(retainedWriter.enqueue(40), /quota/);
+assert.deepEqual(
+  failureEvents,
+  [{ key: "messages-v4", error: "quota", source: "indexeddb" }],
+  "a failed snapshot is reported through the storage-write banner event",
+);
+await retainedWriter.flush();
+assert.deepEqual(retainedAttempts, [40, 40], "flush retries the retained failed snapshot");
+await retainedWriter.flush();
+assert.deepEqual(retainedAttempts, [40, 40], "a recovered snapshot is not rewritten by later flushes");
+
+// A deliberately rolled-back snapshot can be discarded instead of retried.
+let discardAttempts = 0;
+const discardWriter = createLatestSnapshotWriter(
+  (value: number) => value,
+  async () => { discardAttempts += 1; throw new Error("always fails"); },
+  { key: "reading-store", source: "indexeddb" },
+);
+await assert.rejects(discardWriter.enqueue(50), /always fails/);
+discardWriter.discardRetainedSnapshot();
+await discardWriter.flush();
+assert.equal(discardAttempts, 1, "discarded retained snapshots are not retried");
+
 console.log("latest snapshot writer tests passed");

@@ -39,8 +39,8 @@ export function MessageList({ messages, scrollRef, className, style, renderMessa
   const content = useRef<HTMLDivElement>(null), heading = useRef<HTMLDivElement>(null);
   const atEnd = useRef(initial.current?.atEnd ?? true);
   const anchor = useRef<{ id?: string; offset: number }>({ id: initial.current?.anchorId, offset: initial.current?.offset || 0 });
-  const pending = useRef<{ id?: string; offset: number; bottom?: boolean }>();
-  const handledJump = useRef<number>();
+  const pending = useRef<{ id?: string; offset: number; bottom?: boolean } | undefined>(undefined);
+  const handledJump = useRef<number | undefined>(undefined);
   const previousPageSize = useRef(pageSize);
   const previous = useRef({ length: messages.length, lastId: messages.at(-1)?.id, loadedId: messages[loadedStart]?.id });
   const previousMessages = useRef(messages);

@@ -339,6 +339,9 @@ const BACKUP_KEYS = [
 
 const BACKUP_KEY_SET = new Set<string>(BACKUP_KEYS);
 
+// Light scope is exactly what the export dialog declares: 聊天、档案馆、
+// 世界书、记忆书、日记、线上线下. Moments, forum, reading, cinema,
+// relationship network, character phones and system settings are full-only.
 const LIGHT_BACKUP_KEYS = [
   ...MEMORY_BACKUP_KEYS,
   "phone_character_memory_continuity_v1",
@@ -349,9 +352,6 @@ const LIGHT_BACKUP_KEYS = [
   "phone_characters_v3",
   "phone_messages",
   "phone_messages_v3",
-  "phone_moments_v3",
-  "phone_forum_categories_v1",
-  "phone_forum_category_definitions_v1",
   "phone_conversation_summaries",
   "phone_worldbook_entries",
   "phone_memory_vault_items",
@@ -369,22 +369,7 @@ const LIGHT_BACKUP_KEYS = [
   "phone_diary_generation_tasks",
   "phone_diary_translations",
   "phone_diary_drafts",
-  "phone_forum_threads",
-  "phone_forum_replies",
-  "phone_forum_shares",
-  "phone_forum_profiles",
-  "phone_forum_community_npcs",
-  "phone_forum_translations",
   "phone_offline_stories",
-  "phone_reading_store_v1",
-  "phone_reading_co_reading_store_v1",
-  "phone_reading_analysis_store_v1",
-  "phone_reading_story_store_v1",
-  "phone_reading_co_story_store_v1",
-  "phone_cinema_store_v1",
-  "phone_relationship_network_maps_v1",
-  "phone_relationship_network_npcs_v1",
-  "phone_character_phones_v1",
 ] as const;
 
 export default function AppSettings({
@@ -481,7 +466,7 @@ export default function AppSettings({
     fullBackupKeys: BACKUP_KEYS,
     lightBackupKeys: LIGHT_BACKUP_KEYS,
     sanitizeValue: sanitizeSystemBackupValue,
-    onBackupCompleted: setLastBackupAt,
+    onBackupCompleted: (timestamp) => setLastBackupAt(String(timestamp)),
   });
   const {
     storageDiagnostics,
@@ -945,17 +930,17 @@ export default function AppSettings({
                 showExportOptions={showBackupExportOptions}
                 onOpenExportOptions={() => setShowBackupExportOptions(true)}
                 onCloseExportOptions={() => setShowBackupExportOptions(false)}
-                onExportFull={async () => {
+                onExportFull={async (includeApiKeys) => {
                   try {
-                    await handleExportFull();
+                    await handleExportFull(includeApiKeys);
                     setShowBackupExportOptions(false);
                   } catch (error: any) {
                     alert("导出备份失败: " + error.message);
                   }
                 }}
-                onExportLight={async () => {
+                onExportLight={async (includeApiKeys) => {
                   try {
-                    await handleExportLight();
+                    await handleExportLight(includeApiKeys);
                     setShowBackupExportOptions(false);
                   } catch (error: any) {
                     alert("导出备份失败: " + error.message);

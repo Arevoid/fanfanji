@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 
 export type AppHeaderVariant = "default" | "compact";
 
-export interface AppHeaderProps extends HTMLAttributes<HTMLElement> {
+export interface AppHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
   title: ReactNode;
   subtitle?: ReactNode;
   left?: ReactNode;

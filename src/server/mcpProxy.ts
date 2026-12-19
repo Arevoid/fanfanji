@@ -1,5 +1,6 @@
+import { guardedFetch, isBlockedIpAddress, OutboundUrlError } from "./outboundUrlGuard";
+
 const LOOPBACK_HOST = /^(?:localhost|localhost\.localdomain|127(?:\.\d{1,3}){3}|0\.0\.0\.0|::1|\[::1\])$/iu;
-const PRIVATE_HOST = /^(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|169\.254(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2})$/iu;
 
 export class McpProxyError extends Error {
   constructor(message: string, readonly status: 400 | 502) {
@@ -15,7 +16,14 @@ export function validateMcpProxyUrl(value: unknown): URL {
   const runtimeMode = typeof process !== "undefined" ? process.env.NODE_ENV : "production";
   const localDev = runtimeMode !== "production" && LOOPBACK_HOST.test(url.hostname);
   if (url.protocol !== "https:" && !(url.protocol === "http:" && localDev)) throw new Error("代理仅允许 HTTPS；HTTP 只可用于本机开发地址。");
-  if (url.username || url.password || PRIVATE_HOST.test(url.hostname) || (LOOPBACK_HOST.test(url.hostname) && !localDev)) throw new Error("MCP 地址指向了不允许的主机。");
+  // Literal private/reserved addresses (v4+v6, incl. CGNAT and mapped
+  // forms) are rejected here; hostname DNS answers and every redirect hop
+  // are re-checked by guardedFetch in proxyMcpRequest.
+  const hostname = url.hostname.replace(/^\[|\]$/g, "");
+  const literalBlocked = (hostname.includes(":") || /^\d+\.\d+\.\d+\.\d+$/.test(hostname)) && isBlockedIpAddress(hostname);
+  const nameBlocked = /\.(?:localhost|local|internal|home\.arpa)$/iu.test(hostname)
+    || (!hostname.includes(".") && !hostname.includes(":") && !LOOPBACK_HOST.test(url.hostname));
+  if (url.username || url.password || (literalBlocked && !localDev) || nameBlocked || (LOOPBACK_HOST.test(url.hostname) && !localDev)) throw new Error("MCP 地址指向了不允许的主机。");
   return url;
 }
 
@@ -37,8 +45,17 @@ export async function proxyMcpRequest(input: { url: unknown; body: unknown; head
   }
   let upstream: Response;
   try {
-    upstream = await fetch(target, { method: "POST", headers, body: JSON.stringify(input.body) });
-  } catch {
+    // Dev loopback targets are allowlisted by exact host; a redirect to any
+    // other private address is still blocked, and credential/session
+    // headers are stripped if a redirect leaves the origin.
+    const runtimeMode = typeof process !== "undefined" ? process.env.NODE_ENV : "production";
+    const localDev = runtimeMode !== "production" && LOOPBACK_HOST.test(target.hostname);
+    upstream = await guardedFetch(target, { method: "POST", headers, body: JSON.stringify(input.body) }, {
+      timeoutMs: 120_000,
+      ...(localDev ? { privateHostAllowlist: [target.hostname] } : {}),
+    });
+  } catch (error) {
+    if (error instanceof OutboundUrlError) throw new McpProxyError(error.message, 400);
     throw new McpProxyError("MCP 上游连接失败，请检查服务地址或网络。", 502);
   }
   const text = await upstream.text();

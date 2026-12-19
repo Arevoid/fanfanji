@@ -80,6 +80,35 @@ class AudioDB {
     await this.run(this.coverStoreName, "readwrite", (store) => store.delete(id));
   }
 
+  /**
+   * Deletes only music-owned audio: track files recorded in the music
+   * library (knownTrackFileIds) plus orphaned local uploads, and every
+   * track cover (the cover store is music-only). Chat voice/TTS cache
+   * entries share the track-file store under tts_v4:/tts_v5: keys and must
+   * survive a music-only deletion, so the store is never cleared wholesale
+   * here; clearAll() remains for whole-app clearing.
+   */
+  async clearMusicAssets(knownTrackFileIds: readonly string[]): Promise<void> {
+    const db = await this.init();
+    const known = new Set(knownTrackFileIds.filter((id) => typeof id === "string" && id.length > 0));
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction([this.storeName, this.coverStoreName], "readwrite");
+      transaction.objectStore(this.coverStoreName).clear();
+      const request = transaction.objectStore(this.storeName).openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        if (typeof cursor.key === "string" && (known.has(cursor.key) || cursor.key.startsWith("local-track-"))) {
+          cursor.delete();
+        }
+        cursor.continue();
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  }
+
   async clearAll(): Promise<void> {
     const db = await this.init();
     return new Promise((resolve, reject) => {

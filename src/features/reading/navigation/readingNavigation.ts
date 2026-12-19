@@ -1,6 +1,6 @@
 import type { ReadingRoom } from "../../../domain/reading/coReadingTypes";
 import type { ReadingCoStoryState } from "../../../domain/reading/coStoryTypes";
-import type { ReadingStoryState } from "../../../domain/reading/storyTypes";
+import type { ReadingStoryState, ReadingStoryStatus } from "../../../domain/reading/storyTypes";
 import type { ReadingBook, ReadingProgress } from "../../../domain/reading/types";
 
 export type ReadingRootTab = "shelf" | "co_reading" | "world";
@@ -32,7 +32,7 @@ interface ReadingWorldItem {
   friendName?: string;
   currentChapter: number;
   targetChapters: number;
-  status: string;
+  status: ReadingStoryStatus;
   origin: "book" | "custom";
   genre?: string;
   synopsis?: string;

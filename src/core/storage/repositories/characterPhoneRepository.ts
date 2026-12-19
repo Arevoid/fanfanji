@@ -13,6 +13,7 @@ import {
   remove as removeStoredValue,
 } from "../storageAdapter";
 import type { StorageResult, StorageWriteResult } from "../storageTypes";
+import { notifyStorageWriteFailure, registerPendingStorageFlush } from "../storageDurability";
 
 const LZString = ((LZStringModule as typeof LZStringModule & { default?: typeof LZStringModule }).default ?? LZStringModule) as typeof import("lz-string");
 const CHARACTER_PHONE_COMPRESSED_PREFIX = "lz16:";
@@ -193,6 +194,7 @@ function enqueueIndexedDbWrite(phones: CharacterPhoneRecord[]): void {
       const name = error && typeof error === "object" ? String((error as { name?: unknown }).name || "") : "";
       metadataWriteError = { success: false, error: name === "QuotaExceededError" ? "quota" : "write" };
       console.warn("[character-phone] Failed to persist records in IndexedDB.", error);
+      notifyStorageWriteFailure(storageKeys.characterPhones, metadataWriteError.error, "indexeddb");
       notifyPhoneStorage("error", error);
       throw error;
     },
@@ -334,12 +336,23 @@ export async function flushCharacterPhoneRepository(): Promise<StorageWriteResul
   if (!canUseIndexedDb()) return { success: true };
   try {
     await metadataWriteQueue;
+    if (metadataWriteError && cachedPhones) {
+      // Retry the retained in-memory snapshot once instead of only reporting
+      // the earlier failure; the next save would supersede it either way.
+      enqueueIndexedDbWrite(cachedPhones);
+      await metadataWriteQueue;
+    }
     return metadataWriteError || { success: true };
   } catch (error) {
     const name = error && typeof error === "object" ? String((error as { name?: unknown }).name || "") : "";
     return { success: false, error: name === "QuotaExceededError" ? "quota" : "write" };
   }
 }
+
+// Page-hide flush: retry a retained failed write; a no-op when nothing failed.
+registerPendingStorageFlush(async () => {
+  if (metadataWriteError) await flushCharacterPhoneRepository();
+});
 
 const LEGACY_MUSIC_TITLES = new Set([
   "Night Mood",

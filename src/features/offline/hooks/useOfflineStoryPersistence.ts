@@ -32,7 +32,6 @@ export function useOfflineStoryPersistence({
     void pendingSave.then((success) => {
       if (!success) showToast("剧情暂未写入设备，请勿关闭应用并检查可用存储空间");
     });
-    return story;
   }, [activeStoryRef, onSaveOfflineStory, setActiveStory, showToast, storyPersistenceRef]);
 
   return { saveActiveStorySnapshot };

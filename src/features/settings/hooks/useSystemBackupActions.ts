@@ -4,7 +4,7 @@ import { notifyForumStateChanged } from "../../../core/storage/repositories/foru
 import { notifyAppearanceSettingsChanged } from "../../../core/storage/repositories/appearanceRepository";
 import { offlineStoryDb } from "../../../core/storage/offlineStoryDb";
 import { mergeOfflineStoryCollections } from "../../../core/storage/repositories/offlineRepository";
-import { buildSystemBackup, checksumPayload, filterSystemBackupLocalStorageForRestore, inspectSystemBackup, parseSystemBackup, restoreSystemBackupIndexedDb, snapshotSystemBackupIndexedDb, iterateSystemBackupJson, memoryBackupSnapshot, isMemoryContentKey, restoreMemoryBackupEntries, applyLegacyMemoryJournal, prepareMemoryBackupEntries, isSystemBackupDynamicKey } from "../systemBackup";
+import { buildSystemBackup, checksumPayload, filterSystemBackupLocalStorageForRestore, inspectSystemBackup, parseSystemBackup, restoreSystemBackupIndexedDb, snapshotSystemBackupIndexedDb, iterateSystemBackupJson, memoryBackupSnapshot, isMemoryContentKey, restoreMemoryBackupEntries, applyLegacyMemoryJournal, prepareMemoryBackupEntries, isSystemBackupDynamicKey, stripSystemBackupApiKeys, SYSTEM_BACKUP_INDEXED_DB_KEYS, SYSTEM_BACKUP_CONTENT_ENTRY_KEYS, type SystemBackupKind } from "../systemBackup";
 import { getLocalStorage, listLocalStorageKeys, readString, remove as removeStoredValue, writeString } from "../../../core/storage/storageAdapter";
 import { storageKeys } from "../../../core/storage/storageKeys";
 import { missingMemoryBackupKeys } from "../../../core/storage/memoryBackupKeys";
@@ -51,8 +51,8 @@ async function assertBackupStorageCapacity(entries: readonly [string, string | n
 }
 
 export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackupKeys, sanitizeValue, onBackupCompleted }: UseSystemBackupActionsOptions) {
-  const downloadBackup = async (keys: readonly string[], includeDynamicKeys = false): Promise<void> => {
-    const backup = await buildSystemBackup(getLocalStorage()!, keys, undefined, includeDynamicKeys);
+  const downloadBackup = async (keys: readonly string[], includeDynamicKeys = false, kind: SystemBackupKind = "full", includeApiKeys = false): Promise<void> => {
+    const backup = await buildSystemBackup(getLocalStorage()!, keys, undefined, includeDynamicKeys, kind);
     const backupData = {
       ...backup,
       localStorage: Object.fromEntries(Object.entries(backup.localStorage).map(([key, value]) => [
@@ -76,7 +76,10 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
     // final bytes so an exported backup can pass checksum verification when it
     // is imported again.
     const signedBackupData = { ...backupData, checksum: checksumPayload(backupData) };
-    const blob = new Blob([...iterateSystemBackupJson(signedBackupData)], { type: "application/json" });
+    // Credentials are stripped by default; plaintext API keys only leave
+    // the device when the user explicitly opts in at export time.
+    const exportData = includeApiKeys ? signedBackupData : stripSystemBackupApiKeys(signedBackupData);
+    const blob = new Blob([...iterateSystemBackupJson(exportData)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -91,8 +94,8 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
     URL.revokeObjectURL(url);
   };
 
-  const handleExportFull = () => downloadBackup(fullBackupKeys, true);
-  const handleExportLight = () => downloadBackup(lightBackupKeys);
+  const handleExportFull = (includeApiKeys = false) => downloadBackup(fullBackupKeys, true, "full", includeApiKeys);
+  const handleExportLight = (includeApiKeys = false) => downloadBackup(lightBackupKeys, false, "light", includeApiKeys);
 
   const handleSystemBackupImport = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -108,9 +111,12 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
         if (entries.length === 0 || entries.some(([key, value]) => !isAllowedLocalStorageKey(key) || (value !== null && typeof value !== "string"))) {
           throw new Error("非有效的小手机备份文件！");
         }
+        const scopeText = parsedBackup.kind === "light"
+          ? "这是轻量备份，只会覆盖聊天、档案馆、世界书、记忆书、日记和线上线下数据，其他应用和设置不会被改动"
+          : "这将会覆盖当前所有对话、人设、设置和世界书数据";
         const confirmationMessage = parsedBackup.integrityWarning
-          ? `${parsedBackup.integrityWarning}\n\n文件结构仍然完整，但无法证明内容未被修改。确定仍要尝试恢复吗？这将覆盖当前所有对话、人设、设置和世界书数据，且不可撤销！`
-          : "确定要导入此备份吗？这将会覆盖当前所有对话、人设、设置和世界书数据且不可撤销！";
+          ? `${parsedBackup.integrityWarning}\n\n文件结构仍然完整，但无法证明内容未被修改。确定仍要尝试恢复吗？${scopeText}，且不可撤销！`
+          : `确定要导入此备份吗？${scopeText}且不可撤销！`;
         if (!confirm(confirmationMessage)) return;
         const entriesToWrite = filterSystemBackupLocalStorageForRestore(entries, parsedBackup.indexedDb);
         await assertBackupStorageCapacity(entriesToWrite);
@@ -122,6 +128,12 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
         let indexedDbRestoreReport = { restoredKeys: [] as string[], skippedKeys: [] as string[] };
         const hasOfflineEntryBackup = Array.isArray(parsedBackup.indexedDb["offline-story-entry-v1"]);
         const restoredOfflineStories = hasOfflineEntryBackup ? undefined : entries.find(([key]) => key === "phone_offline_stories")?.[1];
+        // A full backup replaces the whole module set: modules absent from
+        // the file were absent at export time and must not survive from the
+        // target device. Light/legacy backups only touch what they carry.
+        const indexedDbToRestore = parsedBackup.kind === "full"
+          ? Object.fromEntries([...SYSTEM_BACKUP_INDEXED_DB_KEYS, ...SYSTEM_BACKUP_CONTENT_ENTRY_KEYS].map((key) => [key, parsedBackup.indexedDb[key] ?? null]))
+          : parsedBackup.indexedDb;
         try {
           for (const key of missingMemoryBackupKeys(parsedBackup.localStorage)) {
             writtenKeys.push(key);
@@ -132,6 +144,14 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
           for (const [key, value] of entriesToWrite) {
             if (key === "phone_memory_restore_transaction_v1") continue;
             if (isMemoryContentKey(key) && value === null) { memoryEntries[key] = null; continue; }
+            if (value === null) {
+              // Explicit null marker = deleted/absent at export time.
+              // Skipping it would resurrect the target device's stale copy.
+              writtenKeys.push(key);
+              const removed = removeStoredValue(key);
+              if (!removed.success) throw new Error(`清理旧数据失败：${key}`);
+              continue;
+            }
             if (typeof value !== "string") continue;
             writtenKeys.push(key);
             const restoredValue = sanitizeValue(key, value, parsedBackup.localStorage) || value;
@@ -143,11 +163,27 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
           applyLegacyMemoryJournal(consistentMemory, parsedBackup.localStorage.phone_memory_restore_transaction_v1 ?? null);
           for (const key of Object.keys(memoryEntries)) memoryEntries[key] = consistentMemory.get(key) ?? null;
           for (const [key, raw] of consistentMemory) memoryEntries[key] = raw;
-          indexedDbRestoreReport = await restoreSystemBackupIndexedDb(parsedBackup.indexedDb);
+          indexedDbRestoreReport = await restoreSystemBackupIndexedDb(indexedDbToRestore);
           if (typeof restoredOfflineStories === "string") {
             const parsedStories = JSON.parse(restoredOfflineStories) as unknown;
             if (!Array.isArray(parsedStories)) throw new Error("线下故事备份格式无效");
             await offlineStoryDb.replaceAll(parsedStories as OfflineStory[]);
+          } else if (restoredOfflineStories === null) {
+            // Explicit null marker: offline stories were deleted/absent at
+            // export time and must not resurrect from the target device.
+            await offlineStoryDb.replaceAll([]);
+          }
+          if (parsedBackup.kind === "full") {
+            // Dynamic per-instance keys present here but absent from a full
+            // backup were deleted before export; remove them instead of
+            // stitching old and new state together.
+            const backupKeySet = new Set(entries.map(([key]) => key));
+            for (const key of listLocalStorageKeys()) {
+              if (!isSystemBackupDynamicKey(key) || backupKeySet.has(key)) continue;
+              writtenKeys.push(key);
+              const removed = removeStoredValue(key);
+              if (!removed.success) throw new Error(`清理旧数据失败：${key}`);
+            }
           }
           const memoryWrite = await restoreMemoryBackupEntries(memoryEntries);
           if (!memoryWrite.success) throw new Error(`记忆数据库恢复失败：${memoryWrite.error}`);

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { setOutboundDnsResolverForTests } from "../src/server/outboundUrlGuard";
+setOutboundDnsResolverForTests(async () => [{ address: "93.184.216.34", family: 4 }]); // hermetic DNS for fixture hostnames
 import { ImageApiError, baseFor, fetchImageModels, generateImageWithProtocol, normalizeImageAspectRatio, openAiImageSizeForAspectRatio, testImageConnectionWithProtocol } from "../src/server/imageProtocolAdapters";
 
 const originalFetch = globalThis.fetch;

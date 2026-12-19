@@ -1,9 +1,10 @@
+import { notifyStorageWriteFailure } from "./storageDurability";
+
 /** Compare the loaded snapshot inside the same transaction that writes it.
  * IndexedDB serializes overlapping readwrite transactions across windows.
  * No wall clock, lease, heartbeat or page-wide write ownership is involved. */
 export function reportSaveConflict(key: string): void {
-  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent !== "undefined")
-    window.dispatchEvent(new CustomEvent("fanfanji-storage-write-failed", {detail:{key,error:"conflict",source:"save-conflict"}}));
+  notifyStorageWriteFailure(key, "conflict", "save-conflict");
 }
 export class SnapshotWriteGuard {
   private snapshots = new Map<string, string>();

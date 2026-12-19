@@ -73,6 +73,21 @@ export const SYSTEM_BACKUP_INDEXED_DB_KEYS = [
 export const SYSTEM_BACKUP_CONTENT_ENTRY_KEYS = ["message-entry-v1", "offline-story-entry-v1"] as const;
 
 /**
+ * Export scope. "full" carries every known module; "light" is limited to
+ * its declared scope （聊天、档案馆、世界书、记忆书、日记、线上线下）, so it
+ * must not silently include moments, reading, character phones, settings
+ * overlays or other IndexedDB modules. Backups written before kinds existed
+ * have no kind field and restore with legacy merge semantics.
+ */
+export type SystemBackupKind = "full" | "light";
+export const SYSTEM_BACKUP_LIGHT_INDEXED_DB_KEYS = [
+  "character-archive-v4",
+  "messages-v4",
+  "inner-voice-v1",
+] as const;
+export const SYSTEM_BACKUP_LIGHT_CONTENT_ENTRY_KEYS = SYSTEM_BACKUP_CONTENT_ENTRY_KEYS;
+
+/**
  * IndexedDB module names used by the short-lived durable-storage migration.
  * They are accepted on import, but are deliberately not exported again.  The
  * current release keeps the original backup names for the inner-voice and
@@ -127,6 +142,8 @@ export function filterSystemBackupLocalStorageForRestore(
 export interface SystemBackupEnvelope {
   format: typeof SYSTEM_BACKUP_FORMAT;
   version: typeof SYSTEM_BACKUP_VERSION;
+  /** Absent on backups written before export kinds existed. */
+  kind?: SystemBackupKind;
   exportedAt: number;
   localStorage: SystemBackupLocalStorage;
   indexedDb: SystemBackupIndexedDb;
@@ -143,6 +160,7 @@ interface SystemBackupInspectionModule {
 interface SystemBackupInspectionReport {
   valid: boolean;
   legacy: boolean;
+  kind?: SystemBackupKind;
   version?: number;
   localStorageKeyCount: number;
   modules: SystemBackupInspectionModule[];
@@ -246,12 +264,13 @@ export function* iterateSystemBackupJson(value: SystemBackupEnvelope): Generator
   if (buffer) yield buffer;
 }
 
-export function checksumPayload(value: Pick<SystemBackupEnvelope, "format" | "version" | "exportedAt" | "localStorage" | "indexedDb">): string {
+export function checksumPayload(value: Pick<SystemBackupEnvelope, "format" | "version" | "kind" | "exportedAt" | "localStorage" | "indexedDb">): string {
   // Serialize only the signed envelope fields. Callers may pass an envelope
   // that already has a stale `checksum` property while re-signing sanitized data.
   const parts = jsonParts({
     format: value.format,
     version: value.version,
+    kind: value.kind,
     exportedAt: value.exportedAt,
     localStorage: value.localStorage,
     indexedDb: value.indexedDb,
@@ -307,14 +326,15 @@ export function isSystemBackupDynamicKey(key: string): boolean {
   return SYSTEM_BACKUP_DYNAMIC_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
 }
 
-function includeDynamicLocalStorageKeys(storage: Storage, requestedKeys: readonly string[], includeDynamicKeys: boolean): string[] {
+function includeDynamicLocalStorageKeys(storage: Storage, requestedKeys: readonly string[], includeDynamicKeys: boolean, kind: SystemBackupKind = "full"): string[] {
   const keys = new Set(requestedKeys);
   for (let index = 0; index < storage.length; index += 1) {
     const key = storage.key(index);
     if (!key) continue;
-    // Character-phone records have always travelled with every export;
-    // the remaining dynamic prefixes are full-backup only.
-    if (key.startsWith("phone_character_phone_v2_") || (includeDynamicKeys && isSystemBackupDynamicKey(key))) keys.add(key);
+    // Character-phone records travel with full exports; the light scope
+    // does not include character phones, and the remaining dynamic
+    // prefixes are full-backup only.
+    if ((kind === "full" && key.startsWith("phone_character_phone_v2_")) || (includeDynamicKeys && isSystemBackupDynamicKey(key))) keys.add(key);
   }
   return [...keys];
 }
@@ -335,7 +355,10 @@ const DEFAULT_SYSTEM_BACKUP_FLUSHERS: SystemBackupFlushers = [
   ["角色心声", flushInnerVoiceRepository],
 ];
 
-async function flushSystemBackupRepositories(flushers: SystemBackupFlushers = DEFAULT_SYSTEM_BACKUP_FLUSHERS): Promise<void> {
+const LIGHT_BACKUP_FLUSHER_NAMES = new Set(["角色档案", "聊天记录", "角色心声"]);
+
+async function flushSystemBackupRepositories(flushers: SystemBackupFlushers = DEFAULT_SYSTEM_BACKUP_FLUSHERS, kind: SystemBackupKind = "full"): Promise<void> {
+  if (kind === "light") flushers = flushers.filter(([name]) => LIGHT_BACKUP_FLUSHER_NAMES.has(name));
   const results = await Promise.all(flushers.map(async ([name, flush]) => ({ name, result: await flush() })));
   const failures = results.filter(({ result }) => !result.success)
     .map(({ name, result }) => `${name}（${result.error || "write"}）`);
@@ -389,13 +412,15 @@ export async function buildSystemBackup(
   localStorageKeys: readonly string[],
   flushers: SystemBackupFlushers = DEFAULT_SYSTEM_BACKUP_FLUSHERS,
   includeDynamicKeys = false,
+  kind: SystemBackupKind = "full",
 ): Promise<SystemBackupEnvelope> {
   if (memoryContentStore.active && !(await memoryContentStore.flush()).success) throw new Error("记忆尚未保存，不能导出成功备份。请保留页面并检查存储诊断。");
   const memoryKeys = localStorageKeys.includes(storageKeys.characterKnowledgeClaims) || localStorageKeys.includes(storageKeys.memoryVaultItems) ? Object.keys(memoryBackupSnapshot()) : [];
-  const backupLocalStorageKeys = includeDynamicLocalStorageKeys(storage, [...new Set([...localStorageKeys, ...memoryKeys])], includeDynamicKeys);
+  const backupLocalStorageKeys = includeDynamicLocalStorageKeys(storage, [...new Set([...localStorageKeys, ...memoryKeys])], includeDynamicKeys, kind);
   const localStorageBeforeFlush = readLocalStorage(storage, backupLocalStorageKeys);
-  await flushSystemBackupRepositories(flushers);
-  const indexedDbEntries = await Promise.all(SYSTEM_BACKUP_INDEXED_DB_KEYS.map(async (key) => [
+  await flushSystemBackupRepositories(flushers, kind);
+  const indexedDbKeys = kind === "light" ? SYSTEM_BACKUP_LIGHT_INDEXED_DB_KEYS : SYSTEM_BACKUP_INDEXED_DB_KEYS;
+  const indexedDbEntries = await Promise.all(indexedDbKeys.map(async (key) => [
     key,
     await loadSystemBackupIndexedDbValue(key),
   ] as const));
@@ -414,15 +439,19 @@ export async function buildSystemBackup(
     localStorage.phone_inner_voice_records = null;
   }
 
+  // Absent modules are exported as explicit null markers. Filtering them
+  // out made restore keep whatever the target device already had, so data
+  // deleted before export resurrected from the target's stale copy.
   const indexedDb = Object.fromEntries([
     ...indexedDbEntries,
     ...contentEntries,
-  ].filter(([, value]) => value !== null && value !== undefined).map(([key, value]) => [key, cloneJson(value)]));
+  ].map(([key, value]) => [key, value === null || value === undefined ? null : cloneJson(value)]));
   mergeMomentBackupCopies(localStorage, indexedDb);
 
   const envelope = {
     format: SYSTEM_BACKUP_FORMAT,
     version: SYSTEM_BACKUP_VERSION,
+    kind,
     exportedAt: Date.now(),
     localStorage,
     indexedDb,
@@ -457,12 +486,16 @@ export function parseSystemBackup(value: unknown): {
   localStorage: SystemBackupLocalStorage;
   indexedDb: SystemBackupIndexedDb;
   legacy: boolean;
+  kind?: SystemBackupKind;
   integrityWarning?: string;
 } {
   if (!isRecord(value)) throw new Error("无效的备份文件格式！");
 
   if (value.format === SYSTEM_BACKUP_FORMAT) {
     if (typeof value.version !== "number" || !SYSTEM_BACKUP_SUPPORTED_VERSIONS.has(value.version) || !isRecord(value.localStorage) || !isRecord(value.indexedDb)) {
+      throw new Error("不支持的系统备份版本或格式！");
+    }
+    if (value.kind !== undefined && value.kind !== "full" && value.kind !== "light") {
       throw new Error("不支持的系统备份版本或格式！");
     }
     const localStorage: SystemBackupLocalStorage = Object.fromEntries(Object.entries(value.localStorage).map(([key, entry]) => {
@@ -474,6 +507,7 @@ export function parseSystemBackup(value: unknown): {
       if (typeof value.checksum !== "string" || value.checksum !== checksumPayload({
         format: SYSTEM_BACKUP_FORMAT,
         version: value.version as typeof SYSTEM_BACKUP_VERSION,
+        kind: value.kind as SystemBackupKind | undefined,
         exportedAt: value.exportedAt as number,
         localStorage,
         indexedDb: value.indexedDb,
@@ -501,6 +535,7 @@ export function parseSystemBackup(value: unknown): {
       localStorage,
       indexedDb,
       legacy: false,
+      kind: value.kind as SystemBackupKind | undefined,
       integrityWarning,
     };
   }
@@ -548,6 +583,7 @@ export function inspectSystemBackup(value: unknown): SystemBackupInspectionRepor
     return {
       valid: modules.every((module) => module.kind !== "invalid"),
       legacy: parsed.legacy,
+      kind: parsed.kind,
       version: isRecord(value) && typeof value.version === "number" ? value.version : undefined,
       localStorageKeyCount: Object.keys(parsed.localStorage).length,
       modules,
@@ -561,6 +597,58 @@ export function inspectSystemBackup(value: unknown): SystemBackupInspectionRepor
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+const CREDENTIAL_FIELD_PATTERN = /api[-_]?key$/i;
+const CREDENTIAL_HEADER_PATTERN = /^(authorization|proxy-authorization|x-api-key|api-key|apikey|x-auth-token|auth-token|access-token)$/i;
+/** Local keys whose payloads can carry API credentials. */
+const CREDENTIAL_LOCAL_STORAGE_KEYS = new Set([
+  "phone_settings",
+  "phone_presets",
+  "phone_characters",
+  "phone_characters_v3",
+  "phone_mcp_servers_v1",
+]);
+const CREDENTIAL_INDEXED_DB_KEYS = new Set(["character-archive-v4"]);
+
+function stripCredentialFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripCredentialFields);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => {
+    if (CREDENTIAL_FIELD_PATTERN.test(key) && typeof entry === "string") return [key, ""];
+    if (key === "customHeaders" && isRecord(entry)) {
+      return [key, Object.fromEntries(Object.entries(entry).map(([header, headerValue]) => [
+        header,
+        CREDENTIAL_HEADER_PATTERN.test(header) ? "" : headerValue,
+      ]))];
+    }
+    return [key, stripCredentialFields(entry)];
+  }));
+}
+
+/**
+ * Returns a copy of the backup with API keys blanked out: settings and
+ * preset keys, TTS/image/memory-embedding keys nested in settings,
+ * per-character API configs, and credential headers in MCP server configs.
+ * Field shape is preserved (empty string) so restore stays valid and the
+ * user only has to refill the keys. Export uses this by default; including
+ * plaintext credentials is an explicit opt-in.
+ */
+export function stripSystemBackupApiKeys(backup: SystemBackupEnvelope): SystemBackupEnvelope {
+  const localStorage = Object.fromEntries(Object.entries(backup.localStorage).map(([key, value]) => {
+    if (value === null || !CREDENTIAL_LOCAL_STORAGE_KEYS.has(key)) return [key, value];
+    try {
+      return [key, JSON.stringify(stripCredentialFields(JSON.parse(value)))];
+    } catch {
+      return [key, value];
+    }
+  })) as SystemBackupLocalStorage;
+  const indexedDb = Object.fromEntries(Object.entries(backup.indexedDb).map(([key, value]) => [
+    key,
+    CREDENTIAL_INDEXED_DB_KEYS.has(key) ? stripCredentialFields(cloneJson(value)) : value,
+  ])) as SystemBackupIndexedDb;
+  const stripped = { ...backup, localStorage, indexedDb };
+  return { ...stripped, checksum: checksumPayload(stripped) };
 }
 
 export async function restoreSystemBackupIndexedDb(indexedDb: SystemBackupIndexedDb): Promise<IndexedDbRestoreReport> {

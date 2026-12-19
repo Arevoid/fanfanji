@@ -11,7 +11,7 @@ interface UseSettingsTextApiActionsOptions {
   settings: UserSettings;
   onSaveSettings: (updater: (previous: UserSettings) => UserSettings) => boolean;
   apiState: ApiPresetState;
-  setTestResult: Dispatch<SetStateAction<{ success: boolean; message: string } | null>>;
+  setTestResult: Dispatch<SetStateAction<{ success: boolean; msg: string } | null>>;
 }
 
 /** Owns text-model preset actions without changing endpoint, key, or backup behavior. */

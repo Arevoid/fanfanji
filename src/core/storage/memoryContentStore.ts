@@ -1,6 +1,7 @@
 import type { StorageErrorKind, StorageResult, StorageWriteResult } from "./storageTypes";
 import { isMemoryContentKey, LEGACY_MEMORY_TRANSACTION_KEY, MEMORY_CONTENT_DB_NAME } from "./memoryContentKeys";
 import { reportSaveConflict } from "./saveConflictGuard";
+import { registerPendingStorageFlush } from "./storageDurability";
 
 interface ContentRow { key: [string, string]; dataset: string; value: string; order: number; characterId?: string; relationId?: string; userIdentityId?: string; conversationId?: string }
 interface Dataset { key: string; shape: "array" | "object" | "value"; fields?: Record<string, unknown>; arrays?: string[] }
@@ -65,6 +66,8 @@ export class MemoryContentStore {
   private cache = new Map<string, string>();
   private committed = new Map<string, string>();
   private pending = new Map<string, string | null>();
+  /** Batch retained after a failed flush so a later flush can retry it. */
+  private retainedBatch?: Map<string, string | null>;
   private running?: Promise<StorageWriteResult>;
   private starting?: Promise<StorageWriteResult>;
   private failure?: MemoryContentStatus["failure"];
@@ -72,7 +75,7 @@ export class MemoryContentStore {
   private notify: (status: MemoryContentStatus) => void = () => {};
   private allowed = () => true;
   get active() { return this.phase !== "disabled"; }
-  get status(): MemoryContentStatus { return { phase: this.phase, pending: this.pending.size + Number(Boolean(this.running)), datasets: this.cache.size,
+  get status(): MemoryContentStatus { return { phase: this.phase, pending: this.pending.size + (this.retainedBatch?.size || 0) + Number(Boolean(this.running)), datasets: this.cache.size,
     bytes: [...this.cache.values()].reduce((sum, raw) => sum + raw.length * 2, 0), failure: this.failure, legacyRemaining: this.legacyRemaining }; }
   read(key: string): StorageResult<string | null> {
     if (this.phase !== "ready") return { value: null, found: false, valid: false, error: "unavailable" };
@@ -92,8 +95,12 @@ export class MemoryContentStore {
     const pending = this.pending.size > 0 || Boolean(this.running);
     return pending ? { success: true, pending: true, durable: Promise.resolve().then(() => this.flush()) } : { success: true };
   }
-  private fail(key: string, error: StorageErrorKind): StorageWriteResult {
+  private fail(key: string, error: StorageErrorKind, batch?: Map<string, string | null>): StorageWriteResult {
     this.phase = "failed"; this.failure = { key, error, at: Date.now() };
+    // Retain the failed batch for a flush retry instead of dropping it; the
+    // cache still rolls back to the committed snapshot below, and stage()
+    // keeps rejecting new edits while failed.
+    if (batch?.size) this.retainedBatch = new Map([...(this.retainedBatch || []), ...batch]);
     // Best-effort bounded diagnostics only; never duplicate source payloads.
     try { const tx = this.db?.transaction(META, "readwrite"); tx?.objectStore(META).put(this.failure, "lastFailure"); }
     catch { /* The visible failure remains available when storage itself is unavailable. */ }
@@ -102,9 +109,19 @@ export class MemoryContentStore {
   }
   async flush(): Promise<StorageWriteResult> {
     if (this.running) { const result = await this.running; return result.success ? this.flush() : result; }
+    if (this.phase === "failed" && this.retainedBatch?.size && this.db) {
+      // Retry the retained batch; success restores the ready phase, failure
+      // re-enters fail() and retains it again.
+      this.phase = "ready";
+      for (const [key, raw] of this.retainedBatch) {
+        this.pending.set(key, raw);
+        if (raw === null) this.cache.delete(key); else this.cache.set(key, raw);
+      }
+      this.retainedBatch = undefined;
+    }
     if (this.phase !== "ready" || !this.db) return { success: false, error: this.failure?.error || "unavailable" };
     if (!this.pending.size) return { success: true };
-    if (!this.allowed()) return this.fail("writer", "verification");
+    if (!this.allowed()) return this.fail("writer", "verification", new Map(this.pending));
     const batch = new Map(this.pending); this.pending.clear();
     this.running = (async () => {
       try {
@@ -123,7 +140,7 @@ export class MemoryContentStore {
           if ((current === undefined) !== (before === undefined)
             || current !== undefined && before !== undefined && canonical(JSON.parse(current)) !== canonical(JSON.parse(before))) {
             tx.abort(); await done.catch(() => {});
-            this.cache = new Map(this.committed); this.pending.clear();
+            this.cache = new Map(this.committed); this.pending.clear(); this.retainedBatch = undefined;
             reportSaveConflict(key);
             return {success:false,error:"conflict" as const};
           }
@@ -141,8 +158,9 @@ export class MemoryContentStore {
         await done;
         if (!this.allowed()) return this.fail("writer", "verification");
         for (const [key, raw] of batch) { if (raw === null) this.committed.delete(key); else this.committed.set(key, raw); }
+        this.failure = undefined;
         return { success: true };
-      } catch (error) { return this.fail([...batch.keys()].join(","), errorKind(error)); }
+      } catch (error) { return this.fail([...batch.keys()].join(","), errorKind(error), batch); }
     })();
     const result = await this.running; this.running = undefined;
     this.notify(this.status);
@@ -244,3 +262,10 @@ export class MemoryContentStore {
   close() { this.db?.close(); }
 }
 export const memoryContentStore = new MemoryContentStore();
+
+// Page-hide flush: staged writes already flush on a microtask, but hiding
+// the page must also retry a retained failed batch. Inactive/failed-without-
+// retained flushes are no-ops that do not re-report the failure.
+registerPendingStorageFlush(async () => {
+  if (memoryContentStore.active) await memoryContentStore.flush();
+});

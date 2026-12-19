@@ -4,10 +4,12 @@ import { canWriteMemoryStorage, usesPerSaveProtection, isProtectedStorageKey } f
 import { localSaveGuard } from "./localSaveGuard";
 import { memoryContentStore } from "./memoryContentStore";
 import { isMemoryContentKey } from "./memoryContentKeys";
+import { notifyStorageWriteFailure, STORAGE_WRITE_FAILURE_EVENT } from "./storageDurability";
+
+export { STORAGE_WRITE_FAILURE_EVENT };
 
 const LZString = ((LZStringModule as typeof LZStringModule & { default?: typeof LZStringModule }).default ?? LZStringModule) as typeof import("lz-string");
 const COMPRESSED_SETTINGS_PREFIX = "lz-settings-v1:";
-export const STORAGE_WRITE_FAILURE_EVENT = "fanfanji-storage-write-failed";
 
 export interface StorageWriteOptions {
   /** Runtime/cache writes can opt out of the user-data warning banner. */
@@ -18,8 +20,19 @@ export interface StorageWriteOptions {
 
 function notifyJsonWriteFailure(key: string, error: StorageWriteResult["error"], options?: StorageWriteOptions): void {
   if (options?.notifyOnFailure === false) return;
-  if (typeof window === "undefined" || typeof window.dispatchEvent !== "function" || typeof CustomEvent === "undefined") return;
-  window.dispatchEvent(new CustomEvent(STORAGE_WRITE_FAILURE_EVENT, { detail: { key, error, source: options?.source } }));
+  notifyStorageWriteFailure(key, error, options?.source);
+}
+
+/**
+ * Synchronous acceptance is not durability: staged writes (memory IndexedDB,
+ * per-save guard) confirm later through `durable`. Report both the immediate
+ * and the asynchronous failure through the banner so no caller can silently
+ * drop a failed save by ignoring the result.
+ */
+function trackWriteResult(key: string, result: StorageWriteResult, options?: StorageWriteOptions): StorageWriteResult {
+  if (!result.success) notifyJsonWriteFailure(key, result.error, options);
+  if (result.durable) void result.durable.then(saved => { if (!saved.success) notifyJsonWriteFailure(key, saved.error, options); });
+  return result;
 }
 
 /** Decodes the versioned compact representation of the settings JSON. */
@@ -108,13 +121,14 @@ export function readJson<T>(key: string, fallback: T): StorageResult<T> {
   }
 }
 
-export function writeString(key: string, value: string): StorageWriteResult {
-  if (!canWriteMemoryStorage(key)) return { success: false, error: "verification" };
-  if (memoryContentStore.active && isMemoryContentKey(key)) return memoryContentStore.stage({ [key]: value });
+export function writeString(key: string, value: string, options?: StorageWriteOptions): StorageWriteResult {
+  const routedOptions = memoryContentStore.active && isMemoryContentKey(key) ? { ...options, source: "memory-indexeddb" } : options;
+  if (!canWriteMemoryStorage(key)) return trackWriteResult(key, { success: false, error: "verification" }, routedOptions);
+  if (memoryContentStore.active && isMemoryContentKey(key)) return trackWriteResult(key, memoryContentStore.stage({ [key]: value }), routedOptions);
   const storage = getLocalStorage();
   if (storage && usesPerSaveProtection() && isProtectedStorageKey(key))
-    return localSaveGuard.stage(storage,key,value,() => writeStringUnchecked(key,value));
-  return writeStringUnchecked(key,value);
+    return trackWriteResult(key, localSaveGuard.stage(storage,key,value,() => writeStringUnchecked(key,value)), routedOptions);
+  return trackWriteResult(key, writeStringUnchecked(key,value), routedOptions);
 }
 function writeStringUnchecked(key: string, value: string): StorageWriteResult {
   const storage = getLocalStorage();
@@ -183,10 +197,7 @@ export function writeJson<T>(key: string, value: T, options?: StorageWriteOption
       return { success: false, error: "serialize" };
     }
     JSON.parse(serialized);
-    const result = writeString(key, encodeJsonStorageText(key, serialized));
-    if (!result.success) notifyJsonWriteFailure(key, result.error, routedOptions);
-    if (result.durable) void result.durable.then(saved => { if (!saved.success) notifyJsonWriteFailure(key,saved.error,routedOptions); });
-    return result;
+    return writeString(key, encodeJsonStorageText(key, serialized), routedOptions);
   } catch (error) {
     console.warn(`[storage] Failed to serialize "${key}".`, error);
     notifyJsonWriteFailure(key, "serialize", routedOptions);
@@ -194,13 +205,14 @@ export function writeJson<T>(key: string, value: T, options?: StorageWriteOption
   }
 }
 
-export function remove(key: string): StorageWriteResult {
-  if (!canWriteMemoryStorage(key)) return { success: false, error: "verification" };
-  if (memoryContentStore.active && isMemoryContentKey(key)) return memoryContentStore.stage({ [key]: null });
+export function remove(key: string, options?: StorageWriteOptions): StorageWriteResult {
+  const routedOptions = memoryContentStore.active && isMemoryContentKey(key) ? { ...options, source: "memory-indexeddb" } : options;
+  if (!canWriteMemoryStorage(key)) return trackWriteResult(key, { success: false, error: "verification" }, routedOptions);
+  if (memoryContentStore.active && isMemoryContentKey(key)) return trackWriteResult(key, memoryContentStore.stage({ [key]: null }), routedOptions);
   const storage = getLocalStorage();
   if (storage && usesPerSaveProtection() && isProtectedStorageKey(key))
-    return localSaveGuard.stage(storage,key,null,() => removeUnchecked(key));
-  return removeUnchecked(key);
+    return trackWriteResult(key, localSaveGuard.stage(storage,key,null,() => removeUnchecked(key)), routedOptions);
+  return trackWriteResult(key, removeUnchecked(key), routedOptions);
 }
 function removeUnchecked(key: string): StorageWriteResult {
   const storage = getLocalStorage();

@@ -143,6 +143,7 @@ export function useChatPaymentState({
           now: Date.now(),
         });
         if (!settlement.notify && settlement.status === currentStatus) return;
+        if (settlement.status === "unclaimed") return;
         const key = getPaymentStatusKey(message);
         updatedStatuses[key] = settlement.status;
         changed = true;

@@ -1,4 +1,6 @@
-import { API_REQUEST_TIMEOUTS, describeApiRequestError, fetchWithTimeout, isApiRequestError, readResponseTextWithTimeout } from "../utils/fetchWithTimeout";
+import { API_REQUEST_TIMEOUTS, describeApiRequestError, isApiRequestError, readResponseTextWithTimeout } from "../utils/fetchWithTimeout";
+import { guardedFetchWithTimeout } from "./outboundUrlGuard";
+import { redactSensitiveText } from "./errorRedaction";
 import type { NeteaseAccount, NeteaseLyrics, NeteasePlayableTrack, NeteasePlaylist, NeteasePlaylistTracksPage, NeteaseQrSession as PublicNeteaseQrSession, NeteaseQrStatus, NeteaseTrack } from "../features/music/neteaseTypes";
 import { getNeteaseUpstreamPool, isNeteaseUpstreamRetryable, NeteaseUpstreamPool, parseNeteaseUpstreamUrls, type NeteaseUpstreamProbeResult, type NeteaseUpstreamTarget } from "./neteaseUpstreamPool";
 export type { NeteaseAccount, NeteaseLyrics, NeteasePlayableTrack, NeteasePlaylist, NeteasePlaylistTracksPage, NeteaseTrack } from "../features/music/neteaseTypes";
@@ -143,14 +145,14 @@ const readJson = async (response: Response, timeoutMs: number): Promise<NeteaseR
   const payload = asRecord(parsed);
   if (!response.ok) {
     throw new NeteaseMusicApiError(
-      response.status === 429 ? rateLimitMessage(retryAfterSeconds) : asString(payload.message) || asString(payload.msg) || `网易云兼容 API 请求失败（HTTP ${response.status}）。`,
+      response.status === 429 ? rateLimitMessage(retryAfterSeconds) : redactSensitiveText(asString(payload.message) || asString(payload.msg) || `网易云兼容 API 请求失败（HTTP ${response.status}）。`).slice(0, 300),
       { status: response.status, code: asNumber(payload.code), retryAfterSeconds },
     );
   }
   const code = asNumber(payload.code);
   if (code !== undefined && code !== 200 && code !== 802 && code !== 801 && code !== 803) {
     throw new NeteaseMusicApiError(
-      code === 429 ? rateLimitMessage(retryAfterSeconds) : asString(payload.message) || asString(payload.msg) || `网易云兼容 API 返回错误码 ${code}。`,
+      code === 429 ? rateLimitMessage(retryAfterSeconds) : redactSensitiveText(asString(payload.message) || asString(payload.msg) || `网易云兼容 API 返回错误码 ${code}。`).slice(0, 300),
       { status: code === 429 ? 429 : response.status, code, retryAfterSeconds },
     );
   }
@@ -166,14 +168,21 @@ const getNested = (value: unknown, ...keys: string[]): unknown => {
 export function createNeteaseMusicAdapter(options: NeteaseMusicAdapterOptions) {
   const configuredUrls = parseNeteaseUpstreamUrls(options.baseUrl, options.baseUrls?.join("\n"));
   const pool = options.upstreamPool || getNeteaseUpstreamPool(configuredUrls);
-  const fetchImpl = options.fetchImpl || fetch;
+  const fetchImpl = options.fetchImpl;
+  // Operator-configured upstream hosts (env) are allowlisted by exact host
+  // so a self-hosted compatible API on localhost/LAN keeps working; user
+  // input never reaches this list, and redirects elsewhere are validated.
+  const operatorHosts = [...configuredUrls, ...pool.targets.map((target) => target.baseUrl)]
+    .flatMap((value) => { try { return [new URL(value).hostname]; } catch { return []; } });
+  const operatorOrigins = new Set([...configuredUrls, ...pool.targets.map((target) => target.baseUrl)]
+    .flatMap((value) => { try { return [new URL(value).origin]; } catch { return []; } }));
   const timeoutMs = options.timeoutMs || API_REQUEST_TIMEOUTS.modelList;
   const cookie = options.cookie?.trim();
 
   const probeCapability = async (target: NeteaseUpstreamTarget): Promise<NeteaseUpstreamProbeResult> => {
     try {
       const probeTimeoutMs = Math.min(timeoutMs, 10_000);
-      const response = await fetchWithTimeout(`${target.baseUrl}/login/qr/key`, { method: "POST", headers: { Accept: "application/json" } }, probeTimeoutMs, fetchImpl);
+      const response = await guardedFetchWithTimeout(`${target.baseUrl}/login/qr/key`, { method: "POST", headers: { Accept: "application/json" } }, probeTimeoutMs, { fetchImpl, privateHostAllowlist: operatorHosts });
       const raw = await readResponseTextWithTimeout(response, probeTimeoutMs);
       let parsed: unknown;
       try { parsed = JSON.parse(raw); } catch { return response.status >= 500 || response.status === 429 ? { status: "unavailable", reason: `HTTP ${response.status}` } : { status: "incompatible", reason: `二维码接口返回了非 JSON 响应（HTTP ${response.status}）` }; }
@@ -201,11 +210,11 @@ export function createNeteaseMusicAdapter(options: NeteaseMusicAdapterOptions) {
     let capabilityFailures = 0;
     for (const target of candidates) {
       try {
-        const response = await fetchWithTimeout(`${target.baseUrl}${path}`, { ...init, headers: {
+        const response = await guardedFetchWithTimeout(`${target.baseUrl}${path}`, { ...init, headers: {
           Accept: "application/json",
           ...(cookie ? { Cookie: cookie } : {}),
           ...(init.headers || {}),
-        } }, timeoutMs, fetchImpl);
+        } }, timeoutMs, { fetchImpl, privateHostAllowlist: operatorHosts });
         const result = { payload: await readJson(response, timeoutMs), sessionCookie: response.headers.get("set-cookie") || undefined, upstreamId: target.id };
         pool.markSuccess(target);
         if (!skipCapabilityProbe) pool.markCompatible(target);
@@ -339,10 +348,12 @@ export function createNeteaseMusicAdapter(options: NeteaseMusicAdapterOptions) {
       if (!key.trim()) throw new Error("二维码 key 不能为空。");
       const response = await request(appendQuery("/login/qr/check", { key, timestamp: Date.now() }), { method: "POST" }, { allowFailover: !options.upstreamId, preferredUpstreamId: options.upstreamId });
       const payload = response.payload;
+      const status = normalizeQrStatus(payload.code);
       return {
         key,
-        status: normalizeQrStatus(payload.code),
-        ...(response.sessionCookie ? { sessionCookie: response.sessionCookie } : {}),
+        status,
+        // Only an authorized check may surface the account cookie.
+        ...(status === "authorized" && response.sessionCookie ? { sessionCookie: response.sessionCookie } : {}),
         upstreamId: response.upstreamId,
       };
     },
@@ -478,6 +489,18 @@ export function createNeteaseMusicAdapter(options: NeteaseMusicAdapterOptions) {
       let lastError: unknown;
       const fetchAudioUrl = async (url: string, requestInit: RequestInit = init): Promise<Response> => {
         const baseHeaders = Object.fromEntries(new Headers(requestInit.headers || {}).entries());
+        // The playable URL comes from the upstream response, not from the
+        // operator: validate it like any untrusted URL, and only send the
+        // account cookie when it stays on a configured upstream origin
+        // (self-hosted proxies). Signed CDN URLs do not need it.
+        let audioOrigin = "";
+        try { audioOrigin = new URL(url).origin; } catch { /* guard rejects below */ }
+        const onOperatorOrigin = operatorOrigins.has(audioOrigin);
+        if (!onOperatorOrigin) {
+          for (const name of Object.keys(baseHeaders)) {
+            if (/^cookie$/iu.test(name)) delete baseHeaders[name];
+          }
+        }
         // A few CDN nodes reject a request with an unexpected Referer while
         // others reject requests without the official music Referer. Try the
         // normal provider header first, then retry the same signed URL without
@@ -488,12 +511,14 @@ export function createNeteaseMusicAdapter(options: NeteaseMusicAdapterOptions) {
         ];
         let lastResponse: Response | undefined;
         for (let index = 0; index < headerVariants.length; index += 1) {
-          const response = await fetchWithTimeout(url, {
+          const response = await guardedFetchWithTimeout(url, {
             ...requestInit,
             method: "GET",
-            redirect: "follow",
             headers: headerVariants[index],
-          }, Math.min(timeoutMs, API_REQUEST_TIMEOUTS.remoteAsset), fetchImpl);
+          }, Math.min(timeoutMs, API_REQUEST_TIMEOUTS.remoteAsset), {
+            fetchImpl,
+            ...(onOperatorOrigin ? { privateHostAllowlist: operatorHosts } : {}),
+          });
           const contentType = response.headers.get("content-type") || "";
           const isAudioResponse = !contentType || /^(audio\/|application\/octet-stream)/iu.test(contentType);
           if ((response.ok || response.status === 206) && isAudioResponse) return response;

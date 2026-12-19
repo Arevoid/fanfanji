@@ -9,6 +9,7 @@ import {
   restoreSystemBackupIndexedDb,
   snapshotSystemBackupIndexedDb,
   splitSystemBackupJson,
+  stripSystemBackupApiKeys,
   SystemBackupRestoreError,
 } from "../src/features/settings/systemBackup";
 import { readingAssetDb } from "../src/core/storage/readingAssetDb";
@@ -210,5 +211,62 @@ await assert.rejects(
 readingAssetDb.saveMetadataValue = originalSaveMetadataValue;
 assert.deepEqual(await readingAssetDb.loadMetadataValue("character-archive-v4"), [{ id: "restored-character" }]);
 assert.deepEqual(await readingAssetDb.loadMetadataValue("moments-v4"), moments);
+
+// Absent modules travel as explicit null markers so restore deletes the
+// target device's stale copy instead of resurrecting deleted data.
+assert.equal(backup.kind, "full");
+assert.equal(Object.hasOwn(backup.indexedDb, "reading-store"), true);
+assert.equal(backup.indexedDb["reading-store"], null);
+await restoreSystemBackupIndexedDb({ "moments-v4": null });
+assert.equal(await readingAssetDb.loadMetadataValue("moments-v4"), null, "null marker deletes the module on restore");
+await readingAssetDb.saveMetadataValue("moments-v4", moments);
+
+// Light backups contain only their declared scope: no moments, reading,
+// character phones, settings overlays or dynamic character-phone keys.
+values.set("phone_character_phone_v2_someone", JSON.stringify({ id: "phone-x" }));
+const lightBackup = await buildSystemBackup(storage, ["phone_worldbook_entries"], undefined, false, "light");
+assert.equal(lightBackup.kind, "light");
+assert.deepEqual(
+  Object.keys(lightBackup.indexedDb).sort(),
+  ["character-archive-v4", "inner-voice-v1", "message-entry-v1", "messages-v4", "offline-story-entry-v1"],
+  "light backup IndexedDB modules are limited to the declared scope",
+);
+assert.equal(Object.hasOwn(lightBackup.localStorage, "phone_character_phone_v2_someone"), false);
+assert.equal(parseSystemBackup(lightBackup).kind, "light");
+assert.equal(parseSystemBackup(lightBackup).integrityWarning, undefined);
+
+// API keys are stripped by default and only travel on explicit opt-in.
+const credentialBackup = stripSystemBackupApiKeys({
+  format: "fanfanji-system-backup",
+  version: 3,
+  kind: "full",
+  exportedAt: 1,
+  localStorage: {
+    phone_settings: JSON.stringify({
+      apiKey: "sk-main", minimaxApiKey: "mm", memoryEmbedding: { apiKey: "emb", model: "m" },
+      imageApiPresets: [{ id: "img", apiKey: "img-key", apiEndpoint: "https://example.invalid" }],
+      name: "keep-me",
+    }),
+    phone_presets: JSON.stringify([{ id: "p1", apiKey: "preset-key", selectedModel: "model-a" }]),
+    phone_mcp_servers_v1: JSON.stringify([{ id: "s1", customHeaders: { Authorization: "Bearer secret", "X-Trace": "keep" } }]),
+    phone_worldbook_entries: JSON.stringify([{ id: "w1", content: "apiKey mentioned in prose stays" }]),
+  },
+  indexedDb: {
+    "character-archive-v4": [{ id: "c1", apiConfig: { custom: { apiKey: "char-key", apiEndpoint: "https://example.invalid" } } }],
+  },
+});
+const strippedSettings = JSON.parse(credentialBackup.localStorage.phone_settings || "{}");
+assert.equal(strippedSettings.apiKey, "");
+assert.equal(strippedSettings.minimaxApiKey, "");
+assert.equal(strippedSettings.memoryEmbedding.apiKey, "");
+assert.equal(strippedSettings.imageApiPresets[0].apiKey, "");
+assert.equal(strippedSettings.name, "keep-me");
+assert.equal(JSON.parse(credentialBackup.localStorage.phone_presets || "[]")[0].apiKey, "");
+const strippedHeaders = JSON.parse(credentialBackup.localStorage.phone_mcp_servers_v1 || "[]")[0].customHeaders;
+assert.equal(strippedHeaders.Authorization, "");
+assert.equal(strippedHeaders["X-Trace"], "keep");
+assert.match(credentialBackup.localStorage.phone_worldbook_entries || "", /apiKey mentioned in prose stays/);
+assert.equal((credentialBackup.indexedDb["character-archive-v4"] as Array<{ apiConfig: { custom: { apiKey: string } } }>)[0].apiConfig.custom.apiKey, "");
+assert.equal(parseSystemBackup(credentialBackup).integrityWarning, undefined, "stripped backup is re-signed");
 
 console.log("PASS system backup round-trip includes IndexedDB metadata and legacy flat backups");

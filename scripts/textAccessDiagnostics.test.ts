@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { setOutboundDnsResolverForTests } from "../src/server/outboundUrlGuard";
+setOutboundDnsResolverForTests(async () => [{ address: "93.184.216.34", family: 4 }]); // hermetic DNS for fixture hostnames
 import { apiExtractMemories, apiChat, ApiChatError } from "../src/utils/apiHelper";
 import { callTextProviderWithDiagnostics } from "../src/server/textProtocolAdapters";
 import { parseTextApiErrorPayload, proxyTextErrorOrigin, safeApiRequestId } from "../src/utils/textApiError";

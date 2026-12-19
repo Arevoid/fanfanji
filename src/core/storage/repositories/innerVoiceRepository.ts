@@ -4,6 +4,7 @@ import type { StorageResult, StorageWriteResult } from "../storageTypes";
 import { remove } from "../storageAdapter";
 import { readArray, writeArray } from "./repositoryUtils";
 import { getInnerVoiceStorageScopeKey, innerVoiceDb } from "../innerVoiceDb";
+import { notifyStorageWriteFailure, registerPendingStorageFlush } from "../storageDurability";
 
 export type InnerVoiceScope =
   | { kind: "direct"; relationId: string; messageId: string; conversationId?: string; characterId?: string; userIdentityId?: string }
@@ -11,6 +12,8 @@ export type InnerVoiceScope =
 
 let recordsCache: InnerVoiceRecord[] | null = null;
 const pendingRecords = new Map<string, InnerVoiceRecord>();
+/** A failed replace-all (possibly clearing every record) still needs a flush retry. */
+let pendingReplaceAll = false;
 let initialized = false;
 let initialization: Promise<StorageResult<InnerVoiceRecord[]>> | null = null;
 let writeQueue: Promise<void> = Promise.resolve();
@@ -149,7 +152,9 @@ export async function saveInnerVoiceRecord(record: InnerVoiceRecord): Promise<St
         }
       }
       console.warn("[inner-voice] Failed to persist a record in IndexedDB.", error);
-      return errorResult(error);
+      const result = errorResult(error);
+      notifyStorageWriteFailure(storageKeys.innerVoiceRecords, result.error, "indexeddb");
+      return result;
     }
   });
 }
@@ -163,6 +168,7 @@ export async function saveInnerVoiceRecords(records: InnerVoiceRecord[]): Promis
       await innerVoiceDb.replaceAll(normalized);
       recordsCache = normalized;
       pendingRecords.clear();
+      pendingReplaceAll = false;
       remove(storageKeys.innerVoiceRecords);
       return { success: true };
     } catch (error) {
@@ -175,7 +181,15 @@ export async function saveInnerVoiceRecords(records: InnerVoiceRecord[]): Promis
         }
       }
       console.warn("[inner-voice] Failed to replace the IndexedDB record collection.", error);
-      return errorResult(error);
+      // Retain the intended collection so flushInnerVoiceRepository (also the
+      // page-hide flush) retries it instead of silently dropping the save.
+      recordsCache = normalized;
+      pendingRecords.clear();
+      pendingReplaceAll = true;
+      normalized.forEach((record) => pendingRecords.set(record.storageScopeKey!, record));
+      const result = errorResult(error);
+      notifyStorageWriteFailure(storageKeys.innerVoiceRecords, result.error, "indexeddb");
+      return result;
     }
   });
 }
@@ -184,18 +198,27 @@ export async function flushInnerVoiceRepository(): Promise<StorageWriteResult> {
   const initializedResult = await initializeInnerVoiceRepository([]);
   await writeQueue;
   if (typeof indexedDB === "undefined") return { success: true };
-  if (pendingRecords.size > 0) {
+  if (pendingRecords.size > 0 || pendingReplaceAll) {
     try {
       await innerVoiceDb.replaceAll(recordsCache || []);
       pendingRecords.clear();
+      pendingReplaceAll = false;
       return { success: true };
     } catch (error) {
       console.warn("[inner-voice] Pending IndexedDB records could not be flushed.", error);
-      return errorResult(error);
+      const result = errorResult(error);
+      notifyStorageWriteFailure(storageKeys.innerVoiceRecords, result.error, "indexeddb");
+      return result;
     }
   }
   return initializedResult.valid ? { success: true } : { success: false, error: initializedResult.error || "unavailable" };
 }
+
+// Page-hide flush: only when records are actually pending, so hiding the
+// page never initializes the repository just to flush nothing.
+registerPendingStorageFlush(async () => {
+  if (pendingRecords.size > 0 || pendingReplaceAll) await flushInnerVoiceRepository();
+});
 
 /** Finds one record inside its full direct-relationship or group boundary. */
 export const findInnerVoiceByMessage = (

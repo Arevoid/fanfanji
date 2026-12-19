@@ -39,6 +39,7 @@ export interface ForumStoryUiReply {
   likeCount: number;
   likedByIdentityIds: readonly string[];
   isDeleted?: boolean;
+  quoteContent?: string;
   storyCharacterId?: StoryCharacterId;
 }
 
@@ -156,6 +157,7 @@ export const getForumStoryUiThread = (storyId: string): ForumStoryUiThread | und
       likeCount: reply.likeCount ?? 0,
       likedByIdentityIds: reply.likedByIdentityIds ?? [],
       ...(reply.isDeleted ? { isDeleted: true } : {}),
+      ...(reply.quoteContent ? { quoteContent: reply.quoteContent } : {}),
       ...(findEventForReply(events, reply.id)?.actorIds?.[0]
         ? { storyCharacterId: findEventForReply(events, reply.id)?.actorIds?.[0] }
         : {}),

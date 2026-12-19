@@ -2,6 +2,8 @@ import { getLocalStorage, listLocalStorageKeys, remove } from "../../core/storag
 import { storageKeys } from "../../core/storage/storageKeys";
 import { messageEntryDb } from "../../core/storage/messageEntryDb";
 import { offlineStoryDb } from "../../core/storage/offlineStoryDb";
+import { offlineStoryEntryDb } from "../../core/storage/offlineStoryEntryDb";
+import { saveInnerVoiceRecords } from "../../core/storage/repositories/innerVoiceRepository";
 import { readingAssetDb } from "../../core/storage/readingAssetDb";
 import { cinemaAssetDb } from "../../core/storage/cinemaAssetDb";
 import { characterPhoneDb } from "../../core/storage/characterPhoneDb";
@@ -65,8 +67,16 @@ export const USER_DATA_APP_OPTIONS: readonly UserDataAppOption[] = [
 type DataManifest = {
   keys?: readonly string[];
   prefixes?: readonly string[];
-  clearBinary?: () => Promise<void>;
+  /**
+   * readKey reads the pre-deletion snapshot of a localStorage key, so a
+   * clearer can still find the binary ids recorded by the app being deleted
+   * after its keys have been removed.
+   */
+  clearBinary?: (readKey: (key: string) => string | null) => Promise<void>;
 };
+
+/** Deletes exactly one module's record from the shared metadata store. */
+const clearMetadataKey = (key: string) => readingAssetDb.deleteMetadataValue(key);
 
 const clearOrphanedSharedAssets = async (): Promise<void> => {
   // Image/sticker binaries are shared by several apps.  Only remove records
@@ -94,6 +104,9 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
     ],
     clearBinary: async () => {
       await messageEntryDb.clearAll();
+      await clearMetadataKey("messages-v4");
+      const clearedVoices = await saveInnerVoiceRecords([]);
+      if (!clearedVoices.success) throw new Error(`清理心声数据失败：${clearedVoices.error || "write"}`);
       await clearOrphanedSharedAssets();
     },
   },
@@ -110,6 +123,7 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
       storageKeys.characterKnowledgeMigrationState,
       storageKeys.behaviorCorrections,
     ],
+    clearBinary: () => clearMetadataKey("character-archive-v4"),
   },
   worldbook: {
     keys: [storageKeys.worldBookEntries],
@@ -125,7 +139,10 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
       "phone_moment_favorites",
       "phone_moment_translations",
     ],
-    clearBinary: clearOrphanedSharedAssets,
+    clearBinary: async () => {
+      await clearMetadataKey("moments-v4");
+      await clearOrphanedSharedAssets();
+    },
   },
   diary: {
     keys: [
@@ -152,7 +169,27 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
       "phone_identity_music_states",
       "phone_relationship_music_states",
     ],
-    clearBinary: () => audioDb.clearAll(),
+    clearBinary: async (readKey) => {
+      // The track-file store is shared with chat voice/TTS cache entries.
+      // Delete only the files the music library records (id/audioAssetId);
+      // audioDb additionally sweeps orphaned local-track- uploads and the
+      // music-only cover store.
+      const trackFileIds: string[] = [];
+      try {
+        const tracks: unknown = JSON.parse(readKey("phone_music_tracks") || "[]");
+        if (Array.isArray(tracks)) {
+          for (const track of tracks) {
+            if (!track || typeof track !== "object") continue;
+            const record = track as Record<string, unknown>;
+            if (typeof record.audioAssetId === "string") trackFileIds.push(record.audioAssetId);
+            if (typeof record.id === "string") trackFileIds.push(record.id);
+          }
+        }
+      } catch {
+        // An unparsable library still gets the orphaned-upload sweep.
+      }
+      await audioDb.clearMusicAssets(trackFileIds);
+    },
   },
   reading: {
     keys: [
@@ -162,7 +199,9 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
       storageKeys.readingStoryStore,
       storageKeys.readingCoStoryStore,
     ],
-    clearBinary: () => readingAssetDb.clearAll(),
+    // The metadata store is shared with characters/messages/moments/
+    // settings/semantic index; only Reading-owned keys may be removed.
+    clearBinary: () => readingAssetDb.clearReadingData(),
   },
   cinema: {
     keys: [storageKeys.cinemaStore],
@@ -172,6 +211,7 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
     keys: [storageKeys.offlineStories, "offline_custom_style_presets"],
     clearBinary: async () => {
       await offlineStoryDb.clearAll();
+      await offlineStoryEntryDb.clearAll();
       await clearOrphanedSharedAssets();
     },
   },
@@ -246,17 +286,20 @@ export async function deleteSelectedUserAppData(appIds: readonly UserDataAppId[]
   const removedKeys: string[] = [];
   const failedKeys: string[] = [];
   const keys = new Set<string>();
-  const clearers: Array<() => Promise<void>> = [];
+  const clearers: Array<(readKey: (key: string) => string | null) => Promise<void>> = [];
   selected.forEach((id) => {
     const manifest = USER_DATA_MANIFEST[id];
     collectKeys(manifest).forEach((key) => keys.add(key));
     if (manifest.clearBinary) clearers.push(manifest.clearBinary);
   });
+  const snapshot = new Map<string, string | null>();
+  const storage = getLocalStorage();
+  keys.forEach((key) => snapshot.set(key, storage?.getItem(key) ?? null));
   keys.forEach((key) => (remove(key).success ? removedKeys.push(key) : failedKeys.push(key)));
   // Run binary clearers serially.  Several selected apps can share the same
   // orphan scan, and serializing it avoids two IndexedDB cleanup transactions
   // racing to remove the same unreferenced asset.
-  for (const clear of clearers) await clear();
+  for (const clear of clearers) await clear((key) => snapshot.get(key) ?? null);
   return { apps: selected, removedKeys, failedKeys };
 }
 

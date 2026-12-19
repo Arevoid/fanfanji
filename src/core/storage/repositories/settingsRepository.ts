@@ -4,6 +4,7 @@ import { readJson, writeJson } from "../storageAdapter";
 import { storageKeys } from "../storageKeys";
 import type { StorageResult, StorageWriteResult } from "../storageTypes";
 import { readingAssetDb } from "../readingAssetDb";
+import { notifyStorageWriteFailure, registerPendingStorageFlush, storageWriteErrorKind } from "../storageDurability";
 import {
   applySettingsAssetOverlay,
   loadSettingsAssetOverlay,
@@ -108,16 +109,41 @@ const hasOnlyDurableOverlayChanges = (settings: UserSettings): boolean => {
     || JSON.stringify(currentRecord[key]) === JSON.stringify(previousRecord[key]));
 };
 
+/** Latest overlay operation not yet confirmed durable; retried on flush. */
+let pendingSettingsOverlayWrite: (() => Promise<void>) | null = null;
+
 const enqueueSettingsOverlayWrite = (operation: () => Promise<void>): void => {
+  pendingSettingsOverlayWrite = operation;
   settingsOverlayWriteChain = settingsOverlayWriteChain
     .catch(() => undefined)
     .then(operation)
+    .then(() => {
+      if (pendingSettingsOverlayWrite === operation) pendingSettingsOverlayWrite = null;
+    })
     .catch((error) => {
-      // Monitoring/settings fallback must never turn a local save into a UI
-      // error. The original localStorage value remains untouched on failure.
+      // The overlay is the only durable copy when localStorage quota forced
+      // the fallback (or a stale overlay resurrects old profile fields when
+      // its deletion fails), so report it and retain the operation for the
+      // next flush instead of silently dropping it.
       console.warn("[settings] Durable profile fallback was unavailable.", error);
+      if (pendingSettingsOverlayWrite === operation) {
+        notifyStorageWriteFailure(SETTINGS_DURABLE_OVERLAY_KEY, storageWriteErrorKind(error), "indexeddb");
+      }
     });
 };
+
+/** Awaits queued overlay writes and retries a retained failed one once. */
+export async function flushSettingsOverlayWrites(): Promise<StorageWriteResult> {
+  await settingsOverlayWriteChain;
+  if (!pendingSettingsOverlayWrite) return { success: true };
+  enqueueSettingsOverlayWrite(pendingSettingsOverlayWrite);
+  await settingsOverlayWriteChain;
+  return pendingSettingsOverlayWrite ? { success: false, error: "write" } : { success: true };
+}
+
+registerPendingStorageFlush(async () => {
+  if (pendingSettingsOverlayWrite) await flushSettingsOverlayWrites();
+});
 
 /** Loads the quota fallback written by saveSettings, if IndexedDB is usable. */
 export async function loadSettingsDurableOverlay(): Promise<SettingsDurableOverlay | null> {

@@ -1,4 +1,6 @@
-import { fetchWithTimeout, readResponseTextWithTimeout } from "../utils/fetchWithTimeout";
+import { readResponseTextWithTimeout } from "../utils/fetchWithTimeout";
+import { guardedFetchWithTimeout } from "./outboundUrlGuard";
+import { safeErrorMessage } from "./errorRedaction";
 
 type HotItem = { rank: number; title: string; hot: number; url: string };
 type Platform = "weibo" | "zhihu" | "bilibili" | "baidu" | "toutiao" | "douyin" | "tieba" | "juejin";
@@ -22,7 +24,7 @@ function item(rank: number, title: unknown, hot: unknown, url: unknown): HotItem
 }
 
 async function getJson(url: string, headers: Record<string, string> = {}): Promise<any> {
-  const response = await fetchWithTimeout(url, { headers: { Accept: "application/json, text/plain, */*", "User-Agent": USER_AGENT, ...headers } }, 10_000);
+  const response = await guardedFetchWithTimeout(url, { headers: { Accept: "application/json, text/plain, */*", "User-Agent": USER_AGENT, ...headers } }, 10_000);
   const text = await readResponseTextWithTimeout(response, 10_000);
   if (!response.ok) throw new Error(`上游返回 ${response.status}`);
   return JSON.parse(text);
@@ -84,7 +86,7 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<un
   if (platform === "all") {
     const entries = await Promise.all(PLATFORM_ORDER.map(async (slug) => {
       try { return [slug, await getPlatform(slug, 10)] as const; }
-      catch (error) { return [slug, [] as HotItem[], error instanceof Error ? error.message : "获取失败"] as const; }
+      catch (error) { return [slug, [] as HotItem[], safeErrorMessage(error, "获取失败")] as const; }
     }));
     const platforms: Record<string, HotItem[]> = {}; const failed: Record<string, string> = {};
     entries.forEach(([slug, items, error]) => { if (error) failed[slug] = error; else platforms[slug] = items; });
@@ -123,7 +125,7 @@ export async function handleHotSearchMcp(body: Record<string, unknown>): Promise
       const value = await callTool(String(params.name || ""), args);
       return sse({ jsonrpc: "2.0", id, result: { isError: false, content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value } }, sessionId);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "热搜查询失败。";
+      const message = safeErrorMessage(error, "热搜查询失败。");
       return sse({ jsonrpc: "2.0", id, result: { isError: true, content: [{ type: "text", text: message }] } }, sessionId);
     }
   }

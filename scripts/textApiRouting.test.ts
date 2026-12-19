@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { setOutboundDnsResolverForTests } from "../src/server/outboundUrlGuard";
+setOutboundDnsResolverForTests(async () => [{ address: "93.184.216.34", family: 4 }]); // hermetic DNS for fixture hostnames
 import worker from "../src/cloudflare/worker";
 import { apiFetchModels, apiTranslate } from "../src/utils/apiHelper";
 import { callTextProvider } from "../src/server/textProtocolAdapters";

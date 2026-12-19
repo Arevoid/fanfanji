@@ -21,10 +21,12 @@ const cloneMessages = (messages: Message[]): Message[] => typeof structuredClone
 const messageWriter = createLatestSnapshotWriter(
   (snapshot: Message[]) => snapshot,
   (snapshot) => readingAssetDb.saveMetadataValue(MESSAGE_METADATA_KEY, snapshot),
+  { key: MESSAGE_METADATA_KEY, source: "indexeddb" },
 );
 const messageEntryWriter = createLatestSnapshotWriter(
   (snapshot: Message[]) => snapshot,
   (snapshot) => messageEntryDb.saveSnapshot(snapshot),
+  { key: MESSAGE_METADATA_KEY, source: "indexeddb" },
 );
 
 export function loadMessages(fallback: Message[]): StorageResult<Message[]> {

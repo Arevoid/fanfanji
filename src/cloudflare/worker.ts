@@ -4,10 +4,12 @@ import { MosslandTtsError, synthesizeMosslandSpeech } from "../server/mosslandTt
 import { ElevenLabsTtsError, synthesizeElevenLabsSpeech } from "../server/elevenLabsTts";
 import { buildKnowledgeExtractionPrompt, normalizeSemanticRegistry, parseOrRepairKnowledgeExtractionOutput } from "../features/characterKnowledge/services/knowledgeExtractionProtocol";
 import { buildTranslationPrompt, callTextProvider, callTextProviderWithDiagnostics, fetchTextModels, normalizeTextApiError } from "../server/textProtocolAdapters";
-import { API_REQUEST_TIMEOUTS, fetchWithTimeout } from "../utils/fetchWithTimeout";
+import { API_REQUEST_TIMEOUTS } from "../utils/fetchWithTimeout";
+import { guardedFetchWithTimeout } from "../server/outboundUrlGuard";
 import { CONTENT_SECURITY_POLICY } from "../core/security/contentSecurityPolicy";
 import { createNeteaseMusicAdapter, isNeteaseAuthenticationError, NeteaseMusicApiError } from "../server/neteaseMusicAdapter";
-import { buildNeteaseSessionCookie, buildNeteaseUpstreamCookie, clearNeteaseSessionCookie, clearNeteaseUpstreamCookie, getNeteaseUpstreamCookie, getNeteaseUpstreamId } from "../server/neteaseMusicSession";
+import { buildNeteaseQrBindingCookie, buildNeteaseSessionCookie, buildNeteaseUpstreamCookie, clearNeteaseQrBindingCookie, clearNeteaseSessionCookie, clearNeteaseUpstreamCookie, getNeteaseUpstreamCookie, getNeteaseUpstreamId, isNeteaseQrConsumed, markNeteaseQrConsumed, verifyNeteaseQrBinding } from "../server/neteaseMusicSession";
+import { safeErrorMessage, upstreamErrorExcerpt } from "../server/errorRedaction";
 import { getNeteaseUpstreamPool, parseNeteaseUpstreamUrls } from "../server/neteaseUpstreamPool";
 import { McpProxyError, proxyMcpRequest } from "../server/mcpProxy";
 import { handleHotSearchMcp } from "../server/hotSearchMcp";
@@ -16,6 +18,8 @@ interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   NETEASE_API_BASE_URL?: string;
   NETEASE_API_BASE_URLS?: string;
+  /** HMAC secret for QR-login browser binding; set it so binding survives isolate changes. */
+  NETEASE_QR_BINDING_SECRET?: string;
 }
 
 function json(body: unknown, status = 200) {
@@ -53,7 +57,7 @@ async function requestBody(request: Request): Promise<Record<string, unknown> | 
 function errorResponse(error: unknown, fallbackCode: string, fallbackMessage: string) {
   const imageError = error instanceof ImageApiError ? error : null;
   const status = imageError?.status || 400;
-  const message = error instanceof Error && error.message ? error.message : fallbackMessage;
+  const message = safeErrorMessage(error, fallbackMessage);
   return json({ success: false, code: imageError?.code || fallbackCode, error: message }, status);
 }
 
@@ -70,7 +74,7 @@ function neteaseErrorResponse(error: unknown, fallbackMessage: string) {
   const status = typed?.status && typed.status >= 400 && typed.status < 600 ? typed.status : 502;
   const code = status === 429 ? "netease_rate_limited" : typed?.code || "netease-provider";
   const headers = typed?.retryAfterSeconds !== undefined ? { "Retry-After": String(typed.retryAfterSeconds) } : {};
-  return jsonWithHeaders({ success: false, code, error: error instanceof Error ? error.message : fallbackMessage }, status, headers);
+  return jsonWithHeaders({ success: false, code, error: safeErrorMessage(error, fallbackMessage) }, status, headers);
 }
 
 const textInput = (body: Record<string, unknown>, message: string, systemInstruction?: string, temperature?: number) => ({
@@ -92,7 +96,7 @@ async function synthesizeMinimax(body: Record<string, unknown>): Promise<Respons
   const apiKey = String(body.apiKey || "").trim();
   const groupId = String(body.groupId || "").trim();
   if (!apiKey || !groupId) return json({ error: "请填写 MiniMax API Key 和 Group ID。" }, 400);
-  const response = await fetchWithTimeout(`https://api.minimax.chat/v1/t2a_v2?GroupId=${encodeURIComponent(groupId)}`, {
+  const response = await guardedFetchWithTimeout(`https://api.minimax.chat/v1/t2a_v2?GroupId=${encodeURIComponent(groupId)}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -102,7 +106,7 @@ async function synthesizeMinimax(body: Record<string, unknown>): Promise<Respons
     }),
   }, API_REQUEST_TIMEOUTS.speechSynthesis);
   const data: any = await response.json().catch(() => null);
-  if (!response.ok || !data?.data?.audio) return json({ error: data?.base_resp?.status_msg || data?.error || "MiniMax 未返回音频。" }, response.ok ? 502 : response.status);
+  if (!response.ok || !data?.data?.audio) return json({ error: upstreamErrorExcerpt(String(data?.base_resp?.status_msg || data?.error || "MiniMax 未返回音频。"), [apiKey]) }, response.ok ? 502 : response.status);
   const value = String(data.data.audio);
   let bytes: Uint8Array;
   if (/^[0-9a-f]+$/i.test(value)) bytes = Uint8Array.from({ length: value.length / 2 }, (_, index) => parseInt(value.slice(index * 2, index * 2 + 2), 16));
@@ -152,23 +156,35 @@ export default {
       try {
         if (url.pathname === "/api/music/netease/qr/create" && request.method === "POST") {
           const session = await createNeteaseMusicAdapter({ baseUrls, upstreamPool }).createQrSession();
-          const providerCookie = buildNeteaseUpstreamCookie(session.upstreamId, secureCookies);
-          return jsonWithCookies({ success: true, key: session.key, qrUrl: session.qrUrl, qrImage: session.qrImage, status: session.status }, 200, providerCookie ? [providerCookie] : []);
+          const cookies = [buildNeteaseUpstreamCookie(session.upstreamId, secureCookies), buildNeteaseQrBindingCookie(session.key, session.upstreamId, secureCookies, env.NETEASE_QR_BINDING_SECRET)]
+            .filter((cookie): cookie is string => Boolean(cookie));
+          return jsonWithCookies({ success: true, key: session.key, qrUrl: session.qrUrl, qrImage: session.qrImage, status: session.status }, 200, cookies);
         }
         if (url.pathname === "/api/music/netease/qr/check" && request.method === "POST") {
           const body = await requestBody(request);
           const key = typeof body?.key === "string" ? body.key.trim() : "";
-          if (!key) return json({ success: false, code: "invalid_qr_key", error: "二维码 key 不能为空。" }, 400);
+          if (!key || key.length > 256) return json({ success: false, code: "invalid_qr_key", error: "二维码 key 无效。" }, 400);
+          const binding = verifyNeteaseQrBinding(request.headers.get("Cookie"), key, env.NETEASE_QR_BINDING_SECRET);
+          if (!binding.ok || isNeteaseQrConsumed(key)) {
+            return jsonWithCookies({ success: false, code: "netease_qr_binding_required", error: "二维码会话已失效，请重新生成二维码。" }, 401, [clearNeteaseQrBindingCookie(secureCookies)]);
+          }
           if (preferredUpstreamId && !baseUrls.includes(preferredUpstreamId)) {
             return jsonWithCookies({ success: false, code: "netease_session_rebind_required", error: "网易云接口地址已更换，请重新生成二维码。" }, 401, [clearNeteaseSessionCookie(secureCookies), clearNeteaseUpstreamCookie(secureCookies)]);
           }
-          const session = await createNeteaseMusicAdapter({ baseUrls, upstreamPool, preferredUpstreamId }).checkQrSession(key, { upstreamId: preferredUpstreamId });
+          const boundUpstreamId = binding.upstreamId || preferredUpstreamId;
+          const session = await createNeteaseMusicAdapter({ baseUrls, upstreamPool, preferredUpstreamId: boundUpstreamId }).checkQrSession(key, { upstreamId: boundUpstreamId });
           const cookies = [buildNeteaseUpstreamCookie(session.upstreamId, secureCookies)];
-          if (session.status === "authorized") cookies.push(buildNeteaseSessionCookie(session.sessionCookie, secureCookies));
+          if (session.status === "authorized") {
+            markNeteaseQrConsumed(key);
+            cookies.push(clearNeteaseQrBindingCookie(secureCookies));
+            cookies.push(buildNeteaseSessionCookie(session.sessionCookie, secureCookies));
+          } else if (session.status === "expired") {
+            cookies.push(clearNeteaseQrBindingCookie(secureCookies));
+          }
           return jsonWithCookies({ success: true, key: session.key, status: session.status }, 200, cookies.filter((cookie): cookie is string => Boolean(cookie)));
         }
         if (url.pathname === "/api/music/netease/logout" && request.method === "POST") {
-          return jsonWithCookies({ success: true }, 200, [clearNeteaseSessionCookie(secureCookies), clearNeteaseUpstreamCookie(secureCookies)]);
+          return jsonWithCookies({ success: true }, 200, [clearNeteaseSessionCookie(secureCookies), clearNeteaseUpstreamCookie(secureCookies), clearNeteaseQrBindingCookie(secureCookies)]);
         }
         if (!upstreamCookie) return json({ success: false, code: "netease_not_authenticated", error: "请先连接网易云账号。" }, 401);
         const adapter = createNeteaseMusicAdapter({ baseUrls, upstreamPool, preferredUpstreamId, cookie: upstreamCookie, onUpstreamSelected: (upstreamId) => { selectedUpstreamId = upstreamId; } });
@@ -245,7 +261,7 @@ export default {
 
     if (isMcpRoute) {
       try { return await proxyMcpRequest({ url: body.url, body: body.body, headers: body.headers }); }
-      catch (error) { return json({ success: false, error: error instanceof Error ? error.message : "MCP 代理请求失败。" }, error instanceof McpProxyError ? error.status : 400); }
+      catch (error) { return json({ success: false, error: safeErrorMessage(error, "MCP 代理请求失败。") }, error instanceof McpProxyError ? error.status : 400); }
     }
 
     if (isHotSearchMcpRoute) return handleHotSearchMcp(body);
@@ -260,7 +276,7 @@ export default {
         });
       } catch (error) {
         const status = error instanceof ElevenLabsTtsError ? error.status : 500;
-        const message = error instanceof Error ? error.message : "ElevenLabs 语音代理服务异常。";
+        const message = safeErrorMessage(error, "ElevenLabs 语音代理服务异常。");
         return json({ error: message }, status);
       }
     }
@@ -377,7 +393,7 @@ export default {
         });
       } catch (error) {
         const status = error instanceof MosslandTtsError ? error.status : 500;
-        const message = error instanceof Error ? error.message : "Mossland 语音代理服务异常。";
+        const message = safeErrorMessage(error, "Mossland 语音代理服务异常。");
         return json({ error: message }, status);
       }
     }
@@ -406,7 +422,7 @@ export default {
       } catch (error) {
         const imageError = error instanceof ImageApiError ? error : null;
         const status = imageError?.status || (error instanceof Error && error.message.includes("图片生成已拦截") ? 403 : 400);
-        const message = error instanceof Error && error.message ? error.message : "图片代理服务异常。";
+        const message = safeErrorMessage(error, "图片代理服务异常。");
         return json({ code: imageError?.code || "generation", error: message }, status);
       }
     }

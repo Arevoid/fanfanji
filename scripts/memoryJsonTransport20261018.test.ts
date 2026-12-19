@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { setOutboundDnsResolverForTests } from "../src/server/outboundUrlGuard";
+setOutboundDnsResolverForTests(async () => [{ address: "93.184.216.34", family: 4 }]); // hermetic DNS for fixture hostnames
 import {apiChat,ApiChatError} from "../src/utils/apiHelper";
 import {callTextProviderWithDiagnostics} from "../src/server/textProtocolAdapters";
 const values=new Map<string,string>();Object.defineProperty(globalThis,"window",{configurable:true,value:{localStorage:{getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)}}});

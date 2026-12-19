@@ -40,7 +40,7 @@ interface MomentsAppProps {
   onMomentTextContextMenu: (event: React.MouseEvent, momentId: string, text: string, authorName: string, authorAvatar: string, isOwn: boolean, timestamp: number) => void;
   onMomentTextPointerDown: (event: React.PointerEvent, momentId: string, text: string, authorName: string, authorAvatar: string, isOwn: boolean, timestamp: number) => void;
   onMomentTextPointerUpOrLeave: () => void;
-  onMomentTextPointerMove: () => void;
+  onMomentTextPointerMove: (event: React.PointerEvent) => void;
   onCommentClick: (momentId: string, comment: MomentComment) => void;
   onCommentPointerDown: (event: React.PointerEvent, momentId: string, comment: MomentComment) => void;
   onClearCommentLongPress: () => void;

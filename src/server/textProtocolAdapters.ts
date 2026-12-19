@@ -5,7 +5,9 @@ import {
   toOpenAiHistoryEntry,
   type TransportHistoryEntry,
 } from "../domain/prompt/promptTransport";
-import { API_REQUEST_TIMEOUTS, describeApiRequestError, fetchWithTimeout, isApiRequestError, readResponseTextWithTimeout } from "../utils/fetchWithTimeout";
+import { API_REQUEST_TIMEOUTS, describeApiRequestError, isApiRequestError, readResponseTextWithTimeout } from "../utils/fetchWithTimeout";
+import { guardedFetchWithTimeout, OutboundUrlError } from "./outboundUrlGuard";
+import { redactSensitiveText } from "./errorRedaction";
 import { emptyTextApiErrorDetails, parseTextApiErrorPayload, redactTextApiError, safeApiRequestId, type TextApiErrorCode, type TextApiErrorDetails } from "../utils/textApiError";
 import {
   emptyStructuredOutputTelemetry,
@@ -25,6 +27,7 @@ class TextApiError extends Error {
 
 export function normalizeTextApiError(error: unknown, fallbackMessage: string): TextApiError {
   if (error instanceof TextApiError) return error;
+  if (error instanceof OutboundUrlError) return new TextApiError(400, error.message, "configuration");
   if (isApiRequestError(error, "timeout")) {
     return new TextApiError(504, describeApiRequestError(error, "智能体"), "timeout");
   }
@@ -34,7 +37,7 @@ export function normalizeTextApiError(error: unknown, fallbackMessage: string): 
   if (isApiRequestError(error, "network")) {
     return new TextApiError(503, describeApiRequestError(error, "智能体"), "network");
   }
-  const message = redactTextApiError(error instanceof Error && error.message ? error.message : fallbackMessage);
+  const message = redactSensitiveText(redactTextApiError(error instanceof Error && error.message ? error.message : fallbackMessage), [undefined]);
   return new TextApiError(502, message, "unknown");
 }
 
@@ -281,7 +284,7 @@ export async function callTextProviderWithDiagnostics(input: TextProviderInput):
     messages.push({ role: "user", content: input.imageDataUrl
       ? [{ type: "text", text: currentMessage || "请结合这张画面回答。" }, { type: "image_url", image_url: { url: input.imageDataUrl } }]
       : currentMessage });
-    const response = await fetchWithTimeout(openAiEndpoint(input.apiEndpoint), {
+    const response = await guardedFetchWithTimeout(openAiEndpoint(input.apiEndpoint), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
@@ -300,7 +303,7 @@ export async function callTextProviderWithDiagnostics(input: TextProviderInput):
     const raw = await readResponseTextWithTimeout(response, requestTimeoutMs);
     if (!response.ok) {
       const details = parseTextApiErrorPayload(raw, response.status);
-      throw new TextApiError(response.status, details.message, details.code, details.reason, "provider", safeApiRequestId(response.headers.get("cf-ray") || response.headers.get("x-request-id")));
+      throw new TextApiError(response.status, redactSensitiveText(details.message, [apiKey]), details.code, details.reason, "provider", safeApiRequestId(response.headers.get("cf-ray") || response.headers.get("x-request-id")));
     }
     const parsedOutput = parseOpenAiTextWithTelemetry(raw);
     const text = parsedOutput.text;
@@ -328,7 +331,7 @@ export async function callTextProviderWithDiagnostics(input: TextProviderInput):
     contents.push({ role: "user", parts: [{ text: input.message || " " }, ...(imageMatch ? [{ inlineData: { mimeType: imageMatch[1], data: imageMatch[2] } } as any] : [])] });
   }
   const cleanModel = model.replace(/^models\//, "");
-  const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+  const response = await guardedFetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -346,7 +349,7 @@ export async function callTextProviderWithDiagnostics(input: TextProviderInput):
   const raw = await readResponseTextWithTimeout(response, requestTimeoutMs);
   if (!response.ok) {
     const details = parseTextApiErrorPayload(raw, response.status);
-    throw new TextApiError(response.status, details.message, details.code, details.reason, "provider", safeApiRequestId(response.headers.get("cf-ray") || response.headers.get("x-request-id")));
+    throw new TextApiError(response.status, redactSensitiveText(details.message, [apiKey]), details.code, details.reason, "provider", safeApiRequestId(response.headers.get("cf-ray") || response.headers.get("x-request-id")));
   }
   let parsedPayload: any;
   try { parsedPayload = JSON.parse(raw); } catch {
@@ -373,7 +376,7 @@ export async function fetchTextModels(input: { apiKey: string; apiEndpoint?: str
   const url = input.apiEndpoint?.trim()
     ? `${openAiBase(input.apiEndpoint).replace(/\/models$/, "")}/models`
     : `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
-  const response = await fetchWithTimeout(
+  const response = await guardedFetchWithTimeout(
     url,
     input.apiEndpoint?.trim() ? { headers: { Authorization: `Bearer ${apiKey}` } } : undefined,
     API_REQUEST_TIMEOUTS.modelList,
@@ -381,7 +384,7 @@ export async function fetchTextModels(input: { apiKey: string; apiEndpoint?: str
   const raw = await readResponseTextWithTimeout(response, API_REQUEST_TIMEOUTS.modelList);
   if (!response.ok) {
     const details = parseTextApiErrorPayload(raw, response.status);
-    throw new TextApiError(response.status, details.message, details.code, details.reason, "provider", safeApiRequestId(response.headers.get("cf-ray") || response.headers.get("x-request-id")));
+    throw new TextApiError(response.status, redactSensitiveText(details.message, [apiKey]), details.code, details.reason, "provider", safeApiRequestId(response.headers.get("cf-ray") || response.headers.get("x-request-id")));
   }
   let data: any;
   try { data = JSON.parse(raw); } catch { throw new TextApiError(502, "模型列表响应无法解析。", "provider_invalid_response"); }

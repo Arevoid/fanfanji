@@ -370,7 +370,7 @@ export default function AppWorldBook({
         ? { kind: "global" }
         : { kind: "characters", characterIds: selectedCharacterIds };
     const nextCharacterIds = nextScope.kind === "characters" ? nextScope.characterIds : undefined;
-    const nextCharacterId = nextScope.kind === "character" || nextScope.kind === "relationship"
+    const nextCharacterId = nextScope.kind === "relationship"
       ? nextScope.characterId
       : nextCharacterIds?.[0] || "global";
     const newEntry: WorldBookEntry = {

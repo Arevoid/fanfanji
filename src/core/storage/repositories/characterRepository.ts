@@ -25,6 +25,7 @@ const loadLegacyCharacters = (fallback: Character[]): StorageResult<Character[]>
 const characterWriter = createLatestSnapshotWriter(
   cloneCharacters,
   (snapshot) => readingAssetDb.saveMetadataValue(CHARACTER_METADATA_KEY, snapshot),
+  { key: CHARACTER_METADATA_KEY, source: "indexeddb" },
 );
 
 export function loadCharacters(fallback: Character[]): StorageResult<Character[]> {

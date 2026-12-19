@@ -79,7 +79,7 @@ export function VideoCallView({
   const autoCapturedStreamRef = useRef<MediaStream | null>(null);
   const dragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null);
   const previewMovedRef = useRef(false);
-  const transcriptLongPressRef = useRef<{ timer: ReturnType<typeof window.setTimeout>; itemId: string; origin: { x: number; y: number } } | null>(null);
+  const transcriptLongPressRef = useRef<{ timer: number; itemId: string; origin: { x: number; y: number } } | null>(null);
   const transcriptViewportRef = useRef<HTMLDivElement | null>(null);
   const stickTranscriptToBottomRef = useRef(true);
   const characterName = character.remark || character.name;

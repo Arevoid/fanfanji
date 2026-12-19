@@ -20,11 +20,14 @@ import { persistGovernedMemoryAdmissionEvidence } from "./scripts/memoryAdmissio
 import { prepareGeminiPromptTransport, prepareOpenAiPromptTransport, toGeminiHistoryEntry, toOpenAiHistoryEntry } from "./src/domain/prompt/promptTransport";
 import { MosslandTtsError, synthesizeMosslandSpeech } from "./src/server/mosslandTts";
 import { ElevenLabsTtsError, synthesizeElevenLabsSpeech } from "./src/server/elevenLabsTts";
-import { API_REQUEST_TIMEOUTS, fetchWithTimeout } from "./src/utils/fetchWithTimeout";
+import { API_REQUEST_TIMEOUTS } from "./src/utils/fetchWithTimeout";
+import { guardedFetchWithTimeout } from "./src/server/outboundUrlGuard";
+import { resolveApiKeyWithServerDefault } from "./src/server/defaultApiKey";
+import { safeErrorMessage, upstreamErrorExcerpt } from "./src/server/errorRedaction";
 import { CONTENT_SECURITY_POLICY } from "./src/core/security/contentSecurityPolicy";
 import { assertImageGenerationTrigger } from "./src/features/chat/services/imageGenerationIntent";
 import { createNeteaseMusicAdapter, isNeteaseAuthenticationError, NeteaseMusicApiError } from "./src/server/neteaseMusicAdapter";
-import { buildNeteaseSessionCookie, buildNeteaseUpstreamCookie, clearNeteaseSessionCookie, clearNeteaseUpstreamCookie, getNeteaseUpstreamCookie, getNeteaseUpstreamId } from "./src/server/neteaseMusicSession";
+import { buildNeteaseQrBindingCookie, buildNeteaseSessionCookie, buildNeteaseUpstreamCookie, clearNeteaseQrBindingCookie, clearNeteaseSessionCookie, clearNeteaseUpstreamCookie, getNeteaseUpstreamCookie, getNeteaseUpstreamId, isNeteaseQrConsumed, markNeteaseQrConsumed, verifyNeteaseQrBinding } from "./src/server/neteaseMusicSession";
 import { getNeteaseUpstreamPool, parseNeteaseUpstreamUrls } from "./src/server/neteaseUpstreamPool";
 import { McpProxyError, proxyMcpRequest } from "./src/server/mcpProxy";
 import { handleHotSearchMcp } from "./src/server/hotSearchMcp";
@@ -60,7 +63,7 @@ async function startServer() {
       // Distinguish invalid client input from an unavailable upstream. The
       // latter must not be reported as a misleading 400 from the MCP client.
       const status = error instanceof McpProxyError ? error.status : 400;
-      res.status(status).json({ error: error instanceof Error ? error.message : "MCP 代理请求失败。" });
+      res.status(status).json({ error: safeErrorMessage(error, "MCP 代理请求失败。") });
     }
   });
 
@@ -142,7 +145,7 @@ async function startServer() {
     const typed = error instanceof NeteaseMusicApiError ? error : null;
     const status = typed?.status && typed.status >= 400 && typed.status < 600 ? typed.status : 502;
     if (typed?.retryAfterSeconds !== undefined) res.setHeader("Retry-After", String(typed.retryAfterSeconds));
-    return res.status(status).json({ success: false, code: status === 429 ? "netease_rate_limited" : typed?.code || "netease-provider", error: error instanceof Error ? error.message : fallback });
+    return res.status(status).json({ success: false, code: status === 429 ? "netease_rate_limited" : typed?.code || "netease-provider", error: safeErrorMessage(error, fallback) });
   };
   const requireNeteaseAdapter = (req: express.Request, res: express.Response) => {
     const baseUrls = getNeteaseBaseUrls();
@@ -169,8 +172,11 @@ async function startServer() {
       const baseUrls = getNeteaseBaseUrls();
       if (!baseUrls.length) return res.status(503).json({ success: false, code: "netease_provider_not_configured", error: neteaseNotConfiguredMessage });
       const session = await createNeteaseMusicAdapter({ baseUrls, upstreamPool: getNeteasePool() }).createQrSession();
-      const upstreamCookie = buildNeteaseUpstreamCookie(session.upstreamId, neteaseSecureCookies);
-      if (upstreamCookie) res.setHeader("Set-Cookie", upstreamCookie);
+      // Bind the QR key to this browser: /qr/check requires the signed
+      // binding cookie, so a leaked key alone cannot claim the session.
+      const cookies = [buildNeteaseUpstreamCookie(session.upstreamId, neteaseSecureCookies), buildNeteaseQrBindingCookie(session.key, session.upstreamId, neteaseSecureCookies)]
+        .filter((cookie): cookie is string => Boolean(cookie));
+      if (cookies.length) res.setHeader("Set-Cookie", cookies);
       return res.json({ success: true, key: session.key, qrUrl: session.qrUrl, qrImage: session.qrImage, status: session.status });
     } catch (error) { return neteaseError(res, error, "网易云二维码创建失败。"); }
   });
@@ -180,15 +186,26 @@ async function startServer() {
       const baseUrls = getNeteaseBaseUrls();
       const key = typeof req.body?.key === "string" ? req.body.key.trim() : "";
       if (!baseUrls.length) return res.status(503).json({ success: false, code: "netease_provider_not_configured", error: neteaseNotConfiguredMessage });
-      if (!key) return res.status(400).json({ success: false, code: "invalid_qr_key", error: "二维码 key 不能为空。" });
-      const providerId = getNeteaseUpstreamId(req.headers.cookie);
+      if (!key || key.length > 256) return res.status(400).json({ success: false, code: "invalid_qr_key", error: "二维码 key 无效。" });
+      const binding = verifyNeteaseQrBinding(req.headers.cookie, key);
+      if (!binding.ok || isNeteaseQrConsumed(key)) {
+        res.setHeader("Set-Cookie", clearNeteaseQrBindingCookie(neteaseSecureCookies));
+        return res.status(401).json({ success: false, code: "netease_qr_binding_required", error: "二维码会话已失效，请重新生成二维码。" });
+      }
+      const providerId = binding.upstreamId || getNeteaseUpstreamId(req.headers.cookie);
       if (providerId && !baseUrls.includes(providerId)) {
         res.setHeader("Set-Cookie", [clearNeteaseSessionCookie(neteaseSecureCookies), clearNeteaseUpstreamCookie(neteaseSecureCookies)]);
         return res.status(401).json({ success: false, code: "netease_session_rebind_required", error: "网易云接口地址已更换，请重新生成二维码。" });
       }
       const session = await createNeteaseMusicAdapter({ baseUrls, upstreamPool: getNeteasePool(), preferredUpstreamId: providerId }).checkQrSession(key, { upstreamId: providerId });
       const cookies = [buildNeteaseUpstreamCookie(session.upstreamId, neteaseSecureCookies)];
-      if (session.status === "authorized" && session.sessionCookie) cookies.push(buildNeteaseSessionCookie(session.sessionCookie, neteaseSecureCookies));
+      if (session.status === "authorized") {
+        markNeteaseQrConsumed(key);
+        cookies.push(clearNeteaseQrBindingCookie(neteaseSecureCookies));
+        if (session.sessionCookie) cookies.push(buildNeteaseSessionCookie(session.sessionCookie, neteaseSecureCookies));
+      } else if (session.status === "expired") {
+        cookies.push(clearNeteaseQrBindingCookie(neteaseSecureCookies));
+      }
       const validCookies = cookies.filter((cookie): cookie is string => Boolean(cookie));
       if (validCookies.length) res.setHeader("Set-Cookie", validCookies);
       return res.json({ success: true, key: session.key, status: session.status });
@@ -196,7 +213,7 @@ async function startServer() {
   });
 
   app.post("/api/music/netease/logout", (_req, res) => {
-    res.setHeader("Set-Cookie", [clearNeteaseSessionCookie(neteaseSecureCookies), clearNeteaseUpstreamCookie(neteaseSecureCookies)]);
+    res.setHeader("Set-Cookie", [clearNeteaseSessionCookie(neteaseSecureCookies), clearNeteaseUpstreamCookie(neteaseSecureCookies), clearNeteaseQrBindingCookie(neteaseSecureCookies)]);
     return res.json({ success: true });
   });
 
@@ -303,7 +320,7 @@ async function startServer() {
     try {
       return res.json({ success: true, models: await fetchImageModels(req.body) });
     } catch (error: any) {
-      return res.status(error instanceof ImageApiError && error.status ? error.status : 400).json({ success: false, code: error instanceof ImageApiError ? error.code : "model-list", error: error.message || "无法访问图片模型列表。" });
+      return res.status(error instanceof ImageApiError && error.status ? error.status : 400).json({ success: false, code: error instanceof ImageApiError ? error.code : "model-list", error: safeErrorMessage(error, "无法访问图片模型列表。") });
     }
   });
 
@@ -312,7 +329,7 @@ async function startServer() {
       const result = await testImageConnectionWithProtocol({ ...req.body, model: req.body?.selectedModel });
       return res.json({ success: result.success, kind: result.kind, message: result.message });
     } catch (error: any) {
-      return res.status(error instanceof ImageApiError && error.status ? error.status : 400).json({ success: false, code: error instanceof ImageApiError ? error.code : "test", error: error.message || "图片 API 测试失败。" });
+      return res.status(error instanceof ImageApiError && error.status ? error.status : 400).json({ success: false, code: error instanceof ImageApiError ? error.code : "test", error: safeErrorMessage(error, "图片 API 测试失败。") });
     }
   });
 
@@ -322,11 +339,11 @@ async function startServer() {
       try {
         assertImageGenerationTrigger(trigger, String(userText || ""), req.body?.proactiveAuthorization === true);
       } catch (error: any) {
-        return res.status(403).json({ error: error.message || "图片生成已拦截：不是明确的用户图片请求。" });
+        return res.status(403).json({ error: safeErrorMessage(error, "图片生成已拦截：不是明确的用户图片请求。") });
       }
       return res.json({ dataUrl: await generateImageWithProtocol(req.body) });
     } catch (error: any) {
-      return res.status(error instanceof ImageApiError && error.status ? error.status : 400).json({ code: error instanceof ImageApiError ? error.code : "generation", error: error.message || "图片代理服务异常。" });
+      return res.status(error instanceof ImageApiError && error.status ? error.status : 400).json({ code: error instanceof ImageApiError ? error.code : "generation", error: safeErrorMessage(error, "图片代理服务异常。") });
     }
   });
 
@@ -338,7 +355,7 @@ async function startServer() {
         message: String(body.message || ""),
         history: Array.isArray(body.history) ? body.history : [],
         systemInstruction: typeof body.systemInstruction === "string" ? body.systemInstruction : undefined,
-        apiKey: String(body.apiKey || process.env.GEMINI_API_KEY || ""),
+        apiKey: resolveApiKeyWithServerDefault(body.apiKey, process.env.GEMINI_API_KEY) || "",
         model: String(body.model || ""),
         apiEndpoint: typeof body.apiEndpoint === "string" ? body.apiEndpoint : undefined,
         temperature: typeof body.apiTemperature === "number" ? body.apiTemperature : 0.7,
@@ -361,10 +378,10 @@ async function startServer() {
   app.post("/api/summarize-personality", async (req, res) => {
     try {
       const { references, apiKey, model, apiEndpoint } = req.body;
-      const apiKeyValue = apiKey || process.env.GEMINI_API_KEY;
+      const apiKeyValue = resolveApiKeyWithServerDefault(apiKey, process.env.GEMINI_API_KEY);
       if (!apiKeyValue) {
         return res.status(400).json({
-          error: "未检测到 API Key。请在手机“设置” -> “API设置”中填写您的 API Key，或由管理员配置后台默认 Key。",
+          error: "未检测到 API Key。请在手机“设置” -> “API设置”中填写您的 API Key。",
         });
       }
 
@@ -396,7 +413,7 @@ ${referencesText}
 
         const targetModel = model || "deepseek-v4-flash";
 
-        const responseFetch = await fetchWithTimeout(endpointUrl, {
+        const responseFetch = await guardedFetchWithTimeout(endpointUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -415,7 +432,7 @@ ${referencesText}
         if (!responseFetch.ok) {
           const errorText = await responseFetch.text();
           return res.status(responseFetch.status).json({
-            error: `中转接口总结失败 (${responseFetch.status}): ${errorText || "服务器未响应"}`
+            error: `中转接口总结失败 (${responseFetch.status}): ${upstreamErrorExcerpt(errorText, [apiKeyValue])}`
           });
         }
 
@@ -444,8 +461,8 @@ ${referencesText}
 
       res.json({ text: response.text, ...(response.usageMetadata ? { usage: response.usageMetadata } : {}) });
     } catch (error: any) {
-      console.error("Summarize Personality Error:", error);
-      res.status(500).json({ error: error.message || "AI 总结发生异常，请检查配置或稍后再试。" });
+      console.error("Summarize Personality Error:", safeErrorMessage(error, "unknown error"));
+      res.status(500).json({ error: safeErrorMessage(error, "AI 总结发生异常，请检查配置或稍后再试。") });
     }
   });
 
@@ -453,10 +470,10 @@ ${referencesText}
   app.post("/api/compress-memory", async (req, res) => {
     try {
       const { history, currentMemory, characterName, apiKey, model, apiEndpoint } = req.body;
-      const apiKeyValue = apiKey || process.env.GEMINI_API_KEY;
+      const apiKeyValue = resolveApiKeyWithServerDefault(apiKey, process.env.GEMINI_API_KEY);
       if (!apiKeyValue) {
         return res.status(400).json({
-          error: "未检测到 API Key。请在手机“设置” -> “API设置”中填写您的 API Key，或由管理员配置后台默认 Key。",
+          error: "未检测到 API Key。请在手机“设置” -> “API设置”中填写您的 API Key。",
         });
       }
 
@@ -489,7 +506,7 @@ ${historyText}
 
         const targetModel = model || "deepseek-v4-flash";
 
-        const responseFetch = await fetchWithTimeout(endpointUrl, {
+        const responseFetch = await guardedFetchWithTimeout(endpointUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -508,7 +525,7 @@ ${historyText}
         if (!responseFetch.ok) {
           const errorText = await responseFetch.text();
           return res.status(responseFetch.status).json({
-            error: `中转接口压缩失败 (${responseFetch.status}): ${errorText || "服务器未响应"}`
+            error: `中转接口压缩失败 (${responseFetch.status}): ${upstreamErrorExcerpt(errorText, [apiKeyValue])}`
           });
         }
 
@@ -537,8 +554,8 @@ ${historyText}
 
       res.json({ text: response.text, ...(response.usageMetadata ? { usage: response.usageMetadata } : {}) });
     } catch (error: any) {
-      console.error("Compress Memory Error:", error);
-      res.status(500).json({ error: error.message || "记忆压缩发生异常，请稍后再试。" });
+      console.error("Compress Memory Error:", safeErrorMessage(error, "unknown error"));
+      res.status(500).json({ error: safeErrorMessage(error, "记忆压缩发生异常，请稍后再试。") });
     }
   });
 
@@ -546,10 +563,10 @@ ${historyText}
   app.post("/api/extract-memories", async (req, res) => {
     try {
       const { history, characterName, characterProfile, knownAttributes, knownActivities, apiKey, model, apiEndpoint, templateType, scenario, sourceReferenceMode, enableV2Shadow } = req.body;
-      const apiKeyValue = apiKey || process.env.GEMINI_API_KEY;
+      const apiKeyValue = resolveApiKeyWithServerDefault(apiKey, process.env.GEMINI_API_KEY);
       if (!apiKeyValue) {
         return res.status(400).json({
-          error: "未检测到 API Key。请在手机“设置” -> “API设置”中填写您的 API Key，或由管理员配置后台默认 Key。",
+          error: "未检测到 API Key。请在手机“设置” -> “API设置”中填写您的 API Key。",
         });
       }
 
@@ -644,7 +661,7 @@ ${historyText}
         ...(process.env.NODE_ENV !== "production" ? { structuredOutputTelemetry: boundaryTelemetry } : {}),
       });
     } catch (error: any) {
-      console.error("Extract Memories Error:", error);
+      console.error("Extract Memories Error:", safeErrorMessage(error, "unknown error"));
       const normalized = normalizeTextApiError(error, "提取记忆发生异常，请稍后再试。");
       res.status(normalized.status).json({
         success: false,
@@ -659,10 +676,10 @@ ${historyText}
   app.post("/api/translate", async (req, res) => {
     try {
       const { text, apiKey, model, apiEndpoint, targetLanguage } = req.body;
-      const apiKeyValue = apiKey || process.env.GEMINI_API_KEY;
+      const apiKeyValue = resolveApiKeyWithServerDefault(apiKey, process.env.GEMINI_API_KEY);
       if (!apiKeyValue) {
         return res.status(400).json({
-          error: "未检测到 API Key。请在手机“设置” -> “API设置”中填写您的 API Key，或由管理员配置后台默认 Key。",
+          error: "未检测到 API Key。请在手机“设置” -> “API设置”中填写您的 API Key。",
         });
       }
 
@@ -689,7 +706,7 @@ ${text}
 
         const targetModel = model || "deepseek-v4-flash";
 
-        const responseFetch = await fetchWithTimeout(endpointUrl, {
+        const responseFetch = await guardedFetchWithTimeout(endpointUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -708,7 +725,7 @@ ${text}
         if (!responseFetch.ok) {
           const errorText = await responseFetch.text();
           return res.status(responseFetch.status).json({
-            error: `中转接口翻译失败 (${responseFetch.status}): ${errorText || "服务器未响应"}`
+            error: `中转接口翻译失败 (${responseFetch.status}): ${upstreamErrorExcerpt(errorText, [apiKeyValue])}`
           });
         }
 
@@ -737,8 +754,8 @@ ${text}
 
       res.json({ text: response.text, ...(response.usageMetadata ? { usage: response.usageMetadata } : {}) });
     } catch (error: any) {
-      console.error("Translate Error:", error);
-      res.status(500).json({ error: error.message || "翻译发生异常，请检查配置或稍后再试。" });
+      console.error("Translate Error:", safeErrorMessage(error, "unknown error"));
+      res.status(500).json({ error: safeErrorMessage(error, "翻译发生异常，请检查配置或稍后再试。") });
     }
   });
 
@@ -746,7 +763,7 @@ ${text}
   app.post("/api/test-key", async (req, res) => {
     try {
       const { apiKey, model, apiEndpoint } = req.body;
-      const apiKeyValue = apiKey || process.env.GEMINI_API_KEY;
+      const apiKeyValue = resolveApiKeyWithServerDefault(apiKey, process.env.GEMINI_API_KEY);
       if (!apiKeyValue) {
         return res.status(400).json({ error: "请输入 API Key" });
       }
@@ -758,7 +775,7 @@ ${text}
           endpointUrl = endpointUrl.replace(/\/+$/, "") + "/chat/completions";
         }
 
-        const responseFetch = await fetchWithTimeout(endpointUrl, {
+        const responseFetch = await guardedFetchWithTimeout(endpointUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -778,11 +795,11 @@ ${text}
           if (message) {
             return res.json({ success: true, message: "自定义API接口连通成功！有效握手。", ...(dataFetch.usage ? { usage: dataFetch.usage } : {}) });
           } else {
-            return res.json({ success: false, error: `自定义API接口握手成功，但返回的响应格式不符合标准 OpenAI 规范。完整响应：${JSON.stringify(dataFetch)}` });
+            return res.json({ success: false, error: `自定义API接口握手成功，但返回的响应格式不符合标准 OpenAI 规范。响应摘要：${upstreamErrorExcerpt(JSON.stringify(dataFetch), [apiKeyValue])}` });
           }
         } else {
           const errorText = await responseFetch.text();
-          return res.json({ success: false, error: `接口握手失败 (${responseFetch.status}): ${errorText || "返回空响应"}` });
+          return res.json({ success: false, error: `接口握手失败 (${responseFetch.status}): ${upstreamErrorExcerpt(errorText, [apiKeyValue])}` });
         }
       }
 
@@ -807,8 +824,8 @@ ${text}
         res.json({ success: false, error: "未收到回复，请重试。" });
       }
     } catch (error: any) {
-      console.error("Test Key API Error:", error);
-      res.json({ success: false, error: error.message || "连接失败，请确认 API Key 是否正确，或网络是否可以访问。" });
+      console.error("Test Key API Error:", safeErrorMessage(error, "unknown error"));
+      res.json({ success: false, error: safeErrorMessage(error, "连接失败，请确认 API Key 是否正确，或网络是否可以访问。") });
     }
   });
 
@@ -816,7 +833,7 @@ ${text}
   app.post("/api/models", async (req, res) => {
     try {
       const { apiKey, apiEndpoint } = req.body;
-      const apiKeyValue = apiKey || process.env.GEMINI_API_KEY;
+      const apiKeyValue = resolveApiKeyWithServerDefault(apiKey, process.env.GEMINI_API_KEY);
 
       const parseModels = (data: any): string[] | null => {
         if (!data) return null;
@@ -847,7 +864,7 @@ ${text}
         baseUrl = baseUrl.replace(/\/chat\/completions$/, "");
         const modelsUrl = baseUrl.endsWith("/models") ? baseUrl : (baseUrl + "/models");
 
-        const responseFetch = await fetchWithTimeout(modelsUrl, {
+        const responseFetch = await guardedFetchWithTimeout(modelsUrl, {
           method: "GET",
           headers: {
             "Authorization": `Bearer ${apiKeyValue}`
@@ -863,7 +880,7 @@ ${text}
       } else if (apiKeyValue) {
         // Dynamically query Gemini models list if we have a key
         const modelsUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKeyValue}`;
-        const responseFetch = await fetchWithTimeout(modelsUrl, undefined, API_REQUEST_TIMEOUTS.modelList);
+        const responseFetch = await guardedFetchWithTimeout(modelsUrl, undefined, API_REQUEST_TIMEOUTS.modelList);
         if (responseFetch.ok) {
           const data = await responseFetch.json();
           const parsed = parseModels(data);
@@ -875,7 +892,7 @@ ${text}
 
       res.status(502).json({ success: false, error: "接口没有返回可用的模型列表。" });
     } catch (err: any) {
-      res.status(502).json({ success: false, error: err?.message || "模型列表获取失败。" });
+      res.status(502).json({ success: false, error: safeErrorMessage(err, "模型列表获取失败。") });
     }
   });
 
@@ -893,16 +910,16 @@ ${text}
         vol,
       } = req.body;
 
-      const finalApiKey = apiKey || process.env.MINIMAX_API_KEY;
-      const finalGroupId = groupId || process.env.MINIMAX_GROUP_ID;
+      const finalApiKey = resolveApiKeyWithServerDefault(apiKey, process.env.MINIMAX_API_KEY);
+      const finalGroupId = resolveApiKeyWithServerDefault(groupId, process.env.MINIMAX_GROUP_ID);
 
       if (!finalApiKey || !finalGroupId) {
         return res.status(400).json({
-          error: "未配置 MiniMax API Key 或 Group ID。请在手机“设置” -> “MiniMax 语音”中进行配置，或由管理员配置后台环境变量。",
+          error: "未配置 MiniMax API Key 或 Group ID。请在手机“设置” -> “MiniMax 语音”中进行配置。",
         });
       }
 
-      const url = `https://api.minimax.chat/v1/t2a_v2?GroupId=${finalGroupId}`;
+      const url = `https://api.minimax.chat/v1/t2a_v2?GroupId=${encodeURIComponent(finalGroupId)}`;
       const headers = {
         "Authorization": `Bearer ${finalApiKey}`,
         "Content-Type": "application/json",
@@ -925,7 +942,7 @@ ${text}
         },
       };
 
-      const responseFetch = await fetchWithTimeout(url, {
+      const responseFetch = await guardedFetchWithTimeout(url, {
         method: "POST",
         headers,
         body: JSON.stringify(body),
@@ -934,7 +951,7 @@ ${text}
       if (!responseFetch.ok) {
         const errText = await responseFetch.text();
         return res.status(responseFetch.status).json({
-          error: `MiniMax API 接口返回错误 (${responseFetch.status}): ${errText}`,
+          error: `MiniMax API 接口返回错误 (${responseFetch.status}): ${upstreamErrorExcerpt(errText, [finalApiKey])}`,
         });
       }
 
@@ -942,8 +959,7 @@ ${text}
       if (!data || !data.data || !data.data.audio) {
         const errMsg = data?.base_resp?.status_msg || "未收到有效的语音合成数据";
         return res.status(400).json({
-          error: `MiniMax 合成失败: ${errMsg}`,
-          raw: data,
+          error: `MiniMax 合成失败: ${upstreamErrorExcerpt(String(errMsg), [finalApiKey])}`,
         });
       }
 
@@ -960,8 +976,8 @@ ${text}
       res.setHeader("Cache-Control", "public, max-age=31536000");
       return res.send(audioBuffer);
     } catch (error: any) {
-      console.error("MiniMax TTS Proxy Error:", error);
-      return res.status(500).json({ error: error.message || "MiniMax 语音代理服务异常" });
+      console.error("MiniMax TTS Proxy Error:", safeErrorMessage(error, "unknown error"));
+      return res.status(500).json({ error: safeErrorMessage(error, "MiniMax 语音代理服务异常") });
     }
   });
 
@@ -974,7 +990,7 @@ ${text}
       return res.send(Buffer.from(result.audio));
     } catch (error) {
       const status = error instanceof MosslandTtsError ? error.status : 500;
-      const message = error instanceof Error ? error.message : "Mossland 语音代理服务异常";
+      const message = safeErrorMessage(error, "Mossland 语音代理服务异常");
       return res.status(status).json({ error: message });
     }
   });
@@ -989,7 +1005,7 @@ ${text}
       return res.send(Buffer.from(result.audio));
     } catch (error) {
       const status = error instanceof ElevenLabsTtsError ? error.status : 500;
-      const message = error instanceof Error ? error.message : "ElevenLabs 语音代理服务异常";
+      const message = safeErrorMessage(error, "ElevenLabs 语音代理服务异常");
       return res.status(status).json({ error: message });
     }
   });

@@ -2109,7 +2109,7 @@ export default function AppChat({
   const acceptedCallIntentIdsRef = useRef<Set<string>>(new Set());
   const activeCallIntentRef = useRef<CallIntent | null>(null);
   const callRetryMessageRef = useRef<Message | null>(null);
-  const voiceCallTranscriptLongPressRef = useRef<{ timer: ReturnType<typeof window.setTimeout>; origin: { x: number; y: number } } | null>(null);
+  const voiceCallTranscriptLongPressRef = useRef<{ timer: number; origin: { x: number; y: number } } | null>(null);
   const [voiceCallTranscriptMenu, setVoiceCallTranscriptMenu] = useState<{ item: CallTranscriptItem; x: number; y: number } | null>(null);
   const [callTranscriptTranslationLoadingId, setCallTranscriptTranslationLoadingId] = useState<string | null>(null);
   const videoCallOpeningRelationRef = useRef<string | null>(null);
@@ -4848,7 +4848,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
   const latestActiveMessageId = currentChatMessages.at(-1)?.id || null;
 
   // Auto scroll in chats with smart detection
-  const latestScrollMessageRef = useRef<string>();
+  const latestScrollMessageRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!activeChatCharId || !container) {

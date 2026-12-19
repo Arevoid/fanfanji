@@ -11,6 +11,13 @@ const COVER_STORE = "covers";
 const METADATA_DB_NAME = "FanfanjiReadingMetadataDB";
 const METADATA_STORE = "metadata";
 const METADATA_KEY = "reading-store";
+/**
+ * The metadata store is shared with other modules (character archive, chat
+ * messages, moments, settings overlays, semantic index). Only these keys
+ * belong to Reading; category deletion must remove exactly them and never
+ * clear the whole store.
+ */
+export const READING_METADATA_KEYS = [METADATA_KEY, "reading-co-reading-store", "reading-co-story-store"] as const;
 
 function isValidAsset(asset: ReadingBookAsset): boolean {
   return typeof asset.assetId === "string" && asset.assetId.length > 0
@@ -158,6 +165,28 @@ export class ReadingAssetDB {
     const tasks = [clearStore(database, ASSET_STORE), clearStore(coverDatabase, COVER_STORE), clearStore(metadataDatabase, METADATA_STORE)];
     if (database.objectStoreNames.contains(COVER_STORE)) tasks.push(clearStore(database, COVER_STORE));
     await Promise.all(tasks);
+  }
+
+  /**
+   * Deletes only Reading-owned data: book assets, covers, and the Reading
+   * metadata keys. The shared metadata store keeps every other module's
+   * records (characters, messages, moments, settings, semantic index).
+   * clearAll() above remains for whole-app clearing only.
+   */
+  async clearReadingData(): Promise<void> {
+    const database = await this.init();
+    const coverDatabase = await this.initCover();
+    const clearStore = (target: IDBDatabase, storeName: string) => new Promise<void>((resolve, reject) => {
+      const transaction = target.transaction(storeName, "readwrite");
+      transaction.objectStore(storeName).clear();
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    const tasks = [clearStore(database, ASSET_STORE), clearStore(coverDatabase, COVER_STORE)];
+    if (database.objectStoreNames.contains(COVER_STORE)) tasks.push(clearStore(database, COVER_STORE));
+    await Promise.all(tasks);
+    for (const key of READING_METADATA_KEYS) await this.deleteMetadataValue(key);
   }
 
   async saveMetadata(store: ReadingStore): Promise<void> {

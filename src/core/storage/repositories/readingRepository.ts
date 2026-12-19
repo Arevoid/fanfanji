@@ -5,6 +5,7 @@ import { readingAssetDb } from "../readingAssetDb";
 import { readJson, readString, remove, writeString } from "../storageAdapter";
 import { storageKeys } from "../storageKeys";
 import type { StorageErrorKind, StorageResult, StorageWriteResult } from "../storageTypes";
+import { createLatestSnapshotWriter } from "../latestSnapshotWriter";
 
 const LZString = ((LZStringModule as typeof LZStringModule & { default?: typeof LZStringModule }).default ?? LZStringModule) as typeof import("lz-string");
 
@@ -52,6 +53,7 @@ export async function saveReadingStoreDurably(store: ReadingStore): Promise<Stor
   } catch (error) {
     cachedReadingStore = previousStore;
     metadataReady = previousStore !== null;
+    metadataWriter.discardRetainedSnapshot();
     console.warn("[reading] Failed to persist reading metadata in IndexedDB.", error);
     return { success: false, error: describeIndexedDbError(error) };
   }
@@ -60,7 +62,7 @@ export async function saveReadingStoreDurably(store: ReadingStore): Promise<Stor
 export async function flushReadingStore(): Promise<StorageWriteResult> {
   if (typeof indexedDB === "undefined") return { success: true };
   try {
-    await metadataWriteQueue;
+    await metadataWriter.flush();
     remove(storageKeys.readingStore);
     return { success: true };
   } catch (error) {
@@ -111,12 +113,18 @@ function saveLegacyReadingStore(store: ReadingStore): StorageWriteResult {
 let cachedReadingStore: ReadingStore | null = null;
 let metadataReady = false;
 let initializationPromise: Promise<StorageResult<ReadingStore>> | null = null;
-let metadataWriteQueue: Promise<void> = Promise.resolve();
+
+// Retained-on-failure snapshot writer: a failed IndexedDB write is reported
+// through the storage banner, retried by flushReadingStore/page-hide, and
+// superseded by the next save instead of being silently dropped.
+const metadataWriter = createLatestSnapshotWriter(
+  structuredCloneReadingStore,
+  (snapshot) => readingAssetDb.saveMetadata(snapshot),
+  { key: "reading-store", source: "indexeddb" },
+);
 
 function enqueueMetadataWrite(store: ReadingStore): Promise<void> {
-  const snapshot = structuredCloneReadingStore(store);
-  metadataWriteQueue = metadataWriteQueue.catch(() => undefined).then(() => readingAssetDb.saveMetadata(snapshot));
-  return metadataWriteQueue;
+  return metadataWriter.enqueue(store);
 }
 
 function structuredCloneReadingStore(store: ReadingStore): ReadingStore {

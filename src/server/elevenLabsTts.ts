@@ -1,3 +1,7 @@
+import { API_REQUEST_TIMEOUTS } from "../utils/fetchWithTimeout";
+import { guardedFetchWithTimeout, OutboundUrlError } from "./outboundUrlGuard";
+import { upstreamErrorExcerpt } from "./errorRedaction";
+
 interface ElevenLabsTtsRequest {
   apiEndpoint?: string;
   apiKey?: string;
@@ -36,7 +40,7 @@ function resolveEndpoint(value?: string): URL {
 
 export async function synthesizeElevenLabsSpeech(
   request: ElevenLabsTtsRequest,
-  fetcher: typeof fetch = fetch,
+  fetcher?: typeof fetch,
 ): Promise<{ audio: ArrayBuffer; contentType: string }> {
   const apiEndpoint = resolveEndpoint(request.apiEndpoint);
   const apiKey = requireText(request.apiKey, "ElevenLabs API Key");
@@ -47,22 +51,28 @@ export async function synthesizeElevenLabsSpeech(
   const endpoint = new URL(`${apiEndpoint.toString().replace(/\/+$/, "")}/v1/text-to-speech/${encodeURIComponent(voiceId)}`);
   endpoint.searchParams.set("output_format", outputFormat);
 
-  const response = await fetcher(endpoint, {
-    method: "POST",
-    headers: {
-      "xi-api-key": apiKey,
-      "Content-Type": "application/json",
-      Accept: "audio/mpeg",
-    },
-    body: JSON.stringify({
-      text,
-      model_id: model,
-    }),
-  });
+  let response: Response;
+  try {
+    response = await guardedFetchWithTimeout(endpoint, {
+      method: "POST",
+      headers: {
+        "xi-api-key": apiKey,
+        "Content-Type": "application/json",
+        Accept: "audio/mpeg",
+      },
+      body: JSON.stringify({
+        text,
+        model_id: model,
+      }),
+    }, API_REQUEST_TIMEOUTS.speechSynthesis, { fetchImpl: fetcher });
+  } catch (error) {
+    if (error instanceof OutboundUrlError) throw new ElevenLabsTtsError(error.message, 400);
+    throw error;
+  }
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new ElevenLabsTtsError(`ElevenLabs 接口返回错误 (${response.status}): ${errorText}`, response.status);
+    throw new ElevenLabsTtsError(`ElevenLabs 接口返回错误 (${response.status}): ${upstreamErrorExcerpt(errorText, [apiKey])}`, response.status);
   }
 
   return {

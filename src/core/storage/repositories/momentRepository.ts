@@ -5,6 +5,7 @@ import type { StorageResult, StorageWriteResult } from "../storageTypes";
 import { readingAssetDb } from "../readingAssetDb";
 import { remove } from "../storageAdapter";
 import { createLatestSnapshotWriter } from "../latestSnapshotWriter";
+import { registerPendingStorageFlush } from "../storageDurability";
 
 const MOMENT_METADATA_KEY = "moments-v4";
 const MOMENT_PENDING_SNAPSHOT_KEY = "moments-v4-pending";
@@ -81,10 +82,21 @@ export function mergeMomentSnapshots(primary: readonly Moment[], fallback: reado
 
 const loadLegacyMoments = (fallback: Moment[]): StorageResult<Moment[]> => readArray(storageKeys.moments, fallback);
 
+// The writer stays silent: saveMoments/flushMoments retain a LocalStorage
+// fallback snapshot on IndexedDB failure and that fallback write reports
+// through the banner itself if it also fails. flushMoments (which retries
+// the retained snapshot, then the fallback) is the page-hide flush.
 const momentWriter = createLatestSnapshotWriter(
   cloneMoments,
   (snapshot) => readingAssetDb.saveMetadataValue(MOMENT_METADATA_KEY, snapshot),
+  { key: MOMENT_METADATA_KEY, source: "indexeddb", notifyOnFailure: false, flushOnHide: false },
 );
+registerPendingStorageFlush(async () => {
+  // Avoid flushMoments' full verification read on every hide when nothing
+  // failed; still wait out an in-flight write and fall back if it fails.
+  if (latestMomentPersistenceError) { await flushMoments(); return; }
+  try { await momentWriter.flush(); } catch { await flushMoments(); }
+});
 
 export const loadMoments = (fallback: Moment[]): StorageResult<Moment[]> => {
   if (metadataReady && cachedMoments) return { value: cloneMoments(cachedMoments), found: true, valid: true };

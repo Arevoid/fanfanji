@@ -32,6 +32,7 @@ function loadLegacyCoReadingStore(): StorageResult<CoReadingStore> {
 const coReadingWriter = createLatestSnapshotWriter(
   (store: CoReadingStore) => typeof structuredClone === "function" ? structuredClone(store) : JSON.parse(JSON.stringify(store)) as CoReadingStore,
   (snapshot) => readingAssetDb.saveMetadataValue(CO_READING_METADATA_KEY, snapshot),
+  { key: CO_READING_METADATA_KEY, source: "indexeddb" },
 );
 
 export async function initializeCoReadingStore(): Promise<StorageResult<CoReadingStore>> {

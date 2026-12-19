@@ -38,6 +38,7 @@ function cloneStore(store: ReadingCoStoryStore): ReadingCoStoryStore {
 const coStoryWriter = createLatestSnapshotWriter(
   cloneStore,
   (snapshot) => readingAssetDb.saveMetadataValue(CO_STORY_METADATA_KEY, snapshot),
+  { key: CO_STORY_METADATA_KEY, source: "indexeddb" },
 );
 
 export async function initializeReadingCoStoryStore(): Promise<StorageResult<ReadingCoStoryStore>> {

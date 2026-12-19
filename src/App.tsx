@@ -723,7 +723,7 @@ export default function App() {
         setStorageWriteWarning("数据已被其他页面更新，本次未覆盖。请先保留当前输入，再刷新页面后重试；其他功能仍可使用。");
         return;
       }
-      const target = detail?.source === "memory-indexeddb" ? "记忆 IndexedDB" : "LocalStorage";
+      const target = detail?.source === "memory-indexeddb" ? "记忆 IndexedDB" : detail?.source === "indexeddb" ? "IndexedDB" : "LocalStorage";
       const reason = detail?.error === "quota"
         ? `${target} 空间不足`
         : detail?.error === "unavailable"
@@ -3376,9 +3376,9 @@ export default function App() {
         .map((character) => character.isGroupChat && character.memberIds
           ? { ...character, memberIds: character.memberIds.filter((memberId) => !characterIds.has(memberId)) }
           : character));
-      setRelationships(cleaned.relationships);
-      setMessages(cleaned.messages);
-      setMemories(cleanedMemories);
+      setRelationships([...cleaned.relationships]);
+      setMessages([...cleaned.messages]);
+      setMemories([...cleanedMemories]);
       replaceOfflineStories(cleaned.offlineStories);
       const musicCleanup = removeMusicDataByRelations(dualMusicConfigs, relationshipMusicStates, relationIds);
       setDualMusicConfigs(musicCleanup.configs);
@@ -5827,7 +5827,6 @@ export default function App() {
                       hideStatusBar={settings.hideStatusBar}
                       onSendMessage={handleSendMessage}
                       onDeleteMessage={handleDeleteMessage}
-                      onReplaceMessages={handleReplaceMessages}
                       onUpdateMessage={handleUpdateMessage}
                       onSaveImageToCharacterPhone={saveImageToCharacterPhone}
                       onSyncCharacterPhonePost={handleSyncCharacterPhonePost}

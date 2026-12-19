@@ -420,10 +420,25 @@ async function collectReferencedAssetIds(storage: Storage, existingNames: Set<st
       complete = false;
     }
   }
+  // Moments keep their photo references in the local copy and/or the
+  // moments-v4 metadata record; neither was scanned before, so orphan
+  // cleanup triggered by deleting another app could remove a photo a
+  // surviving moment still displays. The same applies to the retained
+  // messages-v4 chat snapshot.
+  const momentsRaw = storage.getItem(storageKeys.moments);
+  if (momentsRaw) {
+    try {
+      collectNestedImageAssetIds(JSON.parse(momentsRaw), referenced);
+    } catch {
+      complete = false;
+    }
+  }
   if (typeof indexedDB !== "undefined" && existingNames.has("FanfanjiReadingMetadataDB")) {
     try {
-      const characters = await readingAssetDb.loadMetadataValue<unknown>("character-archive-v4");
-      if (characters !== null) collectNestedImageAssetIds(characters, referenced);
+      for (const key of ["character-archive-v4", "moments-v4", "messages-v4"]) {
+        const value = await readingAssetDb.loadMetadataValue<unknown>(key);
+        if (value !== null) collectNestedImageAssetIds(value, referenced);
+      }
     } catch {
       complete = false;
     }

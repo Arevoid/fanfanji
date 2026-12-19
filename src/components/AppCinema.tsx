@@ -138,7 +138,7 @@ export default function AppCinema({
   const videoRef = useRef<HTMLVideoElement>(null);
   const frameRef = useRef<HTMLCanvasElement>(null);
   const lastAutoReactionPositionRef = useRef(0);
-  const generateReplyRef = useRef<(userText: string, automatic?: boolean) => Promise<void>>();
+  const generateReplyRef = useRef<((userText: string, automatic?: boolean) => Promise<void>) | undefined>(undefined);
   const storeRef = useRef(store);
   storeRef.current = store;
 
@@ -320,7 +320,7 @@ export default function AppCinema({
     try {
       await cinemaAssetDb.save({ assetId, kind: "subtitle", blob: file });
       const subtitle = { assetId, kind: "subtitle" as const, mimeType: file.type || "text/plain", byteLength: file.size };
-      const nextMedia = { ...selectedMedia, subtitle, subtitleFormat: format, updatedAt: Date.now() };
+      const nextMedia: CinemaMedia = { ...selectedMedia, subtitle, subtitleFormat: format, updatedAt: Date.now() };
       if (persistStore(mergeStore(storeRef.current, { media: storeRef.current.media.map((media) => media.id === nextMedia.id ? nextMedia : media) }))) {
         setNotice("字幕已导入");
       }

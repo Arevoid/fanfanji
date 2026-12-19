@@ -363,7 +363,7 @@ export default function AppDiary({
           </button>
           <h1 className="truncate text-center text-base font-bold">写日记</h1>
           <button
-            onClick={saveEntry}
+            onClick={() => void saveEntry()}
             className="app-nav-icon-button grid h-9 w-9 place-items-center"
             aria-label="保存日记"
             title="保存日记"

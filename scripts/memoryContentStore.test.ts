@@ -95,4 +95,28 @@ receiptDb.transaction = ((...args: Parameters<IDBDatabase["transaction"]>) => {
 const expired = expiredReceipt.stage({ [key]: "[]" });
 assert.equal((await expired.durable!).success, false, "a resumed old writer cannot acknowledge a commit after losing permission");
 expiredReceipt.close();
+// A failed flush retains its batch: stage() stays rejected while failed, but
+// a later flush retries the retained batch and restores the ready phase.
+const retryLegacy = new Legacy(); retryLegacy.values.set(key, "[]");
+const retryStore = new MemoryContentStore();
+assert.equal((await retryStore.initialize({ factory: new IDBFactory(), legacy: retryLegacy, writable: true })).success, true);
+const retryDb = (retryStore as unknown as { db: IDBDatabase }).db;
+const retryRealTransaction = retryDb.transaction.bind(retryDb);
+let abortNextWrite = true;
+retryDb.transaction = ((...args: Parameters<IDBDatabase["transaction"]>) => {
+  const tx = retryRealTransaction(...args);
+  if (abortNextWrite && args[1] === "readwrite") { abortNextWrite = false; queueMicrotask(() => tx.abort()); }
+  return tx;
+}) as IDBDatabase["transaction"];
+const retryStaged = retryStore.stage({ [key]: JSON.stringify([{ id: "retained" }]) });
+assert.equal((await retryStaged.durable!).success, false);
+assert.equal(retryStore.status.phase, "failed");
+assert.equal(retryStore.status.pending, 1, "the failed batch is retained for retry");
+assert.equal(retryStore.stage({ [key]: "[]" }).success, false, "failure cannot silently accept more edits");
+assert.equal((await retryStore.flush()).success, true, "flush retries the retained batch");
+assert.equal(retryStore.status.phase, "ready");
+assert.equal(retryStore.status.pending, 0);
+assert.deepEqual(JSON.parse(retryStore.read(key).value!), [{ id: "retained" }]);
+retryStore.close();
+
 console.log("Memory content: full quota migration, restart, exact records, old transaction recovery, validation and readonly passed");

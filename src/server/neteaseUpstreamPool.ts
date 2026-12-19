@@ -1,3 +1,5 @@
+import { guardedFetch } from "./outboundUrlGuard";
+
 const DEFAULT_FAILURE_COOLDOWN_MS = 15_000;
 const MAX_FAILURE_COOLDOWN_MS = 120_000;
 const HEALTH_PROBE_TIMEOUT_MS = 4_000;
@@ -93,10 +95,15 @@ export class NeteaseUpstreamPool {
     const now = Date.now();
     if (state.lastProbeAt && now - state.lastProbeAt < DEFAULT_FAILURE_COOLDOWN_MS) return state.healthy;
     state.lastProbeAt = now;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), HEALTH_PROBE_TIMEOUT_MS);
     try {
-      const response = await fetch(`${target.baseUrl}/`, { method: "GET", headers: { Accept: "text/html,application/json" }, signal: controller.signal });
+      // The target comes from operator configuration (env), never from a
+      // request, so its exact host is allowlisted — a self-hosted
+      // NetEase-compatible API may legitimately run on localhost/LAN. A
+      // redirect to any other private host is still blocked.
+      const response = await guardedFetch(`${target.baseUrl}/`, { method: "GET", headers: { Accept: "text/html,application/json" } }, {
+        timeoutMs: HEALTH_PROBE_TIMEOUT_MS,
+        privateHostAllowlist: [new URL(target.baseUrl).hostname],
+      });
       await response.body?.cancel();
       if (!response.ok) {
         this.markFailure(target);
@@ -107,8 +114,6 @@ export class NeteaseUpstreamPool {
     } catch {
       this.markFailure(target);
       return false;
-    } finally {
-      clearTimeout(timer);
     }
   }
 

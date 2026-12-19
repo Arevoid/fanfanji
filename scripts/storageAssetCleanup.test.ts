@@ -25,6 +25,9 @@ const legacyPhoneGalleryImage = new Blob(["legacy-gallery"], { type: "image/png"
 await imageAssetDb.saveImage("legacy-phone-gallery-image", legacyPhoneGalleryImage);
 await imageAssetDb.saveImage("character-reference-image", characterReferenceImage);
 await imageAssetDb.saveImage("true-orphan-image", new Blob(["orphan"], { type: "image/png" }));
+const momentImage = new Blob(["moment"], { type: "image/png" });
+await imageAssetDb.saveImage("moment-photo-image", momentImage);
+await readingAssetDb.saveMetadataValue("moments-v4", [{ id: "moment-1", imageAssetId: "moment-photo-image" }]);
 await characterPhoneDb.replaceAll([{
   id: "phone-record",
   ownerIdentityId: "identity-a",
@@ -45,5 +48,6 @@ assert.equal((await imageAssetDb.getImage("phone-gallery-image"))?.size, phoneGa
 assert.equal((await imageAssetDb.getImage("legacy-phone-gallery-image"))?.size, legacyPhoneGalleryImage.size, "compressed legacy role-phone records must protect gallery assets");
 assert.equal((await imageAssetDb.getImage("character-reference-image"))?.size, characterReferenceImage.size, "character archive references in IndexedDB must protect image assets");
 assert.equal(await imageAssetDb.getImage("true-orphan-image"), null, "only a proven orphan can be removed");
+assert.equal((await imageAssetDb.getImage("moment-photo-image"))?.size, momentImage.size, "moment photo references in moments-v4 must protect shared image assets");
 
 console.log("PASS image orphan cleanup preserves role-phone galleries and archived character references");

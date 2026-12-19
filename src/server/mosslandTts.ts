@@ -1,3 +1,7 @@
+import { API_REQUEST_TIMEOUTS } from "../utils/fetchWithTimeout";
+import { guardedFetchWithTimeout, OutboundUrlError } from "./outboundUrlGuard";
+import { upstreamErrorExcerpt } from "./errorRedaction";
+
 interface MosslandTtsRequest {
   apiEndpoint?: string;
   apiKey?: string;
@@ -20,7 +24,7 @@ function requireText(value: unknown, label: string): string {
 
 export async function synthesizeMosslandSpeech(
   request: MosslandTtsRequest,
-  fetcher: typeof fetch = fetch,
+  fetcher?: typeof fetch,
 ): Promise<{ audio: ArrayBuffer; contentType: string }> {
   const apiEndpoint = requireText(request.apiEndpoint || "https://api.mosi.cn/v1/audio/speech", "Mossland 接口地址");
   const apiKey = requireText(request.apiKey, "Mossland API Key");
@@ -31,24 +35,30 @@ export async function synthesizeMosslandSpeech(
     throw new MosslandTtsError("Mossland 接口地址必须是有效的 HTTP(S) 地址。");
   }
 
-  const response = await fetcher(endpointUrl, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: request.model || "moss-tts",
-      input: text,
-      voice_id: voiceId,
-      response_format: "mp3",
-      delivery_method: "audio",
-    }),
-  });
+  let response: Response;
+  try {
+    response = await guardedFetchWithTimeout(endpointUrl, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: request.model || "moss-tts",
+        input: text,
+        voice_id: voiceId,
+        response_format: "mp3",
+        delivery_method: "audio",
+      }),
+    }, API_REQUEST_TIMEOUTS.speechSynthesis, { fetchImpl: fetcher });
+  } catch (error) {
+    if (error instanceof OutboundUrlError) throw new MosslandTtsError(error.message, 400);
+    throw error;
+  }
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new MosslandTtsError(`Mossland API 接口返回错误 (${response.status}): ${errorText}`, response.status);
+    throw new MosslandTtsError(`Mossland API 接口返回错误 (${response.status}): ${upstreamErrorExcerpt(errorText, [apiKey])}`, response.status);
   }
 
   return {
