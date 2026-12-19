@@ -7,6 +7,12 @@ import type { Dispatch, SetStateAction } from "react";
 import { apiChat } from "../../../utils/apiHelper";
 import { buildOfflineFrameMemoryContext, hasExplicitOfflineMemoryImport, offlineFrameRelationship } from "../services/offlineMemoryReadFrame";
 import { requestGroupMemberAwareness, publicGroupAwarenessGuidance } from "../../chat/services/groupMemberAwareness";
+import {
+  resolveGroupAwarenessMaxMembers,
+  resolveGroupAwarenessMode,
+  runGroupAwarenessPool,
+  selectGroupAwarenessCandidates,
+} from "../../chat/services/groupAwarenessPolicy";
 import { MemoryService } from "../../../domain/memory/MemoryService";
 import { getLatestWorldBookEntries } from "../../../utils/worldBook";
 import { serializeMessageContentForPrompt, serializeMessageToPromptTurns } from "../../chat/prompts/messagePromptSerializer";
@@ -19,7 +25,7 @@ import { PromptComposer } from "../../../domain/prompt/PromptComposer";
 import { buildOfflineIdentityBinding, removeSingleActorSelfVocative } from "../../../domain/prompt/offlineIdentityBinding";
 import { buildOfflineHandoffFacts, formatOfflineHandoffFactsForPrompt } from "../../../domain/offlineStory/offlineHandoffContext";
 import { createId } from "../../../core/id/createId";
-import { boundOfflinePrompt, truncatePromptTextToEstimatedTokens } from "../../../domain/offlineStory/offlinePromptBudget";
+import { boundOfflinePrompt, estimatePromptTokens, truncatePromptTextToEstimatedTokens } from "../../../domain/offlineStory/offlinePromptBudget";
 import { formatCharacterActionPrompt, parseCharacterActionDirective } from "../../chat/services/characterActionProtocol";
 import { parseChatTurnResponse } from "../../chat/services/chatTurnResponseProtocol";
 import { materializeCharacterAction } from "../../chat/services/characterActionRuntime";
@@ -303,6 +309,10 @@ ${wbPrompts}\n`;
       // Only an explicitly imported online story may use its frozen snapshot.
       // Self-directed and IF stories stay fully isolated from the online vault.
       const allMemoriesParts: string[] = [];
+      // Imported group stories collect per-member awareness candidates first
+      // so the shared mode/cap/pool policy can bound the decision calls
+      // instead of awaiting one serial call per member inside the loop.
+      const groupAwarenessCandidates: Array<{ member: Character; privateContext: string; relationId?: string }> = [];
       const memberKnowledgeSnapshots = updatedStory.memberKnowledgeSnapshots || updatedStory.importedContext?.memberMemories;
       for (const char of storyCharsList) {
         if (!hasExplicitOfflineMemoryImport(updatedStory)) continue;
@@ -312,9 +322,7 @@ ${wbPrompts}\n`;
           const context = relation ? await buildOfflineFrameMemoryContext({ story: updatedStory, characterId: char.id, relation, settings, query: text || "续写故事" }) : "";
           if (!context) continue;
           if (isImportedGroupStory) {
-            const action = await requestGroupMemberAwareness({ member: char, privateContext: context,
-              publicHistory: text || "续写故事", groupId: updatedStory.id, settings, request: (params) => request({ ...params, purpose: "offline_story_generate", conversationId: `offline:${updatedStory.id}`, relationId: relation?.id }) });
-            allMemoriesParts.push(`* ${char.name} 的表达边界：${publicGroupAwarenessGuidance(action)}`);
+            groupAwarenessCandidates.push({ member: char, privateContext: context, relationId: relation?.id });
           } else allMemoriesParts.push(context);
           continue;
         }
@@ -340,11 +348,26 @@ ${wbPrompts}\n`;
         if (relevantMems.length > 0) {
           const lines = relevantMems.map(m => `  - ${m.content}`).join("\n");
           if (isImportedGroupStory) {
-            const action = await requestGroupMemberAwareness({ member: char, privateContext: lines,
-              publicHistory: text || "续写故事", groupId: updatedStory.id, settings, request: (params) => request({ ...params, purpose: "offline_story_generate", conversationId: `offline:${updatedStory.id}` }) });
-            allMemoriesParts.push(`* ${char.name} 的表达边界：${publicGroupAwarenessGuidance(action)}`);
+            groupAwarenessCandidates.push({ member: char, privateContext: lines });
           } else allMemoriesParts.push(`* 导入时保留的旧资料快照，来源待核验，不能将计划或观点当成现实事实：\n${lines}`);
         }
+      }
+      if (groupAwarenessCandidates.length > 0) {
+        const selected = selectGroupAwarenessCandidates(groupAwarenessCandidates, {
+          mode: resolveGroupAwarenessMode(settings),
+          maxMembers: resolveGroupAwarenessMaxMembers(settings),
+          mentionText: text || "",
+        });
+        const decisions = await runGroupAwarenessPool(selected, (candidate) =>
+          requestGroupMemberAwareness({ member: candidate.member, privateContext: candidate.privateContext,
+            publicHistory: text || "续写故事", groupId: updatedStory.id, settings,
+            request: (params) => request({ ...params, purpose: "offline_story_generate", conversationId: `offline:${updatedStory.id}`, ...(candidate.relationId ? { relationId: candidate.relationId } : {}) }) }));
+        const actionByMemberId = new Map(decisions.map(({ item, action }) => [item.member.id, action]));
+        // Unselected members (including mode "off") keep a neutral boundary
+        // line, preserving the prompt shape without spending a call.
+        groupAwarenessCandidates.forEach((candidate) => {
+          allMemoriesParts.push(`* ${candidate.member.name} 的表达边界：${publicGroupAwarenessGuidance(actionByMemberId.get(candidate.member.id) || "neutral")}`);
+        });
       }
       if (allMemoriesParts.length > 0) {
         if (isImportedGroupStory) {
@@ -423,6 +446,18 @@ This non-imported story starts at the current real-world time: ${currentClock}. 
         ? `${lastUserMsgText}\n\n${guidanceForThisTurn}\n请直接把指导落实到本次剧情中，不要解释指导本身。`
         : lastUserMsgText;
 
+      const boundedHistoryInjections = [...atDepthWorldBook.values()]
+        .slice(-4)
+        .map((injection) => ({
+          ...injection,
+          content: truncatePromptTextToEstimatedTokens(injection.content, 250),
+        }));
+      const injectionTokens = boundedHistoryInjections.reduce((total, injection) => total + estimatePromptTokens(injection.content), 0);
+      // The cumulative archive summary is allocated inside the same 9,000
+      // token total budget (head/tail truncation of the prompt projection
+      // only; the stored summary is never truncated and length never throws).
+      const cumulative=readOfflineCumulativeMemoryContext(activeStoryRef.current?.id===updatedStory.id?activeStoryRef.current:updatedStory);
+      const cumulativeBlock=cumulative?`\n[THIS SAME OFFLINE STORY ? COMPLETED ARCHIVE]\n${cumulative}\nThese are earlier events from this same scene. Distinguish past facts from plans and beliefs; never restart or contradict them. Newer explicit scene facts take precedence.`:"";
       // Bound only the provider projection. The complete story and imported
       // history stay untouched in local storage, while old turns are replaced
       // in this request by a clear compression marker and the newest turns.
@@ -430,27 +465,19 @@ This non-imported story starts at the current real-world time: ${currentClock}. 
         history: historyContext,
         systemInstruction: sysPrompt,
         message: finalGenerationMessage,
+        cumulativeSummary: cumulativeBlock,
       }, {
         // Leave room for depth-based World Book injections and provider
         // protocol overhead. Long stories continue from the saved tail.
-        maxInputTokens: 9_000,
+        maxInputTokens: Math.max(4_000, 9_000 - injectionTokens),
         maxMessageTokens: 800,
         maxSystemTokens: 5_000,
       });
-      const boundedHistoryInjections = [...atDepthWorldBook.values()]
-        .slice(-4)
-        .map((injection) => ({
-          ...injection,
-          content: truncatePromptTextToEstimatedTokens(injection.content, 250),
-        }));
-
-      const cumulative=readOfflineCumulativeMemoryContext(activeStoryRef.current?.id===updatedStory.id?activeStoryRef.current:updatedStory);
-      if(cumulative.length>60_000)throw Error("本剧情的累积摘要超出单次上下文容量，请先整理记忆或使用更大上下文模型；原文仍保留。");
       const composedPrompt = PromptComposer.compose({
         scenario: "offline-story",
         message: boundedPrompt.message,
         history: boundedPrompt.history,
-        systemInstruction: boundedPrompt.systemInstruction+(cumulative?`\n[THIS SAME OFFLINE STORY ? COMPLETED ARCHIVE]\n${cumulative}\nThese are earlier events from this same scene. Distinguish past facts from plans and beliefs; never restart or contradict them. Newer explicit scene facts take precedence.`:""),
+        systemInstruction: boundedPrompt.systemInstruction+boundedPrompt.cumulativeSummary,
         historyInjections: boundedHistoryInjections,
       });
       const response = await request({

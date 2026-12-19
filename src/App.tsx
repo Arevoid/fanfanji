@@ -591,6 +591,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   apiTemperature: 0.7,
   streamCompatible: false,
   enableTimeAwareness: true,
+  enableMomentAutoComment: false,
+  enableMomentPhotoAnalysis: false,
+  enableForumAutoGeneration: false,
+  enableMemoChatSharing: false,
+  proactiveMessageDailyLimit: 3,
+  proactiveMessageMaxConcurrent: 2,
+  groupAwarenessMode: "limited",
+  groupAwarenessMaxMembers: 3,
   ttsProvider: "minimax",
   mosslandApiEndpoint: "https://api.mosi.cn/v1/audio/speech",
   mosslandModel: "moss-tts",
@@ -5732,6 +5740,7 @@ export default function App() {
                 {isAppMounted("notes") && (
                   <LazyAppBoundary visible={activeApp === "notes"}>
                     <AppNotes
+                      ownerIdentityId={settings.activeIdentityId || DEFAULT_IDENTITY_ID}
                       onClose={() => setActiveApp(null)}
                     />
                   </LazyAppBoundary>

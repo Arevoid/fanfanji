@@ -105,6 +105,7 @@ export async function runGroupChatReplyPipeline(input: GroupChatReplyPipelineInp
   });
   const result = await generateIsolatedGroupChatReplies({
     decideMemberAwareness: input.decideMemberAwareness,
+    awarenessMentionText: input.userMessage?.content ?? sourceMessages.at(-1)?.content ?? "",
     userName: input.userName,
     userBio: input.userBio,
     groupName: input.activeCharacter.name,

@@ -11,7 +11,10 @@ const claims: KnowledgeClaim[] = members.map((member) => ({ id: `secret-${member
   recordedAt: 1, status: "active", schemaVersion: 1, visibility: "relation_private", source: { kind: "user_message", authorship: "user", messageIds: [`m-${member.id}`], producer: "fixture", evidenceKey: member.id } }));
 const calls: string[] = []; let final = "";
 await runGroupChatReplyPipeline({ activeCharacter: group, characters: [group, ...members], relationships: relations, activeIdentityId: "u", memories: [], claims, summaries: [], corrections: [], worldBookEntries: [],
-  currentMessages: [], userMessage: { id: "current", sender: "user", characterId: group.id, conversationId: "group:group", content: "外面打雷了", timestamp: 200 }, userName: "用户", settings: {} as UserSettings,
+  currentMessages: [], userMessage: { id: "current", sender: "user", characterId: group.id, conversationId: "group:group", content: "外面打雷了", timestamp: 200 }, userName: "用户",
+  // Explicit "full": the default is now limited to 3 members, and this
+  // acceptance test verifies isolation for every member.
+  settings: { groupAwarenessMode: "full" } as UserSettings,
   recallLimit: 6, timeAwarenessEnabled: false, disableBracketActions: false, createRouteId: () => "route", createReplyId: () => "reply", currentTime: () => 200,
   decideMemberAwareness: async (input) => { calls.push(input.member.id); assert.match(input.privateContext, new RegExp(`秘密标记${input.member.id}`));
     for (const other of members.filter((member) => member.id !== input.member.id)) assert.doesNotMatch(input.privateContext, new RegExp(`秘密标记${other.id}`)); return input.member.id === "a" ? "gentle" : "private_followup"; },
@@ -25,7 +28,7 @@ for(const enabled of [false,true]){
 const recalledMembers: string[] = []; const privateReaders: string[] = [];
 await runGroupChatReplyPipeline({ activeCharacter: group, characters: [group, ...members], relationships: relations, activeIdentityId: "u", memories: [], claims: [], summaries: [], corrections: [], worldBookEntries: [],
   currentMessages: [], userMessage: { id: "semantic-current", sender: "user", characterId: group.id, content: "那件很久以前的经历", timestamp: 300 }, userName: "用户",
-  settings: { memoryEmbedding: { enabled, apiEndpoint: "https://synthetic.test/v1", apiKey: "synthetic", model: "synthetic" } } as UserSettings,
+  settings: { groupAwarenessMode: "full", memoryEmbedding: { enabled, apiEndpoint: "https://synthetic.test/v1", apiKey: "synthetic", model: "synthetic" } } as UserSettings,
   recallLimit: 6, timeAwarenessEnabled: false, disableBracketActions: false, createRouteId: () => "route2", createReplyId: () => "reply2", currentTime: () => 300,
   retrieveMemberMemory: async (input) => { assert.equal(input.contextId,"group");assert.equal(input.audience, "relation_private"); assert.equal(input.relation.characterId, input.characterId); recalledMembers.push(input.characterId); return `向量召回的私密资料仅${input.characterId}知道`; },
   decideMemberAwareness: async (input) => { privateReaders.push(input.member.id); assert.match(input.privateContext, new RegExp(`仅${input.member.id}知道`)); return "gentle"; },

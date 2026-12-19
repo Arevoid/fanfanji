@@ -126,14 +126,15 @@ export async function discoverMcpTools(server: McpServerConfig, signal?: AbortSi
       const item = tool as Record<string, unknown>;
       if (typeof item.name !== "string" || !item.name.trim()) return [];
       // MCP has no universal read/write flag. Servers may opt in using the
-      // conventional annotations.readOnlyHint; unknown tools stay disabled.
+      // conventional annotations.readOnlyHint. 新发现工具一律默认关，
+      // 须用户在设置里逐个打开（refreshTools 按 name 保留旧开关）。
       const annotations = item.annotations && typeof item.annotations === "object" ? item.annotations as Record<string, unknown> : {};
       const toolName = item.name.trim();
       const locallyTrustedReadOnly = server.readOnlyToolAllowlist?.includes(toolName) === true;
       const readOnly = locallyTrustedReadOnly || annotations.readOnlyHint === true || annotations.readOnly === true;
       const operation = annotations.readOnlyHint === false || annotations.readOnly === false;
       const access: McpToolAccess = readOnly ? "read" : operation ? "operate" : "unknown";
-      return [{ name: toolName, description: typeof item.description === "string" ? item.description.slice(0, 1000) : undefined, inputSchema: item.inputSchema && typeof item.inputSchema === "object" ? item.inputSchema as Record<string, unknown> : undefined, readOnly, access, requiresConfirmation: access !== "read", enabled: access === "read" }];
+      return [{ name: toolName, description: typeof item.description === "string" ? item.description.slice(0, 1000) : undefined, inputSchema: item.inputSchema && typeof item.inputSchema === "object" ? item.inputSchema as Record<string, unknown> : undefined, readOnly, access, requiresConfirmation: access !== "read", enabled: false }];
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw new Error("MCP 连接超时（15 秒）。");
@@ -141,6 +142,12 @@ export async function discoverMcpTools(server: McpServerConfig, signal?: AbortSi
   } finally {
     timed.dispose();
   }
+}
+
+/** 重新发现时按 name 保留旧工具开关；新发现的工具保持默认关。 */
+export function preserveDiscoveredToolEnabled(previousTools: McpDiscoveredTool[], discoveredTools: McpDiscoveredTool[]): McpDiscoveredTool[] {
+  const previous = new Map(previousTools.map((tool) => [tool.name, tool.enabled]));
+  return discoveredTools.map((tool) => ({ ...tool, enabled: previous.get(tool.name) === true }));
 }
 
 export async function callMcpTool(server: McpServerConfig, request: McpToolRequest, signal?: AbortSignal): Promise<McpToolResult> {

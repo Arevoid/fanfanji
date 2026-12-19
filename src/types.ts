@@ -865,6 +865,48 @@ export interface UserSettings {
   /** Built-in icon treatment; light keeps default glyphs legible on dark wallpapers. */
   desktopIconMode?: "light" | "dark";
   enableTimeAwareness?: boolean;
+  /**
+   * Opt-in automatic Moment comments/replies and relationship-network
+   * interactions. Missing/false means off: publishing or commenting never
+   * triggers paid generation until the user explicitly enables this.
+   * The manual "let the relationship network join" action is exempt.
+   */
+  enableMomentAutoComment?: boolean;
+  /**
+   * Opt-in visual analysis of photos attached to the user's Moments.
+   * Missing/false means off; no vision API call is made.
+   */
+  enableMomentPhotoAnalysis?: boolean;
+  /**
+   * Opt-in automatic forum generation after posting, replying, liking, or
+   * commenting on a story thread. Missing/false means off; manual forum
+   * refresh actions remain available.
+   */
+  enableForumAutoGeneration?: boolean;
+  /**
+   * Opt-in sharing of the current identity's memos/todos (and a few diary
+   * entries) with characters in chat. Missing/false means off: nothing is
+   * injected into chat prompts and the mention ledger is untouched. When on,
+   * selected items are sent to the configured text API with each reply.
+   */
+  enableMemoChatSharing?: boolean;
+  /**
+   * Per-character daily cap for scheduler-driven proactive messages.
+   * Missing means the default (3); 0 means unlimited. Agreed follow-ups
+   * count toward the day but are not blocked by the cap.
+   */
+  proactiveMessageDailyLimit?: number;
+  /** Max simultaneous proactive-message generations. Missing means 2. */
+  proactiveMessageMaxConcurrent?: number;
+  /**
+   * Group-chat private-awareness decision calls (one extra API call per
+   * selected member). Missing means "limited"; "off" makes no calls and
+   * every member uses neutral guidance; "full" asks every member with
+   * private context.
+   */
+  groupAwarenessMode?: "off" | "limited" | "full";
+  /** Member cap for "limited" group awareness. Missing means 3. */
+  groupAwarenessMaxMembers?: number;
   homeButtonPosition?: { x: number; y: number };
   identities?: UserIdentity[];
   activeIdentityId?: string;
@@ -1188,6 +1230,8 @@ export interface OfflineStory {
   };
   memorySyncReport?: {retained:number;review:number;skipped:number;failed:number};
   lastMemorySyncAt?: number;
+  /** Last automatic/manual archive failure; automatic retries cool down for 10 minutes after this. */
+  lastMemorySyncFailureAt?: number;
   /** User-facing diagnostic retained when a memory extraction attempt fails. */
   lastMemorySyncError?: string;
   syncedSourceMessageIds?: string[];

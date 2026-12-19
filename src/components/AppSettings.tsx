@@ -2844,6 +2844,159 @@ export default function AppSettings({
                 </div>
               </div>
 
+              <div className="settings-section-header">自动生成</div>
+              <div className="bg-white p-5 rounded-[24px] border border-slate-100 shadow-sm space-y-4" data-auto-generation-settings>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800 tracking-wide">动态自动评论</h4>
+                    <p className="text-[10px] text-slate-400 mt-1 leading-normal">开启后，你发布动态或评论时，角色与关系网会自动评论、回复和点赞，会调用文本 API 并消耗额度。关闭时不自动生成；手动点动态下的「关系网」仍可让关系网参与。</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="动态自动评论"
+                    aria-checked={settings.enableMomentAutoComment === true}
+                    onClick={() => handleSave({ enableMomentAutoComment: settings.enableMomentAutoComment !== true })}
+                    className={`settings-compact-toggle relative flex shrink-0 items-center border-0 p-0 transition-colors ${settings.enableMomentAutoComment === true ? "bg-neutral-950" : "bg-slate-200"}`}
+                  >
+                    <span className={`absolute left-0.5 bg-white shadow-sm ${settings.enableMomentAutoComment === true ? "translate-x-[18px]" : "translate-x-0"}`} />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800 tracking-wide">动态照片分析</h4>
+                    <p className="text-[10px] text-slate-400 mt-1 leading-normal">开启后，发布带照片的动态时会自动调用视觉 API 分析照片并消耗额度，分析结果会供评论参考。关闭时不分析照片；纯照片动态不会让角色在看不到照片时盲目评论。</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="动态照片分析"
+                    aria-checked={settings.enableMomentPhotoAnalysis === true}
+                    onClick={() => handleSave({ enableMomentPhotoAnalysis: settings.enableMomentPhotoAnalysis !== true })}
+                    className={`settings-compact-toggle relative flex shrink-0 items-center border-0 p-0 transition-colors ${settings.enableMomentPhotoAnalysis === true ? "bg-neutral-950" : "bg-slate-200"}`}
+                  >
+                    <span className={`absolute left-0.5 bg-white shadow-sm ${settings.enableMomentPhotoAnalysis === true ? "translate-x-[18px]" : "translate-x-0"}`} />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800 tracking-wide">论坛自动生成</h4>
+                    <p className="text-[10px] text-slate-400 mt-1 leading-normal">开启后，你在论坛发帖、回帖、点赞或在故事帖评论时，会自动生成回复，会调用文本 API 并消耗额度。关闭时不自动生成；手动刷新论坛首页或帖子动态仍可用。</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="论坛自动生成"
+                    aria-checked={settings.enableForumAutoGeneration === true}
+                    onClick={() => handleSave({ enableForumAutoGeneration: settings.enableForumAutoGeneration !== true })}
+                    className={`settings-compact-toggle relative flex shrink-0 items-center border-0 p-0 transition-colors ${settings.enableForumAutoGeneration === true ? "bg-neutral-950" : "bg-slate-200"}`}
+                  >
+                    <span className={`absolute left-0.5 bg-white shadow-sm ${settings.enableForumAutoGeneration === true ? "translate-x-[18px]" : "translate-x-0"}`} />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800 tracking-wide">备忘录随聊天共享</h4>
+                    <p className="text-[10px] text-slate-400 mt-1 leading-normal">开启后，当前身份的备忘录、未完成待办和少量日记会随聊天一起发给角色，也就是发往你配置的文本 API，角色可能自然提起。关闭时不注入，备忘录只保存在本机。没有身份归属的旧备忘录不会注入，编辑保存后归当前身份。</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="备忘录随聊天共享"
+                    aria-checked={settings.enableMemoChatSharing === true}
+                    onClick={() => handleSave({ enableMemoChatSharing: settings.enableMemoChatSharing !== true })}
+                    className={`settings-compact-toggle relative flex shrink-0 items-center border-0 p-0 transition-colors ${settings.enableMemoChatSharing === true ? "bg-neutral-950" : "bg-slate-200"}`}
+                  >
+                    <span className={`absolute left-0.5 bg-white shadow-sm ${settings.enableMemoChatSharing === true ? "translate-x-[18px]" : "translate-x-0"}`} />
+                  </button>
+                </div>
+                <div className="border-t border-slate-100 pt-4">
+                  <h4 className="text-xs font-bold text-slate-800 tracking-wide">主动消息每日上限</h4>
+                  <p className="text-[10px] text-slate-400 mt-1 leading-normal">每个开启了主动聊天的角色，每天最多主动给你发几条消息（每条都会调用文本 API 并消耗额度）。你和角色明确约定好的跟进消息不受此上限拦截，但会计入当天条数。生成失败也算一条。</p>
+                  <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="主动消息每日上限">
+                    {([
+                      { value: 1, label: "1 条" },
+                      { value: 3, label: "3 条" },
+                      { value: 5, label: "5 条" },
+                      { value: 0, label: "不限" },
+                    ]).map((option) => {
+                      const selected = (settings.proactiveMessageDailyLimit ?? 3) === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => handleSave({ proactiveMessageDailyLimit: option.value })}
+                          className={`rounded-[14px] border px-3 py-2 text-center transition-colors ${selected ? "border-neutral-950 bg-neutral-950 text-white" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+                        >
+                          <span className="block text-[11px] font-bold">{option.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="border-t border-slate-100 pt-4">
+                  <h4 className="text-xs font-bold text-slate-800 tracking-wide">主动消息同时生成数</h4>
+                  <p className="text-[10px] text-slate-400 mt-1 leading-normal">最多几个角色可以同时生成主动消息。超出的会等下一轮再发，不会一次涌出一堆 API 调用。</p>
+                  <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="主动消息同时生成数">
+                    {([1, 2, 3]).map((value) => {
+                      const selected = (settings.proactiveMessageMaxConcurrent ?? 2) === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => handleSave({ proactiveMessageMaxConcurrent: value })}
+                          className={`rounded-[14px] border px-3 py-2 text-center transition-colors ${selected ? "border-neutral-950 bg-neutral-950 text-white" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+                        >
+                          <span className="block text-[11px] font-bold">{value} 个</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="border-t border-slate-100 pt-4">
+                  <h4 className="text-xs font-bold text-slate-800 tracking-wide">群聊成员私下判断</h4>
+                  <p className="text-[10px] text-slate-400 mt-1 leading-normal">群聊回复前，会先让有私下记忆的成员各自判断这轮该怎么表达，避免把私下知道的事说到群里。每位被判断的成员都会多一次 API 调用并消耗额度。关：不判断，全部按自然回应；限量：每轮最多判断下面人数的成员（优先被你提到的人）；全部：每位有私下记忆的成员都判断。线下导入的群故事同样受此设置影响。</p>
+                  <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="群聊成员私下判断">
+                    {([
+                      { value: "off" as const, label: "关" },
+                      { value: "limited" as const, label: "限量" },
+                      { value: "full" as const, label: "全部" },
+                    ]).map((option) => {
+                      const selected = (settings.groupAwarenessMode ?? "limited") === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => handleSave({ groupAwarenessMode: option.value })}
+                          className={`rounded-[14px] border px-3 py-2 text-center transition-colors ${selected ? "border-neutral-950 bg-neutral-950 text-white" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+                        >
+                          <span className="block text-[11px] font-bold">{option.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="群聊私下判断限量人数">
+                    {([2, 3, 5]).map((value) => {
+                      const selected = (settings.groupAwarenessMaxMembers ?? 3) === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => handleSave({ groupAwarenessMaxMembers: value })}
+                          className={`rounded-[14px] border px-3 py-2 text-center transition-colors ${selected ? "border-neutral-950 bg-neutral-950 text-white" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+                        >
+                          <span className="block text-[11px] font-bold">最多 {value} 人</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
               {false && (
                 <>
               {/* PWA 渐进式独立应用管理器 */}

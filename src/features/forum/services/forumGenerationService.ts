@@ -19,6 +19,7 @@ import type { CharacterRelationship } from "../../../domain/relationship/charact
 import { isWorldBookEntryVisible } from "../../../domain/worldbook/worldBookVisibility";
 import { resolveCanonicalCharacterId } from "../../../domain/character/characterIdentity";
 import { apiChat } from "../../../utils/apiHelper";
+import { forumRefreshAiCallBudget, isForumAutoGenerationEnabled } from "../../../domain/forum/forumAutoGeneration";
 import { PromptComposer } from "../../../domain/prompt/PromptComposer";
 import {
   buildForumProtectedNames,
@@ -630,15 +631,26 @@ export async function generateForumThreads(input: {
     input.ownerIdentityId,
   );
   const planned = Math.max(1, Math.min(8, Math.floor(input.count)));
+  // Hard cap on paid calls for one refresh: one per planned thread plus a
+  // small allowance for invalid/duplicate candidates. Validation retries
+  // count against the same budget, so the worst case is planned + 4 calls
+  // instead of planned * 2 attempts with up to 2 calls each.
+  const aiCallBudget = forumRefreshAiCallBudget(planned);
+  let aiCallsUsed = 0;
   const storySlotOffset = random() < FORUM_STORY_POST_RATIO ? 0 : 1;
   const threads: ForumThread[] = [];
   const replies: ForumReply[] = [];
   const fingerprints = new Set<string>();
-  const aiCall = input.aiCall || defaultAiCall;
+  const rawAiCall = input.aiCall || defaultAiCall;
+  const aiCall: ForumAiCall = async (params) => {
+    if (aiCallsUsed >= aiCallBudget) return { text: "" };
+    aiCallsUsed += 1;
+    return rawAiCall(params);
+  };
   // Invalid or duplicate candidates must not silently reduce a requested
   // 4–8-post refresh. Allow a bounded second pass while keeping the hard
-  // upper bound at the requested count.
-  for (let attempt = 0; attempt < planned * 2 && threads.length < planned; attempt += 1) {
+  // upper bound at the requested count and the AI call budget above.
+  for (let attempt = 0; attempt < planned * 2 && threads.length < planned && aiCallsUsed < aiCallBudget; attempt += 1) {
     const index = threads.length;
     const categoryContext = input.categoryTargets?.length
       ? input.categoryTargets[index % input.categoryTargets.length]
@@ -1018,6 +1030,11 @@ export async function generateThreadActivity(input: {
 }): Promise<ForumThreadActivityResult> {
   if (input.thread.ownerIdentityId !== input.ownerIdentityId) {
     throw new Error("生成内容无效：帖子不属于当前身份。");
+  }
+  // Like-triggered activity is automatic generation and stays off until the
+  // user opts in; manual thread refresh is an explicit action and is exempt.
+  if (input.trigger === "like-engagement" && !isForumAutoGenerationEnabled(input.settings)) {
+    return { outcome: "no-update", replies: [] };
   }
   const random = input.random || Math.random;
   const probability = input.trigger === "like-engagement"

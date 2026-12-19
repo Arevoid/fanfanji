@@ -15,7 +15,7 @@ import { currentDevDiagnosticMode, registerDevModuleTrace, isDevDiagnosticRuntim
 import { ApiChatError, apiChat, apiExtractMemoriesWithModelFallback, apiTranslate } from "../utils/apiHelper";
 import { readJson, readString, remove as removeStoredValue, writeJson, writeString } from "../core/storage/storageAdapter";
 import { readArray } from "../core/storage/repositories/repositoryUtils";
-import { isMcpEnabledForScope, setCharacterMcpEnabled } from "../features/mcp/mcpPolicyRuntime";
+import { isCharacterMcpEnabled, setCharacterMcpEnabled } from "../features/mcp/mcpPolicyRuntime";
 import { createId } from "../core/id/createId";
 import { getLatestWorldBookEntries, getVisibleWorldBookEntries, buildWorldBookSystemBlocks } from "../utils/worldBook";
 import { Character, Message, Moment, RedPacketPayload, UserSettings, MomentComment, MomentVisibility, WorldBookEntry, MemoryItem, MemoryVaultSettings, OfflineStory, Sticker, StickerGroup, sanitizeChatIcons, type InnerVoiceRecord, type ChatIconKey, type ChatThemeEntry, type MusicTrack, type IdentityMusicState, type RelationshipMusicState, type UserSettingsUpdate } from "../types";
@@ -98,7 +98,8 @@ import { buildWorldBookScanText } from "../domain/worldbook/worldBookTriggerScan
 import { aiAnalyzeRemoteSticker, aiAnalyzeSticker, loadStickerImageBlob, stickerDb } from "../utils/stickerDb";
 import { LIVING_HUMAN_PROMPT, MOMENT_CHARACTER_EXPRESSION_PROMPT } from "../utils/livingPrompt";
 import { formatDelicateMemoryDiary, formatExtractedMemorySummary } from "../domain/memory/MemoryService";
-import { hasOfflineStoryCanonicalSummary, hasOfflineStorySummary, isOfflineStoryHandoffMemory, recordOfflineHandoffDelivery, selectFreshOfflineHandoffMemory } from "../domain/memory/offlineMemorySync";
+import { hasOfflineStoryCanonicalSummary, hasOfflineStorySummary, isOfflineStoryHandoffMemory, OFFLINE_HANDOFF_PROMPT_MAX_TOKENS, recordOfflineHandoffDelivery, selectFreshOfflineHandoffMemory } from "../domain/memory/offlineMemorySync";
+import { estimatePromptTokens } from "../domain/offlineStory/offlinePromptBudget";
 import { PromptComposer } from "../domain/prompt/PromptComposer";
 import { CHARACTER_LANGUAGE_POLICY, projectCharacterPrompt } from "../domain/prompt/characterPromptProjector";
 import { buildCharacterBehaviorPrompt } from "../domain/prompt/characterBehaviorProfile";
@@ -326,6 +327,12 @@ import type {
   RelationshipNetworkNpc,
 } from "../domain/relationshipNetwork/relationshipNetworkTypes";
 import { analyzeMomentPhoto } from "../features/moments/services/momentPhotoAnalysisService";
+import {
+  canRunMomentAutoInteraction,
+  isMomentAutoCommentEnabled,
+  isMomentPhotoAnalysisEnabled,
+  rollRelationshipNetworkTextBudget,
+} from "../domain/moments/momentAutoGeneration";
 import { createDirectReplyTurnDelivery } from "../features/chat/services/directReplyTurnExecutor";
 import { executeDirectReplyUseCase } from "../features/chat/services/directReplyUseCase";
 import { buildProactiveCognitiveContext } from "../features/chat/services/proactiveCognitiveContext";
@@ -813,7 +820,7 @@ export default function AppChat({
     ? relationships.find((relation) => relation.id === activeChatRelationId && relation.userIdentityId === activeIdentityId)
     : undefined;
   const activeCharacter = characters.find((c) => c.id === activeChatCharId);
-  const characterMcpEnabled = Boolean(activeCharacter && isMcpEnabledForScope({ characterId: activeCharacter.id }));
+  const characterMcpEnabled = Boolean(activeCharacter && isCharacterMcpEnabled(activeCharacter.id));
   const activeCharacterDisplayName = activeCharacter
     ? activeCharacter.isGroupChat
       ? activeCharacter.name
@@ -2177,9 +2184,10 @@ export default function AppChat({
   const backgroundGenerationBlockedRef = useRef(false);
   const relationshipNetworkCommentInFlightRef = useRef<Set<string>>(new Set());
   const relationshipNetworkCharacterInteractionInFlightRef = useRef<Set<string>>(new Set());
-  // A Moment gets one shared, randomized text-interaction budget. Likes are
-  // intentionally outside this budget; comments and replies together range
-  // from 0 to 5 instead of every NPC filling the thread.
+  // A Moment gets one shared text-interaction budget. Likes are
+  // intentionally outside this budget; automatic comments and replies
+  // together range from 0 to 3 instead of every NPC filling the thread,
+  // and an explicit manual request gets the full budget of 3.
   const relationshipNetworkTextBudgetRef = useRef<Map<string, number>>(new Map());
   const relationshipNetworkGeneratedContentRef = useRef<Set<string>>(new Set());
   const relationshipNetworkNpcMomentsSeenRef = useRef(new Set(
@@ -2187,9 +2195,9 @@ export default function AppChat({
   ));
   const relationshipNetworkCommentBlockedRef = useRef(false);
 
-  const reserveRelationshipNetworkTextInteraction = (momentId: string): boolean => {
+  const reserveRelationshipNetworkTextInteraction = (momentId: string, manual = false): boolean => {
     const current = relationshipNetworkTextBudgetRef.current.get(momentId);
-    const remaining = current ?? Math.floor(Math.random() * 6);
+    const remaining = current ?? rollRelationshipNetworkTextBudget(Math.random, manual);
     if (current === undefined) relationshipNetworkTextBudgetRef.current.set(momentId, remaining);
     if (remaining <= 0) return false;
     relationshipNetworkTextBudgetRef.current.set(momentId, remaining - 1);
@@ -3373,13 +3381,20 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
           userMsg?.timestamp,
           matchingSummary,
         );
-        if(pendingOfflineHistoryAnchor.length>60_000){
+        // The anchor is already truncated inside its token budget (stored
+        // originals untouched), so length never blocks the reply. Only when
+        // it hit the cap do we ask for one automatic archive batch first —
+        // and not at all when any participant disabled auto-summary; a
+        // failed/partial batch simply continues with the bounded anchor.
+        const handoffParticipantIds=new Set([pendingOfflineHandoffForReply.characterId,...(pendingOfflineHandoffForReply.characterIds||[])]);
+        const handoffAutoSummaryEnabled=!characters.some(character=>handoffParticipantIds.has(character.id)&&!character.isGroupChat&&character.enableAutoSummary===false);
+        if(handoffAutoSummaryEnabled&&estimatePromptTokens(pendingOfflineHistoryAnchor)>=OFFLINE_HANDOFF_PROMPT_MAX_TOKENS-50){
           showToast("正在同步较长的线下经历，完成后继续回复… ");
-          const synchronized=await requestOfflineArchive(pendingOfflineHandoffForReply,{userConfirmed:true,syncIntent:"automatic_end"});
-          if(synchronized.memorySyncStatus==="failed"||synchronized.memorySyncStatus==="partial")throw Error(synchronized.lastMemorySyncError||"offline_handoff_sync_failed");
-          pendingOfflineHandoffForReply=getPendingOfflineHandoff()||synchronized;
-          pendingOfflineHistoryAnchor=buildPendingOfflineTimelineHandoff(pendingOfflineHandoffForReply,userMsg?.timestamp);
-          if(pendingOfflineHistoryAnchor.length>60_000)throw Error("线下交接内容仍超出单次请求容量，原文已保留，未截断发送。");
+          const synchronized=await requestOfflineArchive(pendingOfflineHandoffForReply,{userConfirmed:true,syncIntent:"automatic_end"}).catch(()=>undefined);
+          if(synchronized){
+            pendingOfflineHandoffForReply=getPendingOfflineHandoff()||synchronized;
+            pendingOfflineHistoryAnchor=buildPendingOfflineTimelineHandoff(pendingOfflineHandoffForReply,userMsg?.timestamp);
+          }
         }
         characterContextText += pendingOfflineHistoryAnchor;
         // Full handoff appears once in system context to avoid duplicating token costs.
@@ -3444,6 +3459,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
         : "";
       const userMemoContext = activeRelationship
         ? loadUserMemoPromptContext({
+          enabled: settings.enableMemoChatSharing === true,
           scopeKey: activeRelationship.id,
           ownerIdentityId: activeRelationship.userIdentityId,
           queryText: currentMessageContextText,
@@ -5597,7 +5613,9 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     const relationship = relationships.find((relation) => relation.id === relationId);
     if (relationship?.blockedBy === "user") return;
     const friend = relationship && characters.find((character) => character.id === relationship.characterId);
-    if (!friend || friend.isGroupChat) return;
+    // Defense in depth: the pass already filters on the character-level
+    // opt-in, but no caller may generate a proactive message without it.
+    if (!friend || friend.isGroupChat || !friend.enableProactiveChat) return;
 
     proactiveMessageInFlightRef.current.add(relationId);
     try {
@@ -5907,12 +5925,18 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     setShowImageGenerator(false);
   };
 
-  const analyzeMomentPhotoForCurrentSettings = (image: string) => analyzeMomentPhoto({
-    image,
-    apiKey: settings.apiKey,
-    selectedModel: settings.selectedModel,
-    apiEndpoint: settings.apiEndpoint,
-  });
+  // Vision analysis is opt-in (default off): without the explicit setting
+  // no photo API call is made and the Moment simply has no description.
+  const analyzeMomentPhotoForCurrentSettings = (image: string) => (
+    isMomentPhotoAnalysisEnabled(settings)
+      ? analyzeMomentPhoto({
+          image,
+          apiKey: settings.apiKey,
+          selectedModel: settings.selectedModel,
+          apiEndpoint: settings.apiEndpoint,
+      })
+      : Promise.resolve(undefined)
+  );
 
   const getMomentCommentTranslationKey = (momentId: string, commentId: string) =>
     `${momentId}:${commentId}`;
@@ -6179,7 +6203,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
           void handleCharacterReplyToNetworkNpcComment({
             ...targetMoment,
             comments: [...targetMoment.comments, comment],
-          }, comment, characterCandidate);
+          }, comment, characterCandidate, { manual: true });
         }
       } else {
         const characterCandidate = listRelationshipNetworkCharacterToCharacterMomentCommentCandidates({
@@ -6196,7 +6220,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
           void handleRelationshipNetworkCharacterToCharacterReply({
             ...targetMoment,
             comments: [...targetMoment.comments, comment],
-          }, comment, characterCandidate);
+          }, comment, characterCandidate, { manual: true });
         }
       }
     }
@@ -6246,6 +6270,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
   };
 
   const handleAutoCommentOnUserMoment = async (newMo: Moment) => {
+    if (!isMomentAutoCommentEnabled(settings)) return;
     if (activeRelationships.length === 0) return;
 
     // Rotate through the least-recently represented friends. The previous
@@ -6305,6 +6330,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
   };
 
   const handleAutoReplyToUserComment = async (momentId: string, userCommentText: string, replyingTo?: MomentComment) => {
+    if (!isMomentAutoCommentEnabled(settings)) return;
     // Find the moment
     const targetMoment = moments.find(m => m.id === momentId);
     if (!targetMoment) return;
@@ -6407,7 +6433,9 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     targetMoment: Moment,
     npcComment: MomentComment,
     candidate: RelationshipNetworkCharacterMomentCommentCandidate,
+    options: { manual?: boolean } = {},
   ) => {
+    if (!canRunMomentAutoInteraction(settings, options)) return;
     if (relationshipNetworkCommentBlockedRef.current) return;
     const comments = getMomentComments(targetMoment);
     const parentComment = npcComment.replyToCommentId
@@ -6429,7 +6457,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
 
     const requestKey = `${targetMoment.id}:character-reply:${candidate.targetCharacter.id}:${npcComment.id}`;
     if (relationshipNetworkCharacterInteractionInFlightRef.current.has(requestKey)) return;
-    if (!reserveRelationshipNetworkTextInteraction(targetMoment.id)) return;
+    if (!reserveRelationshipNetworkTextInteraction(targetMoment.id, options.manual)) return;
     relationshipNetworkCharacterInteractionInFlightRef.current.add(requestKey);
     try {
       const reply = await generateRelationshipNetworkCharacterMomentReply({
@@ -6466,7 +6494,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
       };
       // A role reply can invite one more NPC reply. The same thread guard and
       // the model's optional [SKIP] decision control whether it continues.
-      void handleRelationshipNetworkReplyToComment(targetMoment.id, characterReply, { force: true }, momentWithReply);
+      void handleRelationshipNetworkReplyToComment(targetMoment.id, characterReply, { force: true, manual: options.manual }, momentWithReply);
     } catch (err) {
       console.error(`Failed to generate character reply to ${candidate.npc.name}:`, err);
       const errorMessage = err instanceof Error ? err.message : String(err);
@@ -6479,6 +6507,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
   };
 
   const handleRelationshipNetworkCharacterCommentsOnMoment = async (newMo: Moment) => {
+    if (!isMomentAutoCommentEnabled(settings)) return;
     if (relationshipNetworkCommentBlockedRef.current || !newMo.relationshipNetworkNpcId) return;
     const ownerIdentityId = getMomentNetworkOwnerIdentityId(newMo);
     const candidates = listRelationshipNetworkCharacterMomentCommentCandidates({
@@ -6545,7 +6574,9 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     targetMoment: Moment,
     replyingTo: MomentComment,
     candidate: RelationshipNetworkCharacterToCharacterMomentCommentCandidate,
+    options: { manual?: boolean } = {},
   ): Promise<void> => {
+    if (!canRunMomentAutoInteraction(settings, options)) return;
     if (relationshipNetworkCommentBlockedRef.current) return;
     if (!candidate.socialLink.canReplyMoments) return;
     if (getMomentThreadComments(targetMoment, replyingTo.id).length >= MAX_RELATIONSHIP_NETWORK_MOMENT_CONVERSATION_COMMENTS) return;
@@ -6557,7 +6588,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     if (hasReachedMomentCommentLimit(getMomentComments(targetMoment), targetActor)) return;
     const requestKey = `${targetMoment.id}:character-to-character-reply:${candidate.socialLink.id}:${replyingTo.id}`;
     if (relationshipNetworkCharacterInteractionInFlightRef.current.has(requestKey)) return;
-    if (!reserveRelationshipNetworkTextInteraction(targetMoment.id)) return;
+    if (!reserveRelationshipNetworkTextInteraction(targetMoment.id, options.manual)) return;
     relationshipNetworkCharacterInteractionInFlightRef.current.add(requestKey);
     const recordInteraction = (status: RelationshipNetworkInteractionStatus, details: { content?: string; reason?: string } = {}) => {
       const result = appendRelationshipNetworkInteractionRecord({
@@ -6635,8 +6666,9 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
 
   const handleRelationshipNetworkCharacterToCharacterCommentsOnMoment = async (
     newMo: Moment,
-    options: { force?: boolean; showEmptyToast?: boolean } = {},
+    options: { force?: boolean; showEmptyToast?: boolean; manual?: boolean } = {},
   ): Promise<number> => {
+    if (!canRunMomentAutoInteraction(settings, options)) return 0;
     if (relationshipNetworkCommentBlockedRef.current) return 0;
     const ownerIdentityId = getMomentNetworkOwnerIdentityId(newMo);
     const candidates = listRelationshipNetworkCharacterToCharacterMomentCommentCandidates({
@@ -6660,7 +6692,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
       if (hasReachedMomentCommentLimit(getMomentComments(newMo), characterActor)) continue;
       const requestKey = `${newMo.id}:character-to-character-comment:${candidate.socialLink.id}`;
       if (relationshipNetworkCharacterInteractionInFlightRef.current.has(requestKey)) continue;
-      if (!reserveRelationshipNetworkTextInteraction(newMo.id)) break;
+      if (!reserveRelationshipNetworkTextInteraction(newMo.id, options.manual)) break;
       relationshipNetworkCharacterInteractionInFlightRef.current.add(requestKey);
       const recordInteraction = (status: RelationshipNetworkInteractionStatus, details: { content?: string; reason?: string } = {}) => {
         const result = appendRelationshipNetworkInteractionRecord({
@@ -6726,7 +6758,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
           void handleRelationshipNetworkCharacterToCharacterReply({
             ...newMo,
             comments: [...newMo.comments, characterComment],
-          }, characterComment, candidate);
+          }, characterComment, candidate, { manual: options.manual });
           recordInteraction("completed", { content: characterComment.content });
           showToast(`💬 ${characterComment.authorName} 评论了 ${candidate.targetCharacter.remark || candidate.targetCharacter.name} 的朋友圈`);
         }
@@ -6744,7 +6776,8 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     return candidates.length;
   };
 
-  const handleRelationshipNetworkCommentsOnMoment = async (newMo: Moment, options: { force?: boolean; showEmptyToast?: boolean } = {}): Promise<number> => {
+  const handleRelationshipNetworkCommentsOnMoment = async (newMo: Moment, options: { force?: boolean; showEmptyToast?: boolean; manual?: boolean } = {}): Promise<number> => {
+    if (!canRunMomentAutoInteraction(settings, options)) return 0;
     if (!isMomentPublic(newMo)) return 0;
     if (relationshipNetworkCommentBlockedRef.current) return 0;
     const ownerIdentityId = getMomentNetworkOwnerIdentityId(newMo);
@@ -6774,7 +6807,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
       if (hasReachedMomentCommentLimit(getMomentComments(newMo), npcActor)) continue;
       const requestKey = `${newMo.id}:${candidate.socialLink.id}`;
       if (relationshipNetworkCommentInFlightRef.current.has(requestKey)) continue;
-      if (!reserveRelationshipNetworkTextInteraction(newMo.id)) break;
+      if (!reserveRelationshipNetworkTextInteraction(newMo.id, options.manual)) break;
       relationshipNetworkCommentInFlightRef.current.add(requestKey);
       const recordInteraction = (status: RelationshipNetworkInteractionStatus, details: { content?: string; reason?: string } = {}) => {
         const result = appendRelationshipNetworkInteractionRecord({
@@ -6843,7 +6876,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
                 npc: candidate.npc,
                 targetCharacter: candidate.targetCharacter,
                 targetRelationship,
-              });
+              }, { manual: options.manual });
             }
             recordInteraction("completed", { content: comment.content });
             const targetName = candidate.targetCharacter?.remark
@@ -6874,7 +6907,8 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     return candidates.length;
   };
 
-  const handleRelationshipNetworkLikesOnMoment = async (newMo: Moment, options: { force?: boolean } = {}): Promise<number> => {
+  const handleRelationshipNetworkLikesOnMoment = async (newMo: Moment, options: { force?: boolean; manual?: boolean } = {}): Promise<number> => {
+    if (!canRunMomentAutoInteraction(settings, options)) return 0;
     if (!isMomentPublic(newMo)) return 0;
     const ownerIdentityId = getMomentNetworkOwnerIdentityId(newMo);
     const candidates = listRelationshipNetworkMomentCommentCandidates({
@@ -6926,7 +6960,8 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     return candidates.length;
   };
 
-  const handleRelationshipNetworkRepliesOnMoment = async (newMo: Moment, options: { force?: boolean } = {}): Promise<number> => {
+  const handleRelationshipNetworkRepliesOnMoment = async (newMo: Moment, options: { force?: boolean; manual?: boolean } = {}): Promise<number> => {
+    if (!canRunMomentAutoInteraction(settings, options)) return 0;
     if (!isMomentPublic(newMo) || relationshipNetworkCommentBlockedRef.current) return 0;
     const ownerIdentityId = getMomentNetworkOwnerIdentityId(newMo);
     const npcAuthorCanonicalId = newMo.characterId
@@ -6966,7 +7001,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
       if (hasReachedMomentCommentLimit(getMomentComments(newMo), npcActor)) continue;
       const requestKey = `${newMo.id}:${candidate.socialLink.id}:reply:${replyingTo.id}`;
       if (relationshipNetworkCommentInFlightRef.current.has(requestKey)) continue;
-      if (!reserveRelationshipNetworkTextInteraction(newMo.id)) break;
+      if (!reserveRelationshipNetworkTextInteraction(newMo.id, options.manual)) break;
       relationshipNetworkCommentInFlightRef.current.add(requestKey);
       const recordInteraction = (status: RelationshipNetworkInteractionStatus, details: { content?: string; reason?: string } = {}) => {
         const result = appendRelationshipNetworkInteractionRecord({
@@ -7035,7 +7070,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
                 npc: candidate.npc,
                 targetCharacter: candidate.targetCharacter,
                 targetRelationship,
-              });
+              }, { manual: options.manual });
             }
             recordInteraction("completed", { content: reply.content });
             showToast(`↩️ ${candidate.npc.name} 回复了 ${replyingTo.authorName} 的评论`);
@@ -7061,7 +7096,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
   const handleRelationshipNetworkReplyToComment = async (
     momentId: string,
     comment: MomentComment,
-    options: { force?: boolean } = {},
+    options: { force?: boolean; manual?: boolean } = {},
     momentOverride?: Moment,
   ): Promise<number> => {
     const targetMoment = momentOverride || latestMomentsRef.current.find((moment) => moment.id === momentId);
@@ -7072,7 +7107,8 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     }, options);
   };
 
-  const handleRelationshipNetworkInteractionsOnMoment = async (newMo: Moment, options: { force?: boolean } = {}) => {
+  const handleRelationshipNetworkInteractionsOnMoment = async (newMo: Moment, options: { force?: boolean; manual?: boolean } = {}) => {
+    if (!canRunMomentAutoInteraction(settings, options)) return;
     const [commentCandidates, likeCandidates, replyCandidates, characterCommentCandidates] = await Promise.all([
       handleRelationshipNetworkCommentsOnMoment(newMo, { ...options, showEmptyToast: false }),
       handleRelationshipNetworkLikesOnMoment(newMo, options),
@@ -7098,6 +7134,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     newlyPublished.forEach((moment) => seen.add(moment.id));
     // A single phone generation is intentionally bridged one post at a time;
     // run interactions only for public posts and cap the batch defensively.
+    if (!isMomentAutoCommentEnabled(settings)) return;
     newlyPublished.filter(isMomentPublic).slice(-1).forEach((moment) => {
       void handleRelationshipNetworkInteractionsOnMoment(moment);
     });
@@ -7110,6 +7147,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     );
     if (newlyPublishedNpcMoments.length === 0) return;
     newlyPublishedNpcMoments.forEach((moment) => relationshipNetworkNpcMomentsSeenRef.current.add(moment.id));
+    if (!isMomentAutoCommentEnabled(settings)) return;
     newlyPublishedNpcMoments.forEach((moment) => {
       void handleRelationshipNetworkCharacterCommentsOnMoment(moment);
     });
@@ -7202,8 +7240,8 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
       if (!momentStillExists(moment.id)) return;
       if (description || imageSize) onAddMoment(enriched);
       // A pure-photo post must not receive a blind, hallucinated comment. If
-      // visual analysis is unavailable, leave it published and let the user
-      // retry later rather than asking "what is this photo?".
+      // visual analysis is off or unavailable, leave it published rather
+      // than asking "what is this photo?".
       if (!description && !renderMomentContent(moment.content)) return;
     }
     if (!momentStillExists(moment.id)) return;
@@ -7314,6 +7352,9 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     triggerProactiveFor,
     checkAndTriggerCharacterMoments,
     runRelationshipNetworkNpcAutomationPass,
+    proactiveMessageDailyLimit: settings.proactiveMessageDailyLimit,
+    proactiveMessageMaxConcurrent: settings.proactiveMessageMaxConcurrent,
+    getProactiveMessageInFlightCount: () => proactiveMessageInFlightRef.current.size,
   };
   const runProactiveCatchup = async () => {
     runProactiveCatchupPass(proactivePassDependencies);
@@ -12161,7 +12202,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
               onPublishUserMoment={publishMomentFromFeature}
               onGenerateMomentImage={generateMomentImageFromFeature}
               onPublishComment={publishMomentCommentFromFeature}
-              onTriggerRelationshipNetworkComments={(moment) => { void handleRelationshipNetworkInteractionsOnMoment(moment, { force: true }); }}
+              onTriggerRelationshipNetworkComments={(moment) => { void handleRelationshipNetworkInteractionsOnMoment(moment, { force: true, manual: true }); }}
               pendingRelationshipNetworkInteractions={relationshipNetworkPendingInteractions}
               onApproveRelationshipNetworkInteraction={approveRelationshipNetworkInteraction}
               onRejectRelationshipNetworkInteraction={rejectRelationshipNetworkInteraction}

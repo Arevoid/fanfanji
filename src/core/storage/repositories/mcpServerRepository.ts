@@ -18,7 +18,8 @@ function normalizeTool(value: unknown): McpDiscoveredTool | null {
     readOnly,
     access,
     requiresConfirmation: access !== "read",
-    enabled: access === "read" ? value.enabled !== false : access === "operate" ? value.enabled === true : false,
+    // 工具缺失开关=关（只读也不例外）；未知权限恒关。存量明确 true 保留。
+    enabled: access !== "unknown" && value.enabled === true,
   };
 }
 
@@ -39,7 +40,7 @@ function normalizeServer(value: unknown): McpServerConfig | null {
     id: value.id.trim().slice(0, 120),
     name: (typeof value.name === "string" && value.name.trim() ? value.name : url.hostname).slice(0, 120),
     url: url.toString(),
-    enabled: value.enabled !== false,
+    enabled: value.enabled === true,
     directFetch: value.directFetch === true,
     ...(isRecord(value.customHeaders) ? {
       customHeaders: Object.fromEntries(Object.entries(value.customHeaders).filter(([key, item]) => typeof key === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,80}$/u.test(key) && typeof item === "string").slice(0, 32).map(([key, item]) => [key, String(item).slice(0, 500)])),

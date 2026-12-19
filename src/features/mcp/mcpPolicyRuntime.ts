@@ -1,3 +1,3 @@
-import { isMcpEnabledForScope, setCharacterMcpEnabled } from "../../core/storage/repositories/mcpPolicyRepository";
+import { isCharacterMcpEnabled, isMcpEnabledForScope, setCharacterMcpEnabled } from "../../core/storage/repositories/mcpPolicyRepository";
 
-export { isMcpEnabledForScope, setCharacterMcpEnabled };
+export { isCharacterMcpEnabled, isMcpEnabledForScope, setCharacterMcpEnabled };

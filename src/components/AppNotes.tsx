@@ -20,23 +20,28 @@ interface Note {
   title: string;
   content: string;
   timestamp: number;
+  /** Identity that created/last edited this note; unowned legacy notes are never shared into chat. */
+  ownerIdentityId?: string;
 }
 
 interface Todo {
   id: string;
   text: string;
   checked: boolean;
+  ownerIdentityId?: string;
 }
 
 interface AppNotesProps {
   onClose: () => void;
+  /** Current identity; stamped onto notes/todos on create and edit (editing claims legacy unowned items). */
+  ownerIdentityId?: string;
 }
 
 const SEED_NOTES: Note[] = [];
 
 const SEED_TODOS: Todo[] = [];
 
-export default function AppNotes({ onClose }: AppNotesProps) {
+export default function AppNotes({ onClose, ownerIdentityId }: AppNotesProps) {
   // Navigation: "notes" or "todo"
   const [activeTab, setActiveTab] = useState<"notes" | "todo">(() => {
     const savedTab = readString("memo_active_tab").value;
@@ -94,7 +99,7 @@ export default function AppNotes({ onClose }: AppNotesProps) {
       // Update
       const updated = notes.map((n) => 
         n.id === currentNote.id 
-          ? { ...n, title: noteTitle || "无标题笔记", content: noteContent, timestamp: Date.now() }
+          ? { ...n, title: noteTitle || "无标题笔记", content: noteContent, timestamp: Date.now(), ...(ownerIdentityId ? { ownerIdentityId } : {}) }
           : n
       );
       setNotes(updated);
@@ -104,7 +109,8 @@ export default function AppNotes({ onClose }: AppNotesProps) {
         id: "note-" + Date.now().toString(),
         title: noteTitle.trim() || "无标题笔记",
         content: noteContent,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        ...(ownerIdentityId ? { ownerIdentityId } : {})
       };
       setNotes([newNote, ...notes]);
     }
@@ -147,7 +153,8 @@ export default function AppNotes({ onClose }: AppNotesProps) {
     const newTodo: Todo = {
       id: "todo-" + Date.now().toString(),
       text: newTodoText.trim(),
-      checked: false
+      checked: false,
+      ...(ownerIdentityId ? { ownerIdentityId } : {})
     };
 
     setTodos([newTodo, ...todos]);
@@ -156,7 +163,7 @@ export default function AppNotes({ onClose }: AppNotesProps) {
   };
 
   const handleToggleTodo = (id: string) => {
-    setTodos(todos.map((t) => (t.id === id ? { ...t, checked: !t.checked } : t)));
+    setTodos(todos.map((t) => (t.id === id ? { ...t, checked: !t.checked, ...(ownerIdentityId ? { ownerIdentityId } : {}) } : t)));
   };
 
   const handleDeleteTodo = (id: string) => {

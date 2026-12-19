@@ -36,13 +36,13 @@ try {
   assert.equal(tools.length, 2);
   assert.equal(tools[0].readOnly, true);
   assert.equal(tools[0].access, "read");
-  assert.equal(tools[0].enabled, true);
+  assert.equal(tools[0].enabled, false, "新发现的只读工具也默认关");
   assert.equal(tools[1].access, "operate");
   assert.equal(tools[1].enabled, false);
   const allowlistedTools = await discoverMcpTools({ ...server, readOnlyToolAllowlist: ["write"] });
   assert.equal(allowlistedTools[1].access, "read");
-  assert.equal(allowlistedTools[1].enabled, true);
-  const ready = { ...server, discoveredTools: tools, connectionStatus: "connected" as const };
+  assert.equal(allowlistedTools[1].enabled, false, "白名单只读工具新发现时同样默认关");
+  const ready = { ...server, discoveredTools: tools.map((tool) => tool.name === "lookup" ? { ...tool, enabled: true } : tool), connectionStatus: "connected" as const };
   const initializeCallsBeforeTool = calls.filter((call) => call.body?.method === "initialize").length;
   const result = await callMcpTool(ready, { serverId: "demo", toolName: "lookup", arguments: { q: "x" } });
   assert.equal(result.content[0].text, "safe result");

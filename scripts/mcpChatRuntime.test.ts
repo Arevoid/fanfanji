@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { saveMcpServers } from "../src/core/storage/repositories/mcpServerRepository";
 import { createMcpAwareRequestAi } from "../src/features/mcp/mcpChatRuntime";
+import { setMcpMasterEnabled } from "../src/core/storage/repositories/mcpPolicyRepository";
 
 class MemoryStorage { private readonly values = new Map<string, string>(); getItem(key: string) { return this.values.get(key) ?? null; } setItem(key: string, value: string) { this.values.set(key, value); } removeItem(key: string) { this.values.delete(key); } }
 const localStorage = new MemoryStorage();
@@ -8,6 +9,7 @@ const appWindow: { localStorage: MemoryStorage; confirm: () => boolean } = { loc
 Object.defineProperty(globalThis, "window", { configurable: true, value: appWindow });
 const server = { id: "demo", name: "Demo", url: "https://mcp.example.test/mcp", enabled: true, directFetch: true, readOnlyOnly: true as const, discoveredTools: [{ name: "lookup", description: "read", inputSchema: { type: "object" }, readOnly: true, enabled: true }], connectionStatus: "connected" as const, updatedAt: Date.now() };
 saveMcpServers([server]);
+setMcpMasterEnabled(true); // 总开关默认关，本测试显式打开
 const previousFetch = globalThis.fetch;
 const mcpBodies: any[] = [];
 globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {

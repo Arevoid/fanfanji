@@ -114,6 +114,7 @@ import { getForumStoryUiThread } from "../features/forumStory/forumStoryUiData";
 import type { ForumStoryUiReply } from "../features/forumStory/forumStoryUiData";
 import { useForumStoryReaderActions } from "../features/forumStory/hooks/useForumStoryReaderActions";
 import { FORUM_HOME_PAGE_SIZE, FORUM_REPLY_PAGE_SIZE } from "../domain/forum/forumCapacity";
+import { isForumAutoGenerationEnabled } from "../domain/forum/forumAutoGeneration";
 import { useForumActivityEngine } from "../features/forum/hooks/useForumActivityEngine";
 import { useForumCommunityNpcActions } from "../features/forum/hooks/useForumCommunityNpcActions";
 import { useForumProfileActions } from "../features/forum/hooks/useForumProfileActions";
@@ -700,6 +701,10 @@ export default function AppForum({
     trigger: "like-engagement" | "manual-thread-refresh",
     thread: ForumThread,
   ) => {
+    // Automatic like-triggered generation is opt-in (default off). Return
+    // before any task is created so the once-per-thread like evaluation
+    // quota is not consumed while the switch is off.
+    if (trigger === "like-engagement" && !isForumAutoGenerationEnabled(settings)) return;
     if (trigger === "manual-thread-refresh" && threadRefreshLockRef.current) return;
     if (trigger === "manual-thread-refresh") {
       threadRefreshLockRef.current = true;

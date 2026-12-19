@@ -1,6 +1,27 @@
-import type {Message,OfflineStory} from "../../types";
+import type {Character,Message,OfflineStory} from "../../types";
 import {getOfflineMemorySourceMessages,offlineMemorySourceRevision,isOfflineStoryMessageSyncable} from "./offlineMemorySync";
 const OFFLINE_ARCHIVE_TURNS=6;
+export const OFFLINE_AUTO_ARCHIVE_FAILURE_COOLDOWN_MS=10*60_000;
+export type AutomaticOfflineArchiveBlockReason="auto_summary_disabled"|"failure_cooldown";
+/**
+ * Automatic offline archiving follows the per-character enableAutoSummary
+ * switch (absent means enabled, matching chat extraction): if any
+ * participant has it off, the whole batch stays pending and only a manual
+ * sync runs it. After a failure, automatic triggers cool down for 10
+ * minutes. Manual sync always bypasses both gates.
+ */
+export function automaticOfflineArchiveBlockReason(input:{
+ syncIntent?:string;
+ participants:readonly Pick<Character,"enableAutoSummary">[];
+ lastFailureAt?:number;
+ now?:number;
+}):AutomaticOfflineArchiveBlockReason|null{
+ if(input.syncIntent==="manual_settings")return null;
+ if(input.participants.some(participant=>participant.enableAutoSummary===false))return "auto_summary_disabled";
+ const now=input.now??Date.now();
+ if(input.lastFailureAt&&now-input.lastFailureAt<OFFLINE_AUTO_ARCHIVE_FAILURE_COOLDOWN_MS)return "failure_cooldown";
+ return null;
+}
 const OFFLINE_ARCHIVE_CHARACTERS=12_000;
 export function shouldArchiveOfflineProgress(story:OfflineStory):boolean {
  const messages=getOfflineMemorySourceMessages(story);
@@ -40,6 +61,6 @@ export function mergeOfflineArchiveProgress(current:OfflineStory,archived:Offlin
   lastMemorySyncError:archived.lastMemorySyncError,syncedSourceMessageIds:Object.keys(valid),syncedSourceMessageRevisions:valid,
   archivedMemoryIds:[...new Set([...(current.archivedMemoryIds||[]),...(archived.archivedMemoryIds||[])])],
   lastMemorySyncAt:Math.max(current.lastMemorySyncAt||0,archived.lastMemorySyncAt||0),
-  lastSyncedMessageCount:Math.max(current.lastSyncedMessageCount||0,archived.lastSyncedMessageCount||0)};
+  lastSyncedMessageCount:Math.max(current.lastSyncedMessageCount||0,archived.lastSyncedMessageCount||0),lastMemorySyncFailureAt:archived.lastMemorySyncFailureAt};
  return {...result,memorySyncStatus:archived.memorySyncStatus==="partial"||archived.memorySyncStatus==="failed"?archived.memorySyncStatus:getOfflineMemorySourceMessages(result).length?"pending":"synced"};
 }

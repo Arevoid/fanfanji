@@ -5,6 +5,7 @@ import { commitForumMutation, getForumSnapshotForIdentity } from "../../../core/
 import { buildForumActivityActorSlots, planForumActivity, releaseForumPendingEvents } from "./forumActivityService";
 import { applyForumStoryUpdate } from "../../../domain/forum/forumStoryArc";
 import { getForumThreadActivityAt } from "../../../domain/forum/forumData";
+import { isForumAutoGenerationEnabled } from "../../../domain/forum/forumAutoGeneration";
 
 const id = (prefix: string): string => createApplicationId(prefix);
 
@@ -141,6 +142,9 @@ export const forceForumThreadActivity = async (context: ForumActivityRuntimeCont
 
 /** User-post initial replies use the same pending/release path as runtime activity. */
 export const scheduleInitialForumReplies = async (context: ForumActivityRuntimeContext, threadId: string): Promise<ForumReply[]> => {
+  // Opt-in only (default off): no AI call and no local template fallback,
+  // and no activity task is recorded, so enabling later starts clean.
+  if (!isForumAutoGenerationEnabled(context.settings)) return [];
   const now = context.now?.() ?? Date.now();
   const snapshot = getForumSnapshotForIdentity(context.ownerIdentityId);
   const thread = snapshot.threads.find((item) => item.id === threadId);
@@ -197,6 +201,7 @@ export const scheduleForumUserInteraction = async (
   threadId: string,
   replyFloor: number,
 ): Promise<ForumReply[]> => {
+  if (!isForumAutoGenerationEnabled(context.settings)) return [];
   const now = context.now?.() ?? Date.now();
   const snapshot = getForumSnapshotForIdentity(context.ownerIdentityId);
   const thread = snapshot.threads.find((item) => item.id === threadId && item.ownerIdentityId === context.ownerIdentityId);

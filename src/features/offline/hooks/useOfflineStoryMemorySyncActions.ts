@@ -3,7 +3,7 @@ import { applyArchivedImpressions } from "../../characterKnowledge/services/char
 import {needsOfflineMemoryRepair,rebuildOfflineStoryMemory} from "../services/offlineMemoryRepair";
 import {resolveOfflineMemoryRepairScope} from "../services/offlineMemoryRepairScope";
 import {describeMemoryReviewFailure} from "../../../domain/memory/memoryReviewFailure";
-import { nextOfflineArchiveBatch, mergeOfflineArchiveProgress } from "../../../domain/memory/offlineArchivePolicy";
+import { automaticOfflineArchiveBlockReason, nextOfflineArchiveBatch, mergeOfflineArchiveProgress } from "../../../domain/memory/offlineArchivePolicy";
 import { enqueueOfflineArchive, readOfflineArchiveStory, hasOfflineArchiveReader, type OfflineArchiveOptions } from "../services/offlineArchiveQueue";
 import { resolveCharacterTextSettings } from "../../../domain/character/characterTextApiRouting";
 import { type Dispatch, type MutableRefObject, type SetStateAction } from "react";
@@ -168,6 +168,7 @@ export function createOfflineStoryMemorySyncActions({
         syncedSourceMessageRevisions:{...Object.fromEntries(storyWithoutSyncError.messages.filter(message=>storyWithoutSyncError.syncedSourceMessageRevisions?.[message.id]===offlineMemorySourceRevision(message)).map(message=>[message.id,offlineMemorySourceRevision(message)])),...Object.fromEntries(sourceMessages.map(message=>[message.id,offlineMemorySourceRevision(message)]))},
         lastSyncedMessageCount: sourceMessages.length === getOfflineMemorySourceMessages(story).length ? story.messages.length : (story.lastSyncedMessageCount || 0),
         lastMemorySyncAt: now,
+        lastMemorySyncFailureAt: undefined,
         memorySyncStatus: sourceMessages.length < getOfflineMemorySourceMessages(story).length ? "pending" : "synced",
         memoryArchiveVersion:legacyArchiveNeedsRepair?story.memoryArchiveVersion:3,
         memorySyncOutcome:"retained",
@@ -212,7 +213,7 @@ export function createOfflineStoryMemorySyncActions({
             userIdentityId: claim.userIdentityId, conversationId: claim.conversationId }, groupResult.impressionCandidates);
         }
         const incomplete=Boolean(groupResult.fallbackParticipantNames.length||groupResult.reviewFailures?.length);
-        const syncedStory:OfflineStory=incomplete?{...currentStory(),memorySyncStatus:"partial",lastMemorySyncError:(groupResult.reviewFailures||[]).map(failure=>describeMemoryReviewFailure(failure.code)).join(";")||"offline_participant_extraction_incomplete"}:
+        const syncedStory:OfflineStory=incomplete?{...currentStory(),memorySyncStatus:"partial",lastMemorySyncFailureAt:Date.now(),lastMemorySyncError:(groupResult.reviewFailures||[]).map(failure=>describeMemoryReviewFailure(failure.code)).join(";")||"offline_participant_extraction_incomplete"}:
           {...markSynced(),memoryArchiveWork:{},memorySyncOutcome:groupResult.acceptedClaims.some(claim=>claim.admissionStatus==="review")?"review":"retained"};
         await persistSynced(syncedStory);
         const fallbackSuffix = groupResult.fallbackParticipantNames.length > 0
@@ -311,7 +312,7 @@ export function createOfflineStoryMemorySyncActions({
         memorySyncOutcome:reviewCount?"review":"retained"};
       if(reviewFailures.length){
         const revisions={...syncedStory.syncedSourceMessageRevisions};failedSourceIds.forEach(id=>delete revisions[id]);
-        syncedStory={...syncedStory,syncedSourceMessageRevisions:revisions,syncedSourceMessageIds:Object.keys(revisions),memorySyncStatus:"partial",
+        syncedStory={...syncedStory,syncedSourceMessageRevisions:revisions,syncedSourceMessageIds:Object.keys(revisions),memorySyncStatus:"partial",lastMemorySyncFailureAt:Date.now(),
           lastMemorySyncError:[...new Set(reviewFailures.map(failure=>describeMemoryReviewFailure(failure.code)))].join("?")};
       }
       await persistSynced(syncedStory);
@@ -328,7 +329,7 @@ export function createOfflineStoryMemorySyncActions({
         notifyOfflineMemorySync({message:`线下剧情记忆未提交：${errorMessage}`,isError:true});
         return {...story,memorySyncStatus:"failed",lastMemorySyncError:errorMessage};
       }
-      const failedStory: OfflineStory = { ...failureBase, memorySyncStatus: "failed", lastMemorySyncError: errorMessage, updatedAt: Date.now() };
+      const failedStory: OfflineStory = { ...failureBase, memorySyncStatus: "failed", lastMemorySyncError: errorMessage, lastMemorySyncFailureAt: Date.now(), updatedAt: Date.now() };
       const failureSaved=await onSaveOfflineStory(failedStory);
       if (failureSaved && activeStoryRef.current?.id === story.id) saveActiveStorySnapshot(failedStory);
       notifyOfflineMemorySync({ message: `线下剧情记忆同步失败：${errorMessage}。故事已保留，可稍后重试`, isError: true });
@@ -339,6 +340,17 @@ export function createOfflineStoryMemorySyncActions({
     }
   };
   const handleSyncMemoryToBrain=(story:OfflineStory,options:OfflineArchiveOptions={})=>enqueueOfflineArchive(story,options,async(initial,requestOptions)=>{
+    const isManualSync=requestOptions?.syncIntent==="manual_settings";
+    if(!isManualSync){
+      const participantIds=new Set([initial.characterId,...resolveOfflineStoryCharacterIds(initial,[...characters])]);
+      const participants=characters.filter(character=>participantIds.has(character.id)&&!character.isGroupChat);
+      const blockReason=automaticOfflineArchiveBlockReason({syncIntent:requestOptions?.syncIntent,participants,lastFailureAt:initial.lastMemorySyncFailureAt});
+      // Auto-summary off for any participant: do not run at all, progress
+      // stays pending for a manual sync. Failure cooldown: keep the failed
+      // state untouched until it expires. Neither path calls the API.
+      if(blockReason==="auto_summary_disabled")return hasUnsyncedOfflineMemoryProgress(initial)?{...initial,memorySyncStatus:"pending" as const}:initial;
+      if(blockReason)return initial;
+    }
     if(requestOptions?.syncIntent==="manual_settings"&&needsOfflineMemoryRepair(initial)){
       memorySyncInFlightRef.current.add(initial.id);setMemorySyncingStoryId(initial.id);
       try{
@@ -365,6 +377,9 @@ export function createOfflineStoryMemorySyncActions({
     for(;;){
       const before=getOfflineMemorySourceMessages(current).map(message=>message.id+offlineMemorySourceRevision(message)).join("|");
       const result=await runBatch(current,requestOptions);
+      // Automatic triggers archive at most one batch; remaining progress
+      // stays pending for the next trigger. Manual sync drains as before.
+      if(!isManualSync)return result;
       const remaining=getOfflineMemorySourceMessages(result).map(message=>message.id+offlineMemorySourceRevision(message)).join("|");
       if((result.memorySyncStatus==="failed"||result.memorySyncStatus==="partial")||!remaining||remaining===before)return result;
       current=result;

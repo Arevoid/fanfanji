@@ -89,6 +89,11 @@ export function migrateLegacyRelationshipData(input: RelationshipMigrationInput)
       proactiveCallBackoffUntil: Math.max(current.proactiveCallBackoffUntil || 0, duplicate.proactiveCallBackoffUntil || 0) || undefined,
       proactiveCallDayKey: current.proactiveCallDayKey || duplicate.proactiveCallDayKey,
       proactiveCallCount: Math.max(current.proactiveCallCount || 0, duplicate.proactiveCallCount || 0) || undefined,
+      lastProactiveMessageAt: Math.max(current.lastProactiveMessageAt || 0, duplicate.lastProactiveMessageAt || 0) || undefined,
+      // Keep the newer day with the larger count so merging duplicates can
+      // never reset today's proactive-message cap.
+      proactiveMessageDayKey: [current.proactiveMessageDayKey, duplicate.proactiveMessageDayKey].filter(Boolean).sort().at(-1),
+      proactiveMessageCount: Math.max(current.proactiveMessageCount || 0, duplicate.proactiveMessageCount || 0) || undefined,
       lastImmediateSummaryMsgId: current.lastImmediateSummaryMsgId || duplicate.lastImmediateSummaryMsgId,
       updatedAt: Math.max(current.updatedAt, duplicate.updatedAt),
     }), primary);

@@ -30,6 +30,10 @@ export interface CharacterRelationship {
   proactiveCallDayKey?: string;
   proactiveCallCount?: number;
   proactiveCallBackoffUntil?: number;
+  /** Persisted per relationship so reopening the app cannot reset the proactive-message daily cap. */
+  lastProactiveMessageAt?: number;
+  proactiveMessageDayKey?: string;
+  proactiveMessageCount?: number;
   /** Whether one delayed retry is allowed after an emotionally charged hang-up. */
   proactiveCallRetryAvailable?: boolean;
   lastImmediateSummaryMsgId?: string;

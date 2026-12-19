@@ -48,15 +48,24 @@ interface OfflinePromptBudgetOptions {
   maxMessageTokens?: number;
   /** Reserve this many tokens for the system/persona rules. */
   maxSystemTokens?: number;
+  /**
+   * Cap for the cumulative archive summary inside the same total budget.
+   * Defaults to 30% of maxInputTokens; the summary is truncated head/tail
+   * (stored original untouched) instead of being appended after budgeting.
+   */
+  maxCumulativeSummaryTokens?: number;
 }
 
 interface BoundedOfflinePrompt {
   history: PromptHistoryEntry[];
   systemInstruction: string;
   message: string;
+  /** Cumulative summary already allocated inside maxInputTokens ("" if none). */
+  cumulativeSummary: string;
   historyWasTrimmed: boolean;
   systemWasTrimmed: boolean;
   messageWasTrimmed: boolean;
+  cumulativeSummaryWasTrimmed: boolean;
 }
 
 function takeNewestHistoryWithinBudget(history: readonly PromptHistoryEntry[], maxTokens: number) {
@@ -98,22 +107,41 @@ function takeNewestHistoryWithinBudget(history: readonly PromptHistoryEntry[], m
  * deleted, rewritten, or migrated by this helper.
  */
 export function boundOfflinePrompt(
-  input: { history: readonly PromptHistoryEntry[]; systemInstruction: string; message: string },
+  input: { history: readonly PromptHistoryEntry[]; systemInstruction: string; message: string; cumulativeSummary?: string },
   options: OfflinePromptBudgetOptions = {},
 ): BoundedOfflinePrompt {
   const maxInputTokens = Math.max(4_000, Math.floor(options.maxInputTokens ?? 12_000));
   const maxMessageTokens = Math.max(200, Math.min(maxInputTokens - 1_000, Math.floor(options.maxMessageTokens ?? 1_200)));
   const maxSystemTokens = Math.max(1_000, Math.min(maxInputTokens - maxMessageTokens - 500, Math.floor(options.maxSystemTokens ?? 6_500)));
   const message = truncatePromptTextToEstimatedTokens(input.message, maxMessageTokens);
-  const systemInstruction = truncatePromptTextToEstimatedTokens(input.systemInstruction, maxSystemTokens);
-  const historyBudget = Math.max(1_000, maxInputTokens - estimatePromptTokens(message) - estimatePromptTokens(systemInstruction));
+  const messageTokens = estimatePromptTokens(message);
+  // The cumulative summary competes inside the same total budget: capped at
+  // its allocation (head/tail truncation, stored original untouched), with
+  // room reserved for a minimum system block and history window. It is
+  // never appended after budgeting and never throws for being long.
+  const cumulativeInput = input.cumulativeSummary || "";
+  const maxCumulativeSummaryTokens = Math.max(0, Math.floor(options.maxCumulativeSummaryTokens ?? maxInputTokens * 0.3));
+  const cumulativeAllocation = cumulativeInput
+    ? Math.max(0, Math.min(maxCumulativeSummaryTokens, estimatePromptTokens(cumulativeInput), maxInputTokens - messageTokens - 2_000))
+    : 0;
+  const cumulativeSummary = cumulativeAllocation > 0
+    ? truncatePromptTextToEstimatedTokens(cumulativeInput, cumulativeAllocation)
+    : "";
+  const cumulativeTokens = estimatePromptTokens(cumulativeSummary);
+  const systemAllocation = Math.max(500, Math.min(maxSystemTokens, maxInputTokens - messageTokens - cumulativeTokens - 1_000));
+  const systemInstruction = truncatePromptTextToEstimatedTokens(input.systemInstruction, systemAllocation);
+  // Reserve room for the omitted-history compression marker added on top of
+  // the selected history window.
+  const historyBudget = Math.max(600, maxInputTokens - messageTokens - cumulativeTokens - estimatePromptTokens(systemInstruction) - 400);
   const boundedHistory = takeNewestHistoryWithinBudget(input.history, historyBudget);
   return {
     history: boundedHistory.history,
     systemInstruction,
     message,
+    cumulativeSummary,
     historyWasTrimmed: boundedHistory.omitted > 0,
     systemWasTrimmed: systemInstruction !== input.systemInstruction,
     messageWasTrimmed: message !== input.message,
+    cumulativeSummaryWasTrimmed: cumulativeSummary !== cumulativeInput,
   };
 }

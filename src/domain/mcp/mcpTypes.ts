@@ -50,12 +50,12 @@ export interface McpToolResult {
 
 export interface McpCharacterPolicy {
   enabled: boolean;
-  /** Optional server allow-list. Missing means all enabled servers. */
+  /** Optional server allow-list. undefined=全部已启用服务；显式 []=全部拒绝。 */
   allowedServerIds?: string[];
 }
 
 export interface McpPolicy {
-  /** Project-level master switch. Defaults to true for existing users. */
+  /** Project-level master switch. 缺失/非 true=关；存量明确 true 保留。 */
   enabled: boolean;
   characterPolicies: Record<string, McpCharacterPolicy>;
 }

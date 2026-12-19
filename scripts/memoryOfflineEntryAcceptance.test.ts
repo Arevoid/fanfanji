@@ -17,10 +17,10 @@ const facts = relations.map((relation, index) => ({ characterId: relation.charac
 saveKnowledgeClaims(facts);
 const frame = captureOfflineMemoryReadFrame({ memberIds: chars.map((char) => char.id), characters: chars, relationships: relations, userIdentityId: "u", now: 200 });
 const base = { id: "story", characterId: "a", relationId: "r-a", conversationId: "c-a", ownerIdentityId: "u", createdAt: 200, updatedAt: 200, messages: [], mode: "if", memoryReadFrame: frame } as OfflineStory;
-async function run(story: OfflineStory) {
+async function run(story: OfflineStory, extraSettings: Partial<UserSettings> = {}) {
   const calls: { message: string; systemInstruction?: string }[] = []; let error = ""; let saved = story;
   const options = { activeStory: story, activeStoryRef: { current: story }, characters: chars, selectableCharacters: chars, relationships: relations, activeIdentityId: "u", memories: [],
-    settings: { name: "测试用户", apiKey: "synthetic" } as UserSettings, worldBookEntries: [], selectedChar: chars[0], inputText: "秘密口令是什么", isGenerating: false,
+    settings: { name: "测试用户", apiKey: "synthetic", ...extraSettings } as UserSettings, worldBookEntries: [], selectedChar: chars[0], inputText: "秘密口令是什么", isGenerating: false,
     setInputText: () => {}, setIsGenerating: () => {}, setErrorMsg: (value: unknown) => { error = String(value); }, resolveCharacterId: (id: string) => id,
     saveActiveStorySnapshot: (value: OfflineStory) => { saved = value; }, showToast: () => {}, guidanceDraft: { oneTime: "", ongoing: "" }, setGuidanceDraft: () => {},
     request: async (params: { message: string; systemInstruction?: string }) => { calls.push(params); return { text: /封闭|JSON|action/u.test(params.systemInstruction || "") ? '{"action":"gentle"}' : "林澈看向窗外，轻声应了一句。" }; } };
@@ -36,7 +36,18 @@ const group = await run({ ...base, sourceChatId: "a", characterIds: ["a", "b"] }
 assert.equal(group.length, 3); assert.match(group[0].message, /橘色小猫/); assert.doesNotMatch(group[0].message, /蓝色小狗/);
 assert.match(group[1].message, /蓝色小狗/); assert.doesNotMatch(group[1].message, /橘色小猫/);
 assert.doesNotMatch(group[2].systemInstruction!, /橘色小猫|蓝色小狗|A专属过去|B专属过去/);
-const six=await run({...base,sourceChatId:"a",characterIds:chars.map(char=>char.id)});assert.equal(six.length,7,"all six members get isolated awareness, not just first four");
+// Explicit "full": the default is now limited to 3 members, and this
+// acceptance test verifies isolation for all six.
+const six=await run({...base,sourceChatId:"a",characterIds:chars.map(char=>char.id)},{groupAwarenessMode:"full"});assert.equal(six.length,7,"all six members get isolated awareness, not just first four");
 for(let i=0;i<6;i++){assert.match(six[i].message,new RegExp(i===0?"橘色小猫":i===1?"蓝色小狗":`私密代号${i}`));for(let j=0;j<6;j++)if(i!==j)assert.doesNotMatch(six[i].message,new RegExp(j===0?"橘色小猫":j===1?"蓝色小狗":`私密代号${j}`));}
 assert.doesNotMatch(six[6].systemInstruction!,/橘色小猫|蓝色小狗|私密代号|专属过去/);
+// Default limited mode caps offline group awareness at 3 decision calls.
+const sixLimited=await run({...base,sourceChatId:"a",characterIds:chars.map(char=>char.id)});
+assert.equal(sixLimited.length,4,"default limited mode: 3 awareness calls + 1 generation");
+assert.doesNotMatch(sixLimited[3].systemInstruction!,/橘色小猫|蓝色小狗|私密代号|专属过去/);
+// Off mode makes no awareness calls; boundary lines stay neutral.
+const sixOff=await run({...base,sourceChatId:"a",characterIds:chars.map(char=>char.id)},{groupAwarenessMode:"off"});
+assert.equal(sixOff.length,1,"off mode: generation only, zero awareness calls");
+assert.match(sixOff[0].systemInstruction!,/表达边界：按群内公开话题自然回应/);
+assert.doesNotMatch(sixOff[0].systemInstruction!,/橘色小猫|蓝色小狗|私密代号|专属过去/);
 console.log("PASS actual offline generation entry: IF/director no import, explicit frozen direct import, isolated per-member awareness calls and public multi-character request without private facts");

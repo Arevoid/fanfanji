@@ -3,6 +3,31 @@ import type { ConversationSummaryRecord, CharacterTruthScope, KnowledgeClaim } f
 import {isExactTruthScope} from "../characterKnowledge/knowledgeConflictPolicy";
 import { serializeMessageContentForPrompt } from "../../features/chat/prompts/messagePromptSerializer";
 import {sourceRevision,evolveKnowledgeClaims} from "../characterKnowledge/knowledgeEvolution";
+import {estimatePromptTokens,truncatePromptTextToEstimatedTokens} from "../offlineStory/offlinePromptBudget";
+
+/** Total estimated-token budget for a return-to-online handoff anchor. */
+export const OFFLINE_HANDOFF_PROMPT_MAX_TOKENS = 9_000;
+
+/**
+ * Allocates the handoff content budget between the uncovered transcript and
+ * the cumulative summary. Both are truncated head/tail inside the budget;
+ * stored story/summary originals are never truncated and length never throws.
+ */
+function allocateHandoffContent(transcript: string, summary: string, scaffoldTokens: number): { transcript: string; summary: string } {
+  const contentBudget = Math.max(0, OFFLINE_HANDOFF_PROMPT_MAX_TOKENS - scaffoldTokens);
+  const transcriptTokens = estimatePromptTokens(transcript);
+  const summaryTokens = estimatePromptTokens(summary);
+  if (transcriptTokens + summaryTokens <= contentBudget) return { transcript, summary };
+  let summaryAllocation = summary ? Math.min(summaryTokens, Math.floor(contentBudget * 0.4)) : 0;
+  let transcriptAllocation = Math.min(transcriptTokens, contentBudget - summaryAllocation);
+  // Leftover from a short transcript goes back to the summary.
+  summaryAllocation = Math.min(summaryTokens, contentBudget - transcriptAllocation);
+  transcriptAllocation = Math.min(transcriptTokens, contentBudget - summaryAllocation);
+  return {
+    transcript: transcriptAllocation > 0 ? truncatePromptTextToEstimatedTokens(transcript, transcriptAllocation) : "",
+    summary: summaryAllocation > 0 ? truncatePromptTextToEstimatedTokens(summary, summaryAllocation) : "",
+  };
+}
 
 export const offlineMemorySourceRevision=(message:Message)=>sourceRevision(JSON.stringify([message.id,message.sender,message.senderId,message.content,message.recalledAt||null]));
 
@@ -517,10 +542,10 @@ export function buildOfflineHandoffTimelinePromptBlock(input: {
     && input.currentOnlineAt - offlineEndedAt <= 2 * 60 * 60 * 1000,
   );
 
-  return `\n[线上—线下—新线上连续时间线｜仅供理解，不得作为消息输出]
+  const buildTimelineBlock = (memoryContent: string) => `\n[线上—线下—新线上连续时间线｜仅供理解，不得作为消息输出]
 1. 上一段线上聊天：${formatTimelineTime(input.previousOnlineAt)}。
 2. 已确认的线下互动：${formatTimelineTime(offlineStartedAt)} 至 ${formatTimelineTime(offlineEndedAt)}。
-${sanitizeOfflineMemoryForOnlineUse(input.memory.content)}
+${memoryContent}
 3. 当前新线上聊天：${formatTimelineTime(input.currentOnlineAt)}。
 连续性规则：
 - 第 2 段真实发生在第 1 段之后、第 3 段之前；角色亲历并记得上述已确认事实，不得否认、遗忘或与之矛盾。
@@ -530,6 +555,9 @@ ${sanitizeOfflineMemoryForOnlineUse(input.memory.content)}
 - 只把列出的事实视为权威；不得补写缺失的场景、动作、地点或承诺。不确定的细节应明确表示不确定。
 - Do not invent missing scenes, actions, locations, promises, or relationship changes.
 - 本时间线是隐藏上下文。禁止复述标题、编号、时间线标签、存储标记或方括号元数据，禁止把它们发送成聊天气泡。`;
+  const memoryContent = sanitizeOfflineMemoryForOnlineUse(input.memory.content);
+  const allocated = allocateHandoffContent(memoryContent, "", estimatePromptTokens(buildTimelineBlock("")));
+  return buildTimelineBlock(allocated.transcript);
 }
 
 /**
@@ -574,14 +602,14 @@ export function buildPendingOfflineHandoffPromptBlock(input: {
     ? `\n已完成的长期事实摘要：\n${sanitizeOfflineMemoryForOnlineUse(input.summaryMemory.content)}`
     : "";
 
-  return `\n[刚刚结束的线下共同经历｜隐藏连续性上下文，绝不可作为消息输出]
+  const buildPendingBlock = (transcriptText: string, summaryText: string) => `\n[刚刚结束的线下共同经历｜隐藏连续性上下文，绝不可作为消息输出]
 关系范围：仅限当前用户身份、当前角色“${input.characterName}”与当前私聊关系。
 1. 上一段线上聊天结束于：${formatTimelineTime(input.previousOnlineAt)}。
 2. 双方随后在线下共同经历了剧情：${formatTimelineTime(handoff.startedAt)} 至 ${formatTimelineTime(handoff.endedAt)}。
 3. 当前重新开始线上聊天的时间：${formatTimelineTime(input.currentOnlineAt)}。
 
 线下亲历记录（用户已确认需要同步；说话者已明确标注）：
-${transcript || "- 没有可展示的线下正文。"}${summary}
+${transcriptText || "- 没有可展示的线下正文。"}${summaryText}
 
 强制连续性规则：
 - 你就是参与上述线下经历的“${input.characterName}”，这些事情发生在上一段线上聊天之后、当前线上聊天之前；不是梦、假设、陌生人的经历或旧线上对话。
@@ -593,4 +621,6 @@ ${transcript || "- 没有可展示的线下正文。"}${summary}
 - 当前返回线上的前几轮回复必须表现出连续性；当用户的话与线下经历相关时，至少自然带出一个记录中真实存在的细节，让用户能明确感受到你记得刚才，而不是只给泛化回复。
 - 如果线下记录明确形成或改变了双方关系，该较新的事实优先于尚未来得及刷新的旧关系标签；不得拿旧标签否认刚刚在线下已经确认的新关系。
 - 这是系统私下提供的上下文。禁止输出时间线标题、编号、时间戳、消息 ID、内部标记、方括号说明或逐字复述整段记录。`;
+  const allocated = allocateHandoffContent(transcript, summary, estimatePromptTokens(buildPendingBlock("", "")));
+  return buildPendingBlock(allocated.transcript, allocated.summary);
 }

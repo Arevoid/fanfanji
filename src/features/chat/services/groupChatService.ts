@@ -20,6 +20,12 @@ import type { InlineInnerVoicePayload } from "./chatTurnResponseProtocol";
 import { DEFAULT_CHAT_CONTEXT_MEMORY_LIMIT, MAX_CHAT_CONTEXT_MEMORY_LIMIT } from "./chatMemoryRetrievalSettings";
 import { buildWorldBookScanText } from "../../../domain/worldbook/worldBookTriggerScan";
 import { publicGroupAwarenessGuidance, type GroupAwarenessAction, type GroupAwarenessInput } from "./groupMemberAwareness";
+import {
+  resolveGroupAwarenessMaxMembers,
+  resolveGroupAwarenessMode,
+  runGroupAwarenessPool,
+  selectGroupAwarenessCandidates,
+} from "./groupAwarenessPolicy";
 
 export type GroupChatTurnGenerator = (input: {
   prompt: {
@@ -138,6 +144,8 @@ export function buildGroupMemberPromptContexts(input: {
 
 export async function generateIsolatedGroupChatReplies(input: {
   decideMemberAwareness?: (input: GroupAwarenessInput) => Promise<GroupAwarenessAction>;
+  /** Current user message text; mentioned members win limited-mode slots. */
+  awarenessMentionText?: string;
   userName: string;
   userBio?: string;
   groupName: string;
@@ -167,10 +175,28 @@ export async function generateIsolatedGroupChatReplies(input: {
   // contexts are not merged here: doing so would expose one member's private
   // memory to another member in the same model request.
   const awareness = new Map<string, GroupAwarenessAction>();
-  if (input.decideMemberAwareness) for (const member of input.groupMembers.filter((record) => input.privateContextByMemberId.has(record.id))) {
+  if (input.decideMemberAwareness) {
     if (input.signal?.aborted) return null;
-    try { awareness.set(member.id, await input.decideMemberAwareness({ member, privateContext: input.privateContextByMemberId.get(member.id)!,
-      publicHistory: input.historyText, groupId: input.groupId, settings: input.settings, signal: input.signal })); } catch { awareness.set(member.id, "neutral"); }
+    // Mode-gated and capped: each selected member still gets its own
+    // isolated decision call (never merged, so private context cannot leak
+    // across members), now through a small pool instead of serially.
+    // Unselected members fall through to neutral guidance below.
+    const decideMemberAwareness = input.decideMemberAwareness;
+    const candidates = input.groupMembers
+      .filter((record) => input.privateContextByMemberId.has(record.id))
+      .map((member) => ({ member, privateContext: input.privateContextByMemberId.get(member.id)! }));
+    const selected = selectGroupAwarenessCandidates(candidates, {
+      mode: resolveGroupAwarenessMode(input.settings),
+      maxMembers: resolveGroupAwarenessMaxMembers(input.settings),
+      mentionText: input.awarenessMentionText,
+    });
+    const decisions = await runGroupAwarenessPool(selected, ({ member, privateContext }) =>
+      decideMemberAwareness({
+        member, privateContext,
+        publicHistory: input.historyText, groupId: input.groupId, settings: input.settings, signal: input.signal,
+      }), { signal: input.signal });
+    decisions.forEach(({ item, action }) => awareness.set(item.member.id, action));
+    if (input.signal?.aborted) return null;
   }
   const result = await input.generateTurn({
     prompt: {

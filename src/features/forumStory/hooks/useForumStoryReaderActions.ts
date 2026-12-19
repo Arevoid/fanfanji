@@ -7,6 +7,7 @@ import type { ForumStoryUiReply } from "../forumStoryUiData";
 import { StoryEventRepository } from "../storyEventRepository";
 import { StoryForumReplyRepository } from "../storyReplyRepository";
 import { createId } from "../../../core/id/createId";
+import { isForumAutoGenerationEnabled } from "../../../domain/forum/forumAutoGeneration";
 
 interface UseForumStoryReaderActionsOptions {
   settings: UserSettings;
@@ -70,6 +71,9 @@ export function useForumStoryReaderActions({
     });
     if (!eventWrite.success) throw new Error("故事评论事件保存失败");
     setForumStoryRevision((revision) => revision + 1);
+    // Automatic story comments are opt-in (default off); the reader's own
+    // comment above is saved either way.
+    if (!isForumAutoGenerationEnabled(settings)) return;
     void ForumStoryCommentService.generateStoryComments({ story: view.story, thread: view.thread, settings, count: 3 }).then(() => {
       setForumStoryRevision((revision) => revision + 1);
     }).catch(() => undefined);
