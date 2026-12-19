@@ -6,8 +6,8 @@ import { loadBehaviorCorrections } from "../../../core/storage/repositories/beha
 import { contributeSemanticDirectReplyTruthContext } from "./semanticMemoryRecallService";
 import { formatTruthRetrievalForPrompt } from "./truthRetrievalService";
 
-export type MemoryContextSurface = "chat" | "regenerate" | "offline" | "diary" | "reading" | "cinema" | "moment" | "forum" | "group" | "music";
-export interface MemoryContextRequest {
+type MemoryContextSurface = "chat" | "regenerate" | "offline" | "diary" | "reading" | "cinema" | "moment" | "forum" | "group" | "music";
+interface MemoryContextRequest {
   surface: MemoryContextSurface; relation: CharacterRelationship; characterId: string; userIdentityId: string;
   query: string; settings: UserSettings; audience: "relation_private" | "public" | "shared_group";
   maxCharacters?: number;

@@ -9,7 +9,7 @@ interface QuotedMessagePreviewProps {
   closeIcon: ReactNode;
 }
 
-export interface ParsedQuoteReply {
+interface ParsedQuoteReply {
   author: string;
   content: string;
   body: string;

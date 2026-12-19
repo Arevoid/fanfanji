@@ -3,7 +3,7 @@ import type { CharacterLifeScope } from "./characterLifeTypes";
 export const CHARACTER_LIFE_STATE_SCHEMA_VERSION = 1 as const;
 
 /** Availability is deliberately small and deterministic; it is not a mood. */
-export type CharacterAvailability = "available" | "busy" | "offline" | "sleeping" | "unknown";
+type CharacterAvailability = "available" | "busy" | "offline" | "sleeping" | "unknown";
 
 /** Canonical per-character life state. Scene and relationship remain separate. */
 export interface CharacterLifeState extends CharacterLifeScope {
@@ -19,7 +19,7 @@ export interface CharacterLifeState extends CharacterLifeScope {
   updatedAt: number;
 }
 
-export type CharacterLifeStatePatch = Partial<Pick<
+type CharacterLifeStatePatch = Partial<Pick<
   CharacterLifeState,
   "currentLifePhase" | "currentState" | "currentActivity" | "currentLocationSemantic"
   | "availability" | "lastMeaningfulEventAt" | "lastInteractionAt" | "nextRelevantScheduleAt"
@@ -113,8 +113,5 @@ export const applyCharacterLifeStatePatch = (
   };
   return next;
 };
-
-export const isCharacterLifeState = (value: unknown): value is CharacterLifeState =>
-  normalizeCharacterLifeState(value) !== undefined;
 
 export const isSameCharacterLifeScope = sameScope;

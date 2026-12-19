@@ -1,6 +1,6 @@
 import type { Message } from "../../../types";
 
-export interface DirectReplyCandidatesForDelivery {
+interface DirectReplyCandidatesForDelivery {
   messages: Message[];
   bubbleTexts: string[];
 }

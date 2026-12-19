@@ -3,14 +3,14 @@ import { loadCharacters } from "../../core/storage/repositories/characterReposit
 import { createCharacterFromInput } from "../../domain/character/characterCreation";
 import type { Character, UserIdentity, UserSettings } from "../../types";
 
-export const CHARACTER_OWNERSHIP_BOOTSTRAP_GLOBAL = "__fanfanjiCharacterOwnershipBootstrap" as const;
+const CHARACTER_OWNERSHIP_BOOTSTRAP_GLOBAL = "__fanfanjiCharacterOwnershipBootstrap" as const;
 
 export const SYNTHETIC_IDENTITY_BIO = "仅用于本地开发证据验证的合成身份，不代表真实用户。";
 export const LEGACY_DEDICATED_SYNTHETIC_IDENTITY_NAME = "Stage4D11OR4 Synthetic Identity";
 const SYNTHETIC_CHARACTER_NAME = "Stage4D11OR4B Owned Character";
 const DEFAULT_SYNTHETIC_AVATAR = "https://img.remit.ee/api/file/BQACAgUAAyEGAASHRsPbAAEW4T5qT0zAjLfrXvRikuEGegScd-tWAQAC4yIAAuHegVbmzmM_t9RkTDwE.jpg";
 
-export type CharacterOwnershipBootstrapStatus =
+type CharacterOwnershipBootstrapStatus =
   | "OWNED_CHARACTER_RUNTIME_BOOTSTRAPPED_VALIDATED"
   | "OWNED_CHARACTER_IDENTITY_CONTEXT_BLOCKED"
   | "OWNED_CHARACTER_RUNTIME_BOOTSTRAP_BLOCKED"
@@ -28,7 +28,7 @@ export interface CharacterOwnershipBootstrapResult {
   defaultBehaviorRepresentative: false;
 }
 
-export interface CharacterOwnershipBootstrapApi {
+interface CharacterOwnershipBootstrapApi {
   bootstrap: (options?: CharacterOwnershipBootstrapOptions) => Promise<CharacterOwnershipBootstrapResult>;
   inspect: (options?: CharacterOwnershipBootstrapOptions) => Promise<CharacterOwnershipBootstrapResult>;
 }
@@ -40,7 +40,7 @@ export interface CharacterOwnershipBootstrapOptions {
   characterName?: string;
 }
 
-export function isCharacterOwnershipBootstrapDevRuntime(): boolean {
+function isCharacterOwnershipBootstrapDevRuntime(): boolean {
   try {
     return Boolean((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV);
   } catch {

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { loadAppearanceSettings, saveAppearanceSettings, subscribeAppearanceSettings } from "./appearanceRepository";
+import { loadAppearanceSettings, saveAppearanceSettings, subscribeAppearanceSettings } from "../../core/storage/repositories/appearanceRepository";
 import { getThemeColor, resolveTheme, subscribeToSystemTheme, THEME_COLOR_META_ID, type ResolvedTheme, type ThemeMode } from "./theme";
 
 interface ThemeContextValue {
@@ -16,7 +16,7 @@ function readSystemPreference(): boolean {
     : false;
 }
 
-export function applyResolvedTheme(theme: ResolvedTheme): void {
+function applyResolvedTheme(theme: ResolvedTheme): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.dataset.theme = theme;

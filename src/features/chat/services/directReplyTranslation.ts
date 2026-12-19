@@ -2,12 +2,12 @@ import type { UserSettings } from "../../../types";
 import { containsNonChineseText } from "../../../utils/textLanguage";
 import { sanitizeCharacterActionText } from "./characterActionProtocol";
 
-export interface DirectReplyTranslationResponse {
+interface DirectReplyTranslationResponse {
   text: string;
   translation?: string;
 }
 
-export type DirectReplyTranslator = (input: {
+type DirectReplyTranslator = (input: {
   text: string;
   apiKey: string;
   model: string;

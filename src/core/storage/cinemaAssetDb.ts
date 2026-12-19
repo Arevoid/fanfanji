@@ -144,5 +144,3 @@ class CinemaAssetDB {
 }
 
 export const cinemaAssetDb = new CinemaAssetDB();
-export const CINEMA_ASSET_DB_NAME = DB_NAME;
-export const CINEMA_ASSET_STORE_NAME = STORE_NAME;

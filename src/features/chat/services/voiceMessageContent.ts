@@ -1,4 +1,4 @@
-export interface VoiceMessagePreview {
+interface VoiceMessagePreview {
   duration: number;
   transcript: string;
 }

@@ -35,7 +35,7 @@ const getProactiveEventVisibility = (event: CharacterEvent): CharacterCognitiveE
     : "private";
 
 /** A prompt-safe routine signal; the routine configuration itself never leaves this service. */
-export interface ProactiveRoutineContext {
+interface ProactiveRoutineContext {
   period: CharacterRoutinePeriod;
   state: CharacterRoutineState;
 }

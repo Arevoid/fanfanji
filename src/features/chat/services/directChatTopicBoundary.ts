@@ -1,6 +1,6 @@
 import type { Message } from "../../../types";
 
-export type DirectChatTopicBoundaryMode = "continue" | "shift" | "uncertain";
+type DirectChatTopicBoundaryMode = "continue" | "shift" | "uncertain";
 
 export interface DirectChatTopicBoundaryDecision {
   mode: DirectChatTopicBoundaryMode;

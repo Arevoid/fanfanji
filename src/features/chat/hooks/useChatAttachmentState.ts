@@ -4,7 +4,7 @@ import type { RedPacketMode } from "../../../types";
 import { parseCallRecord, type CallTranscriptItem } from "../services/messageParser";
 import type { VideoCallSceneEntry } from "../services/videoCallProtocol";
 
-export type ChatAttachmentModal = "redpacket" | "transfer" | "music" | "location" | "file" | "calling" | "voice" | null;
+type ChatAttachmentModal = "redpacket" | "transfer" | "music" | "location" | "file" | "calling" | "voice" | null;
 export type ChatCallMode = "voice" | "video";
 export type VideoCallInputMode = "speech" | "scene";
 

@@ -59,7 +59,7 @@ export function migrateUnreadableClassicBubblePalette(settings: UserSettings): {
   };
 }
 
-export function isLegacyClassicBubblePreset(settings: Pick<UserSettings, "activePreset" | "bubbleCss">): boolean {
+function isLegacyClassicBubblePreset(settings: Pick<UserSettings, "activePreset" | "bubbleCss">): boolean {
   return settings.activePreset === CLASSIC_BUBBLE_PRESET_NAME
     && normalizeCss(settings.bubbleCss || "") === normalizeCss(LEGACY_CLASSIC_BUBBLE_CSS);
 }

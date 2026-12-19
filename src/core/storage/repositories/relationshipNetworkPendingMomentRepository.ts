@@ -54,7 +54,7 @@ function isPendingMoment(value: unknown): value is RelationshipNetworkPendingMom
     && typeof value.createdAt === "number";
 }
 
-export const loadRelationshipNetworkPendingMoments = (): StorageResult<RelationshipNetworkPendingMoment[]> => {
+const loadRelationshipNetworkPendingMoments = (): StorageResult<RelationshipNetworkPendingMoment[]> => {
   const loaded = readArray<unknown>(storageKeys.relationshipNetworkPendingMoments, []);
   return { ...loaded, value: loaded.value.filter(isPendingMoment) };
 };

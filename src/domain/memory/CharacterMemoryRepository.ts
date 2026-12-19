@@ -9,8 +9,8 @@ type MemoryItem = ReturnType<typeof loadMemories>["value"][number];
 
 export type CharacterMemoryReadKind = "truth" | "summary" | "legacy-memory" | "event";
 export type CharacterMemoryAuthority = "authoritative" | "derived" | "legacy" | "event";
-export type CharacterMemoryScopeStatus = "exact" | "partial" | "unscoped" | "mismatch";
-export type CharacterMemoryStatus = "active" | "inactive" | "superseded" | "stale" | "retracted";
+type CharacterMemoryScopeStatus = "exact" | "partial" | "unscoped" | "mismatch";
+type CharacterMemoryStatus = "active" | "inactive" | "superseded" | "stale" | "retracted";
 
 export interface CharacterMemoryReadScope extends CharacterTruthScope {}
 
@@ -33,7 +33,7 @@ export interface CharacterMemoryReadRecord {
   canonicalMirrorOf?: string[];
 }
 
-export type CharacterMemoryDropReason =
+type CharacterMemoryDropReason =
   | "scope_mismatch"
   | "missing_scope"
   | "superseded"
@@ -41,14 +41,14 @@ export type CharacterMemoryDropReason =
   | "temporal_ineligible"
   | "missing_provenance";
 
-export interface CharacterMemoryReadDrop {
+interface CharacterMemoryReadDrop {
   id: string;
   kind: CharacterMemoryReadKind;
   reason: CharacterMemoryDropReason;
   sourceIds: string[];
 }
 
-export interface CharacterMemoryReadResult {
+interface CharacterMemoryReadResult {
   records: CharacterMemoryReadRecord[];
   dropped: CharacterMemoryReadDrop[];
 }

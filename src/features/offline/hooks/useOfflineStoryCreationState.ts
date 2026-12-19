@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Character, OfflineStory } from "../../../types";
 
-export type OfflineStoryCreationMode = "director" | "continue" | "if";
+type OfflineStoryCreationMode = "director" | "continue" | "if";
 
 interface UseOfflineStoryCreationStateOptions {
   selectableCharacters: Character[];

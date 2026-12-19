@@ -127,4 +127,3 @@ export function getCurrentRoutineState(
   return "resting";
 }
 
-export const ROUTINE_MINUTES_PER_DAY = MINUTES_PER_DAY;

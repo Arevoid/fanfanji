@@ -1,14 +1,14 @@
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
-export type LocalTimePeriod = "凌晨" | "清晨" | "上午" | "中午" | "下午" | "晚上";
+type LocalTimePeriod = "凌晨" | "清晨" | "上午" | "中午" | "下午" | "晚上";
 
-export interface LocalTimeContext {
+interface LocalTimeContext {
   dateTime: string;
   timezone: string;
   period: LocalTimePeriod;
 }
 
-export function getLocalTimePeriod(hour: number): LocalTimePeriod {
+function getLocalTimePeriod(hour: number): LocalTimePeriod {
   if (hour < 5) return "凌晨";
   if (hour < 9) return "清晨";
   if (hour < 11) return "上午";
@@ -17,7 +17,7 @@ export function getLocalTimePeriod(hour: number): LocalTimePeriod {
   return "晚上";
 }
 
-export function getLocalTimeContext(date: Date = new Date()): LocalTimeContext {
+function getLocalTimeContext(date: Date = new Date()): LocalTimeContext {
   const offsetMinutes = -date.getTimezoneOffset();
   const offsetSign = offsetMinutes >= 0 ? "+" : "-";
   const absoluteOffset = Math.abs(offsetMinutes);

@@ -16,9 +16,9 @@ export interface ProactiveOfflineInvitationDirective {
   transport?: string;
 }
 
-export type ProactiveOfflineDirectiveError = "multiple_directives" | "malformed_json" | "invalid_directive";
+type ProactiveOfflineDirectiveError = "multiple_directives" | "malformed_json" | "invalid_directive";
 
-export interface ProactiveOfflineDirectiveParseResult {
+interface ProactiveOfflineDirectiveParseResult {
   visibleText: string;
   directive?: ProactiveOfflineInvitationDirective;
   error?: ProactiveOfflineDirectiveError;

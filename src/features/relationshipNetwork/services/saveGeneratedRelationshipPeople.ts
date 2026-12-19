@@ -7,7 +7,7 @@ import { personNameKey } from "./generateRelationshipPeople";
 import { relationshipNeighbors } from "../../../domain/relationshipNetwork/relationshipPeople";
 
 export interface RelationshipPersonSelection { person: GeneratedRelationshipPerson; target?: string }
-export const relationshipPeopleStore = {
+const relationshipPeopleStore = {
   maps: listRelationshipNetworkMapsForIdentity, npcs: listRelationshipNetworkNpcsForIdentity,
   saveNpc: upsertRelationshipNetworkNpc, removeNpc: removeRelationshipNetworkNpc, saveMap: upsertRelationshipNetworkMap,
 };

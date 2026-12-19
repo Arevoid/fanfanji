@@ -13,7 +13,7 @@ import { storageKeys } from "./storageKeys";
  * list and therefore cannot be removed by this feature.
  */
 
-export type UserStorageAppId =
+type UserStorageAppId =
   | "chat"
   | "phone"
   | "offline"
@@ -30,7 +30,7 @@ export type UserStorageAppId =
   | "memory"
   | "other";
 
-export type CharacterPhoneCacheId =
+type CharacterPhoneCacheId =
   | "chat"
   | "moments"
   | "browser"
@@ -163,7 +163,7 @@ async function cleanOrphanedResources(target: StorageCacheTarget): Promise<Orpha
   return [];
 }
 
-export interface StorageCacheCleanupResult {
+interface StorageCacheCleanupResult {
   scope: StorageCacheScope;
   target: StorageCacheTarget;
   removedLocalStorageKeys: string[];
@@ -213,7 +213,7 @@ export async function clearRebuildableCache(options: {
   };
 }
 
-export interface StorageCacheUsage {
+interface StorageCacheUsage {
   target: StorageCacheTarget;
   bytes: number;
   localStorageKeys: number;

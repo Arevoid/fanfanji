@@ -1,8 +1,8 @@
 import type { ProactiveActionType } from "./proactiveActionProtocol";
 
-export type CallMedia = "voice" | "video";
-export type CallDirection = "incoming" | "outgoing";
-export type CallIntentSource = "user" | "ai" | "scheduler";
+type CallMedia = "voice" | "video";
+type CallDirection = "incoming" | "outgoing";
+type CallIntentSource = "user" | "ai" | "scheduler";
 
 /**
  * Canonical call intent shared by user requests, AI directives and the
@@ -23,12 +23,12 @@ export interface CallIntent {
   reason?: string;
 }
 
-export interface CallActionDirective {
+interface CallActionDirective {
   type: ProactiveActionType;
   reason: string;
 }
 
-export interface ParsedCallAction {
+interface ParsedCallAction {
   visibleText: string;
   directive?: CallActionDirective;
   error?: "multiple_directives" | "malformed_json" | "invalid_directive";

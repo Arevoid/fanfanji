@@ -5,7 +5,7 @@ import { remove as removeStoredValue, readJson, writeJson } from "../../../core/
 import { getOfflineModeStorageKey, getOfflineStoryStorageKey } from "../../../domain/relationship/characterRelationship";
 import { loadInnerVoiceRecords, removeInnerVoicesByRelation, saveInnerVoiceRecords } from "../../../core/storage/repositories/innerVoiceRepository";
 import { loadImageGenerationRecords, removeImageGenerationRecordsByRelation, saveImageGenerationRecords } from "../../../core/storage/repositories/imageGenerationRepository";
-import { imageAssetDb } from "../../../utils/imageAssetDb";
+import { imageAssetDb } from "../../../core/storage/imageAssetDb";
 import { loadDiaryEntries, loadDiaryGenerationTasks, loadDiaryShares, loadDiaryTranslations, saveDiaryEntries, saveDiaryGenerationTasks, saveDiaryShares, saveDiaryTranslations } from "../../../core/storage/repositories/diaryRepository";
 import { cleanupDiaryForRelations } from "../../../domain/diary/diaryCleanup";
 import { commitForumMutation, loadForumActivityTasks, loadForumActorStates, loadForumGenerationTasks, loadForumReplies, loadForumShares, loadForumThreads } from "../../../core/storage/repositories/forumRepository";

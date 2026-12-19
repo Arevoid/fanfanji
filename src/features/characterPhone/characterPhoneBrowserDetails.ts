@@ -1,6 +1,6 @@
 import type { CharacterPhoneBrowserEntry, CharacterPhoneBrowserResult } from "../../domain/characterPhone/types";
 
-export type CharacterPhoneBrowserErrorCode =
+type CharacterPhoneBrowserErrorCode =
   | "cloudflare_block"
   | "http_403"
   | "http_429"
@@ -8,12 +8,12 @@ export type CharacterPhoneBrowserErrorCode =
   | "http_error"
   | "html_error";
 
-export interface CharacterPhoneBrowserError {
+interface CharacterPhoneBrowserError {
   code: CharacterPhoneBrowserErrorCode;
   status?: number;
 }
 
-export interface CharacterPhoneBrowserDetail {
+interface CharacterPhoneBrowserDetail {
   summary: string;
   reflection: string;
   results: CharacterPhoneBrowserResult[];

@@ -3,14 +3,14 @@ import { storageKeys } from "../../core/storage/storageKeys";
 import { getCurrentAppointmentProposal } from "../../domain/schedule/appointmentPolicy";
 import type { Appointment } from "../../domain/schedule/scheduleTypes";
 
-export const APPOINTMENT_REMINDER_LEAD_MS = 15 * 60 * 1000;
-export const APPOINTMENT_DUE_GRACE_MS = 2 * 60 * 60 * 1000;
+const APPOINTMENT_REMINDER_LEAD_MS = 15 * 60 * 1000;
+const APPOINTMENT_DUE_GRACE_MS = 2 * 60 * 60 * 1000;
 const REMINDER_RETENTION_LIMIT = 400;
 const REMINDER_ELIGIBLE_STATUSES = new Set<Appointment["status"]>(["confirmed", "preparing", "ready"]);
 
-export type AppointmentReminderKind = "upcoming" | "due";
+type AppointmentReminderKind = "upcoming" | "due";
 
-export interface AppointmentReminder {
+interface AppointmentReminder {
   key: string;
   kind: AppointmentReminderKind;
   appointmentId: string;

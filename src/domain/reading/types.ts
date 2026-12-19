@@ -1,8 +1,8 @@
 export const READING_STORE_VERSION = 1 as const;
 
 export type ReadingBookFormat = "txt" | "markdown";
-export type ReadingBookStatus = "importing" | "ready" | "error" | "archived";
-export type ReadingAnnotationKind = "bookmark" | "highlight" | "note" | "edit";
+type ReadingBookStatus = "importing" | "ready" | "error" | "archived";
+type ReadingAnnotationKind = "bookmark" | "highlight" | "note" | "edit";
 
 export interface ReadingBook {
   id: string;
@@ -60,7 +60,7 @@ export interface ReadingProgress {
   updatedAt: number;
 }
 
-export interface ReadingTextRange {
+interface ReadingTextRange {
   start: number;
   end: number;
 }
@@ -141,17 +141,6 @@ export interface ReadingAssetCleanupTask {
   lastAttemptAt?: number;
   lastError?: string;
 }
-
-export const EMPTY_READING_STORE: ReadingStore = {
-  version: READING_STORE_VERSION,
-  books: [],
-  chapters: [],
-  paragraphAnchors: [],
-  progress: [],
-  annotations: [],
-  preferences: [],
-  assetCleanupTasks: [],
-};
 
 export const createEmptyReadingStore = (): ReadingStore => ({
   version: READING_STORE_VERSION,

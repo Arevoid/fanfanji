@@ -1,7 +1,7 @@
 import type { ForumUserProfile } from "../../../types";
 import { commitForumMutation } from "../../../core/storage/repositories/forumRepository";
-import { imageAssetDb } from "../../../utils/imageAssetDb";
-import { compressImage } from "../../../utils/stickerDb";
+import { imageAssetDb } from "../../../core/storage/imageAssetDb";
+import { compressImage } from "../../../core/storage/stickerDb";
 
 interface UseForumProfileActionsOptions {
   activeIdentityId: string;

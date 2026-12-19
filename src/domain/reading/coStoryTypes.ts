@@ -10,18 +10,18 @@ export interface ReadingCoStoryScope {
   characterId: string;
 }
 
-export type ReadingCoStoryActor = "user" | "ai_friend" | "system";
+type ReadingCoStoryActor = "user" | "ai_friend" | "system";
 export type ReadingCoStoryActionMode = "suggest" | "ask_opinion" | "low_risk_execute";
 export type ReadingCoStoryActionRisk = "low" | "major";
 
-export interface ReadingWorldDefinition {
+interface ReadingWorldDefinition {
   genre: string;
   worldView: string;
   synopsis: string;
   intendedEnding?: string;
 }
 
-export interface ReadingStoryAiFriendProfile {
+interface ReadingStoryAiFriendProfile {
   relationId: string;
   characterId: string;
   displayName: string;
@@ -62,7 +62,7 @@ export interface ReadingCoStoryState extends ReadingCoStoryScope {
   updatedAt: number;
 }
 
-export interface ReadingCoStoryPendingApproval {
+interface ReadingCoStoryPendingApproval {
   actionId: string;
   actor: "ai_friend";
   action: string;

@@ -31,9 +31,9 @@ export const isProactiveOfflineCounterRequest = (text: string): boolean =>
     || /(?:地点|地方)[^。！？!?\n]{0,20}(?:改|换|变)/u.test(text)
   );
 
-export type ProactiveOfflineResponseAction = "accept" | "decline" | "counter";
+type ProactiveOfflineResponseAction = "accept" | "decline" | "counter";
 
-export interface ProactiveOfflineResponseDirective {
+interface ProactiveOfflineResponseDirective {
   appointmentId: string;
   action: ProactiveOfflineResponseAction;
   startAt?: number;
@@ -45,7 +45,7 @@ export interface ProactiveOfflineResponseDirective {
   characterAccepts?: boolean;
 }
 
-export interface ProactiveOfflineResponseParseResult {
+interface ProactiveOfflineResponseParseResult {
   visibleText: string;
   directive?: ProactiveOfflineResponseDirective;
   error?: "multiple_directives" | "malformed_json" | "invalid_directive" | "unsupported_by_user_message";

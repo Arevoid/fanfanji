@@ -1,6 +1,6 @@
 import { currentDevDiagnosticMode, isDevDiagnosticRuntime, registerDevModuleTrace } from "../../../core/runtime/devDiagnostics";
 
-export type DirectChatMemoryEvidenceTraceStage =
+type DirectChatMemoryEvidenceTraceStage =
   | "extraction_completed"
   | "long_evidence_gate_checked"
   | "before_snapshot_present"
@@ -14,7 +14,7 @@ export type DirectChatMemoryEvidenceTraceStage =
   | "collector_append_succeeded"
   | "collector_append_rejected";
 
-export type DirectChatMemoryEvidenceTraceReason =
+type DirectChatMemoryEvidenceTraceReason =
   | "collector_inactive"
   | "window_missing"
   | "long_evidence_disabled"
@@ -26,7 +26,7 @@ export type DirectChatMemoryEvidenceTraceReason =
   | "record_rejected"
   | "unknown";
 
-export interface DirectChatMemoryEvidenceTraceEntry {
+interface DirectChatMemoryEvidenceTraceEntry {
   stage: DirectChatMemoryEvidenceTraceStage;
   timestamp: number;
   reason?: DirectChatMemoryEvidenceTraceReason;
@@ -45,7 +45,7 @@ export interface DirectChatMemoryEvidenceTraceEntry {
   devApiInstanceOrdinal?: number;
 }
 
-export interface DirectChatMemoryEvidenceTraceApi {
+interface DirectChatMemoryEvidenceTraceApi {
   clear: () => void;
   count: () => number;
   exportJson: () => string;

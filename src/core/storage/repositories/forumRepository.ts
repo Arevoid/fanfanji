@@ -22,7 +22,7 @@ import type { StorageResult, StorageWriteResult } from "../storageTypes";
 import { readArray, writeArray } from "./repositoryUtils";
 import { readJson, readString, writeJson } from "../storageAdapter";
 
-export interface ForumStateSnapshot {
+interface ForumStateSnapshot {
   revision: number;
   threads: ForumThread[];
   replies: ForumReply[];
@@ -36,14 +36,14 @@ export interface ForumStateSnapshot {
   notifications: ForumNotification[];
 }
 
-export interface ForumIdentitySnapshot extends ForumStateSnapshot {
+interface ForumIdentitySnapshot extends ForumStateSnapshot {
   ownerIdentityId: string;
 }
 
-export type ForumStateMutation = Partial<Pick<ForumStateSnapshot,
+type ForumStateMutation = Partial<Pick<ForumStateSnapshot,
   "threads" | "replies" | "shares" | "generationTasks" | "actorStates" | "activityTasks" | "profiles" | "visitHistory" | "likeHistory" | "notifications">>;
 
-export interface ForumMutationOptions {
+interface ForumMutationOptions {
   /** Explicit destructive/full-state writes may replace the reply collection. */
   replaceReplies?: boolean;
 }
@@ -336,16 +336,16 @@ export const loadForumActorStates = (): StorageResult<ForumActorState[]> =>
 export const loadForumActivityTasks = (): StorageResult<ForumActivityTask[]> =>
   filterLoaded(readArray<unknown>(storageKeys.forumActivityTasks, []), isForumActivityTask);
 
-export const loadForumProfiles = (): StorageResult<ForumUserProfile[]> =>
+const loadForumProfiles = (): StorageResult<ForumUserProfile[]> =>
   filterLoaded(readArray<unknown>(storageKeys.forumProfiles, []), isForumUserProfile);
 
-export const loadForumVisitHistory = (): StorageResult<ForumVisitHistory[]> =>
+const loadForumVisitHistory = (): StorageResult<ForumVisitHistory[]> =>
   filterLoaded(readArray<unknown>(storageKeys.forumVisitHistory, []), isForumVisitHistory);
 
-export const loadForumLikeHistory = (): StorageResult<ForumLikeHistoryRecord[]> =>
+const loadForumLikeHistory = (): StorageResult<ForumLikeHistoryRecord[]> =>
   filterLoaded(readArray<unknown>(storageKeys.forumLikeHistory, []), isForumLikeHistory);
 
-export const loadForumNotifications = (): StorageResult<ForumNotification[]> =>
+const loadForumNotifications = (): StorageResult<ForumNotification[]> =>
   filterLoaded(readArray<unknown>(storageKeys.forumNotifications, []), isForumNotification);
 const isForumShare = (value: unknown): value is ForumShare => {
   if (!value || typeof value !== "object") return false;
@@ -678,14 +678,6 @@ export const cleanupForumIdentityData = (ownerIdentityId: string): StorageWriteR
 };
 
 /** Explicit, idempotent capacity maintenance. It never removes user-authored forum posts or replies. */
-export const compactPersistedForumState = (now = Date.now()): { success: boolean; beforeBytes: number; afterBytes: number; error?: StorageWriteResult["error"] } => {
-  const current = getForumStateSnapshot();
-  const beforeBytes = estimateForumStorageUsage(current).bytes;
-  const compacted = compactForumState({ ...current, now });
-  const result = commitForumMutation(compacted, [], { replaceReplies: true });
-  return { success: result.success, beforeBytes, afterBytes: result.success ? estimateForumStorageUsage(result.snapshot).bytes : beforeBytes, ...(result.error ? { error: result.error } : {}) };
-};
-
 /** Deterministic hydration repair for duplicate IDs and dangling references. Public history is retained where possible. */
 export const repairForumState = (): StorageWriteResult => {
   const current = getForumStateSnapshot();
@@ -723,7 +715,7 @@ export const saveForumData = (threads: ForumThread[], replies: ForumReply[]): {
   return { threads: writeResult, replies: writeResult, success: result.success };
 };
 
-export const saveForumDataAtomically = (threads: ForumThread[], replies: ForumReply[], options: ForumMutationOptions = {}): { success: boolean } =>
+const saveForumDataAtomically = (threads: ForumThread[], replies: ForumReply[], options: ForumMutationOptions = {}): { success: boolean } =>
   ({ success: commitForumMutation({ threads, replies }, [], options).success });
 
 export const loadForumDataSafely = (input: {

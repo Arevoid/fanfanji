@@ -1,9 +1,9 @@
 import type { Moment } from "../../../types";
 import { sanitizeMomentPublishText } from "./momentContent";
 
-export type MomentUniquenessReason = "unique" | "empty" | "duplicate" | "similar";
+type MomentUniquenessReason = "unique" | "empty" | "duplicate" | "similar";
 
-export interface MomentUniquenessOptions {
+interface MomentUniquenessOptions {
   ownerIdentityId?: string;
   characterId?: string;
   relationId?: string;
@@ -11,7 +11,7 @@ export interface MomentUniquenessOptions {
   similarThreshold?: number;
 }
 
-export interface MomentUniquenessResult {
+interface MomentUniquenessResult {
   accepted: boolean;
   reason: MomentUniquenessReason;
   similarity: number;

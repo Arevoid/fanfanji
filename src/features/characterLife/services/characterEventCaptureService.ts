@@ -8,7 +8,7 @@ import {
 } from "../../../domain/characterLife/characterEventTypes";
 import { captureOfflineStoryCompletedEvent as captureGuardedOfflineStoryCompletedEvent } from "./offlineStoryEventCaptureService";
 
-export const CHARACTER_EVENT_SOURCE = {
+const CHARACTER_EVENT_SOURCE = {
   relationship: "relationship",
   offlineStory: "offline_story",
 } as const;

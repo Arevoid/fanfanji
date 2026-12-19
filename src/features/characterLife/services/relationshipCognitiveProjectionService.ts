@@ -12,7 +12,7 @@ import { projectKnowledgeReadFrame } from "../../../domain/characterKnowledge/kn
 import { projectImpressionGrowth } from "../../../domain/memory/impressionGrowth";
 import { isExactTruthScope } from "../../../domain/characterKnowledge/knowledgeConflictPolicy";
 
-export interface RelationshipCognitiveProjection {
+interface RelationshipCognitiveProjection {
   state?: RelationshipState;
   timeline: RelationshipTimeline;
 }

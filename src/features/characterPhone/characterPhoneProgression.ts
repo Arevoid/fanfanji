@@ -826,7 +826,7 @@ export type CharacterPhoneGenerationNoChangeReason =
   | "duplicate_content"
   | "context_synced";
 
-export interface CharacterPhoneGenerationResult {
+interface CharacterPhoneGenerationResult {
   phone: CharacterPhoneRecord;
   status: "generated" | "no_change";
   reason?: CharacterPhoneGenerationNoChangeReason;

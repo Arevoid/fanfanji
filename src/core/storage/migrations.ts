@@ -7,7 +7,7 @@ import {
   tryAcquireStorageMigrationLock,
 } from "./storageMigrationLock";
 
-export interface StorageMigration {
+interface StorageMigration {
   fromVersion: number;
   toVersion: number;
   /** Optional stable label used for resumable module checkpoints. */
@@ -18,14 +18,14 @@ export interface StorageMigration {
   rollback?: () => void;
 }
 
-export interface StorageMigrationContext {
+interface StorageMigrationContext {
   sourceVersion: number;
   targetVersion: number;
   completedModules: readonly string[];
   checkpoint: (module: string) => void;
 }
 
-export interface StorageMigrationRunResult {
+interface StorageMigrationRunResult {
   status: "skipped" | "completed" | "failed" | "blocked";
   sourceVersion?: number;
   targetVersion?: number;
@@ -52,7 +52,7 @@ export function registerMigration(migration: StorageMigration): void {
  * This is intentionally separate from runMigrations so production startup
  * can report a broken migration plan before any migration is attempted.
  */
-export function validateMigrationChain(startVersion: number): { valid: boolean; error?: string } {
+function validateMigrationChain(startVersion: number): { valid: boolean; error?: string } {
   if (!Number.isInteger(startVersion) || startVersion < 0) {
     return { valid: false, error: "Invalid storage schema start version" };
   }

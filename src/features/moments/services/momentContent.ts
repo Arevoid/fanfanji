@@ -16,7 +16,7 @@ export const stripMomentVoiceMarkup = (content: string) => content
  * sticker payload (including its blob/data URL), while keeping ordinary
  * Unicode emoji that users type as part of normal text.
  */
-export const stripMomentStickerMarkup = (content: string) => content
+const stripMomentStickerMarkup = (content: string) => content
   // Current chat sticker format: [表情]|名称|blob:https://... . A legacy
   // parser can already have removed the [表情] prefix, so the prefix is optional.
   .replace(/(?:^|\n)\s*(?:\[(?:表情包|表情|贴纸|sticker|emoji[-\s]?sticker)\]\s*)?\|[^|\n]{0,120}\|\s*(?:blob:|data:image\/|https?:\/\/)[^\n]*(?=\n|$)/gi, (_match, offset, source) => (offset > 0 && source[offset - 1] === "\n" ? "\n" : ""))

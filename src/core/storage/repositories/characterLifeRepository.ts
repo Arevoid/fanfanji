@@ -17,9 +17,9 @@ import { readJson, writeJson } from "../storageAdapter";
 import { storageKeys } from "../storageKeys";
 import type { StorageResult, StorageWriteResult } from "../storageTypes";
 
-export const CHARACTER_LIFE_RUNTIME_SCHEMA_VERSION = 1 as const;
+const CHARACTER_LIFE_RUNTIME_SCHEMA_VERSION = 1 as const;
 
-export interface CharacterLifeRuntimeStore {
+interface CharacterLifeRuntimeStore {
   schemaVersion: typeof CHARACTER_LIFE_RUNTIME_SCHEMA_VERSION;
   states: CharacterLifeState[];
   proactiveIntents: ProactiveIntentRecord[];
@@ -57,10 +57,10 @@ export const loadCharacterLifeRuntimeStore = (): StorageResult<CharacterLifeRunt
   return { ...result, value: normalizeStore(result.value) };
 };
 
-export const saveCharacterLifeRuntimeStore = (store: CharacterLifeRuntimeStore): StorageWriteResult =>
+const saveCharacterLifeRuntimeStore = (store: CharacterLifeRuntimeStore): StorageWriteResult =>
   writeJson(storageKeys.characterLifeRuntime, normalizeStore(store));
 
-export const updateCharacterLifeRuntimeStore = (
+const updateCharacterLifeRuntimeStore = (
   update: (store: CharacterLifeRuntimeStore) => CharacterLifeRuntimeStore,
 ): StorageWriteResult => saveCharacterLifeRuntimeStore(update(loadCharacterLifeRuntimeStore().value));
 

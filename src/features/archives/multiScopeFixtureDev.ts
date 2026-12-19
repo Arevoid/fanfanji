@@ -11,7 +11,7 @@ import type {
   DedicatedRelationInspectorResult,
 } from "./dedicatedRelationBootstrapDev";
 
-export const MULTI_SCOPE_FIXTURE_GLOBAL = "__fanfanjiMultiScopeFixture" as const;
+const MULTI_SCOPE_FIXTURE_GLOBAL = "__fanfanjiMultiScopeFixture" as const;
 export const MULTI_SCOPE_FIXTURE_IDS = [
   "stage4d3-portable-a",
   "stage4d3-portable-b",
@@ -20,20 +20,20 @@ export const MULTI_SCOPE_FIXTURE_IDS = [
 
 type MultiScopeFixtureId = typeof MULTI_SCOPE_FIXTURE_IDS[number];
 
-export type MultiScopeFixtureStatus =
+type MultiScopeFixtureStatus =
   | "MULTI_SCOPE_FIXTURE_READY_VALIDATED"
   | "MULTI_SCOPE_FIXTURE_ID_INVALID"
   | "MULTI_SCOPE_FIXTURE_IDENTITY_BLOCKED"
   | "MULTI_SCOPE_FIXTURE_CHARACTER_BLOCKED"
   | "MULTI_SCOPE_FIXTURE_RELATION_BLOCKED";
 
-export interface MultiScopeFixtureBootstrapOptions {
+interface MultiScopeFixtureBootstrapOptions {
   fixtureId: MultiScopeFixtureId;
   identityName?: string;
   characterName?: string;
 }
 
-export interface MultiScopeFixtureResult {
+interface MultiScopeFixtureResult {
   status: MultiScopeFixtureStatus;
   fixtureId: MultiScopeFixtureId | string;
   synthetic: true;

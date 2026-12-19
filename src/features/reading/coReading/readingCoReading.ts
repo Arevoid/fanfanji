@@ -25,7 +25,7 @@ export class ReadingCoReadingError extends Error {
   }
 }
 
-export interface CreateReadingRoomInput {
+interface CreateReadingRoomInput {
   userIdentityId: string;
   book: ReadingBook;
   relationship: CharacterRelationship;

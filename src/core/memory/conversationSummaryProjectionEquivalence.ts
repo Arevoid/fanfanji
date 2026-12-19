@@ -1,6 +1,6 @@
 import type { ConversationSummaryRecord } from "../../domain/characterKnowledge/characterKnowledgeTypes";
 
-export type ConversationSummaryEquivalenceField =
+type ConversationSummaryEquivalenceField =
   | "scope"
   | "summary"
   | "sourceClaimIds"
@@ -11,7 +11,7 @@ export type ConversationSummaryEquivalenceField =
   | "canonicalRevision"
   | "schemaVersion";
 
-export interface ConversationSummaryEquivalenceDiagnostics {
+interface ConversationSummaryEquivalenceDiagnostics {
   equivalent: boolean;
   mismatchFields: ConversationSummaryEquivalenceField[];
   generatedAtDeltaMs: number;

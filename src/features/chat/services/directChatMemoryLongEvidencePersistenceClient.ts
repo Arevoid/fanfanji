@@ -4,7 +4,7 @@ import {
   MEMORY_ADMISSION_SYNTHETIC_PROMOTION_SCOPE,
 } from "./directChatMemoryLongEvidencePersistenceProtocol";
 
-export interface MemoryAdmissionEvidencePersistenceClientResult {
+interface MemoryAdmissionEvidencePersistenceClientResult {
   status: "persisted" | "duplicate" | "rejected" | "conflict" | "unavailable";
   reason?: string;
   windowFingerprint: string | null;

@@ -10,7 +10,7 @@ import {
   saveCharacterPhone,
 } from "./repositories/characterPhoneRepository";
 import { clearRebuildableCache } from "./rebuildableCache";
-import { imageAssetDb } from "../../utils/imageAssetDb";
+import { imageAssetDb } from "./imageAssetDb";
 import type { StorageWriteResult } from "./storageTypes";
 
 export interface CharacterPhoneOneTimeCleanupResult {

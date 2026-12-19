@@ -3,7 +3,7 @@ import type { CharacterPhoneRecord } from "../../domain/characterPhone/types";
 import { buildCharacterPhoneActionDiscoveryMessage } from "./characterPhoneReaction";
 import { normalizeCharacterPhoneMessages } from "./characterPhoneContent";
 
-export interface CharacterPhoneDiscoveryCandidate {
+interface CharacterPhoneDiscoveryCandidate {
   action: CharacterPhoneRecord["actionLog"][number];
   shouldAsk: boolean;
   previousDiscoveryCount: number;

@@ -6,7 +6,7 @@ export const MAX_GLOBAL_FONT_SIZE = 20;
 export const GLOBAL_FONT_ASSET_ID = "global-custom-font";
 export const GLOBAL_FONT_FACE_NAME = "Fanfan Global Custom";
 
-export type GlobalFontSource = "default" | "upload" | "url";
+type GlobalFontSource = "default" | "upload" | "url";
 
 export function sanitizeGlobalFontSize(value: unknown): number {
   const numeric = typeof value === "number" ? value : Number(value);

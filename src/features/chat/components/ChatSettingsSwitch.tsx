@@ -1,4 +1,4 @@
-export interface ChatSettingsSwitchProps {
+interface ChatSettingsSwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;

@@ -23,7 +23,7 @@ export interface MemoryExtractionSourceEnvelope {
   extractionActionId?: string;
 }
 
-export interface BuildMemoryExtractionSourceEnvelopeInput {
+interface BuildMemoryExtractionSourceEnvelopeInput {
   characterId: string;
   relationId?: string;
   userIdentityId?: string;

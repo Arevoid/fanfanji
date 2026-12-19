@@ -1,7 +1,7 @@
 import type { MusicPlaybackHistoryItem, MusicTrack } from "../../../types";
 import { inferMusicTrackSource } from "../../../features/music/services/musicTrackModel";
 
-export const MUSIC_PLAYBACK_HISTORY_KEY = "phone_music_playback_history_v1";
+const MUSIC_PLAYBACK_HISTORY_KEY = "phone_music_playback_history_v1";
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 

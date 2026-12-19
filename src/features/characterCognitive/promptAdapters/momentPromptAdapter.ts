@@ -203,13 +203,6 @@ export function buildMomentPromptContext(
  * confirmed facts/events of this exact relationship; raw stores and chat
  * history are never accepted here.
  */
-export function buildMomentPromptContextFromPublicContext(
-  publicContext: MomentPublicCognitiveContext,
-  options?: Omit<MomentPromptAdapterOptions, "publicContext">,
-): MomentPromptContextWithRoutine {
-  return buildMomentPromptContext(undefined, { ...options, publicContext });
-}
-
 /** Appends the public-safe projection while preserving the caller's task prompt. */
 export function appendMomentPublicPromptContext<T extends { systemInstruction?: string }>(
   request: T,

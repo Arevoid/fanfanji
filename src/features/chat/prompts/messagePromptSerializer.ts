@@ -10,9 +10,9 @@ import {
 import { MEDIA_EVENT_PERSONA_RESPONSE_RULE } from "./chatPromptPolicy";
 import { formatCurrentVoiceMessagePrompt, formatVoiceMessageHistory } from "./voiceMessagePrompt";
 
-export type MessagePromptMode = "history" | "current";
+type MessagePromptMode = "history" | "current";
 
-export interface MessagePromptSerializerOptions {
+interface MessagePromptSerializerOptions {
   mode?: MessagePromptMode;
   userName?: string;
   characterName?: string;
@@ -20,7 +20,7 @@ export interface MessagePromptSerializerOptions {
   maxFileCharacters?: number;
 }
 
-export interface SerializedPromptTurn {
+interface SerializedPromptTurn {
   role: "user" | "model";
   text: string;
   timestamp: number;
@@ -52,7 +52,7 @@ const limitText = (value: string, limit: number): string => value.length > limit
  * snapshots prevent a later alias switch from rewriting old attachment
  * messages as if they had been sent by the newly active identity.
  */
-export const getMessagePromptActorName = (
+const getMessagePromptActorName = (
   message: Pick<Message, "sender"> & Partial<Pick<Message, "authorNameSnapshot">>,
   options: MessagePromptSerializerOptions,
 ): string =>

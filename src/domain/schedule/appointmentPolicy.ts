@@ -19,7 +19,7 @@ const isOptionalFiniteNumber = (value: unknown): boolean => value === undefined 
 const isOptionalString = (value: unknown): boolean => value === undefined || typeof value === "string";
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every(isNonEmptyScheduleId);
 
-export const normalizeAppointmentProposal = (value: unknown): AppointmentProposal | undefined => {
+const normalizeAppointmentProposal = (value: unknown): AppointmentProposal | undefined => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const proposal = value as Partial<AppointmentProposal>;
   if (!isNonEmptyScheduleId(proposal.id)
@@ -121,7 +121,7 @@ export const getCurrentAppointmentProposal = (appointment: Appointment): Appoint
     ? appointment.proposals.find((proposal) => proposal.id === appointment.currentProposalId && proposal.status === "active")
     : undefined;
 
-export type AppointmentProposalMutationResult =
+type AppointmentProposalMutationResult =
   | { success: true; appointment: Appointment }
   | { success: false; appointment: Appointment; reason: "invalid_proposal" | "duplicate_proposal" | "appointment_locked" };
 
@@ -161,7 +161,7 @@ export const appendAppointmentProposal = (
   };
 };
 
-export const canConfirmAppointment = (appointment: Appointment): boolean => {
+const canConfirmAppointment = (appointment: Appointment): boolean => {
   const proposal = getCurrentAppointmentProposal(appointment);
   if (!proposal || (appointment.status !== "awaiting_user" && appointment.status !== "negotiating")) return false;
   // An immediate invitation is allowed to be accepted without a precise
@@ -187,7 +187,7 @@ const ALLOWED_TRANSITIONS: Record<AppointmentStatus, readonly AppointmentStatus[
   expired: [],
 };
 
-export interface AppointmentTransitionResult {
+interface AppointmentTransitionResult {
   success: boolean;
   appointment: Appointment;
   reason?: "invalid_transition" | "confirmation_incomplete";

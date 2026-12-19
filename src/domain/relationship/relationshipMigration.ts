@@ -2,7 +2,7 @@ import type { Character, MemoryItem, Message, OfflineStory } from "../../types";
 import { getAvailableCanonicalCharacterIds, resolveCanonicalCharacterId } from "../character/characterIdentity";
 import { createRelationship, DEFAULT_IDENTITY_ID, getConversationId, getDefaultRelationId, type CharacterRelationship } from "./characterRelationship";
 
-export interface RelationshipMigrationInput {
+interface RelationshipMigrationInput {
   characters: readonly Character[];
   relationships: readonly CharacterRelationship[];
   legacyFriendIds: readonly string[];
@@ -13,7 +13,7 @@ export interface RelationshipMigrationInput {
   now: number;
 }
 
-export interface RelationshipMigrationResult {
+interface RelationshipMigrationResult {
   relationships: CharacterRelationship[];
   messages: Message[];
   memories: MemoryItem[];

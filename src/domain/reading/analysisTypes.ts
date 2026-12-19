@@ -1,7 +1,7 @@
 export const READING_ANALYSIS_STORE_VERSION = 1 as const;
 
 export type ReadingAnalysisTaskType = "chapter_summary" | "entity_index" | "book_bible";
-export type ReadingAnalysisTaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+type ReadingAnalysisTaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 export type ReadingAnalysisEntityKind = "character" | "location" | "faction" | "event";
 
 export interface ReadingAnalysisScope {

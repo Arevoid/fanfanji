@@ -18,7 +18,7 @@ import {readMemorySystem} from "../../../core/storage/repositories/memorySystemR
 const KEY = "phone_memory_continuity_migration_v1";
 const SNAPSHOT_KEY = "phone_memory_continuity_legacy_snapshot_v1";
 interface Snapshot { version: 1; characters: Character[]; relationships: CharacterRelationship[]; memories: MemoryItem[]; claims?: KnowledgeClaim[]; memoryHistory?: MemoryItem[] }
-export interface MemoryMigrationProgress { version: 1; status: "running" | "failed" | "needs_review" | "completed";
+interface MemoryMigrationProgress { version: 1; status: "running" | "failed" | "needs_review" | "completed";
   completed: number; total: number; orphanIds: string[]; consentAt: number }
 let running = false;
 /** Prepare a previous-client-compatible memory store without rolling back new

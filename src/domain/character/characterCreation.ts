@@ -9,7 +9,7 @@ export type CharacterCreationInput = Omit<Character, "ownerIdentityId"> & {
   ownerIdentityId?: string;
 };
 
-export interface CharacterOwnershipValidation {
+interface CharacterOwnershipValidation {
   valid: boolean;
   ownerIdentityId?: string;
   reason?: "invalid_owner_identity_id";

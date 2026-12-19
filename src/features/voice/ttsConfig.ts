@@ -3,8 +3,8 @@ import type { TtsOptions } from "../../utils/minimaxTts";
 import { resolveCanonicalCharacterId } from "../../domain/character/characterIdentity";
 
 export type TtsProvider = "minimax" | "mossland" | "elevenlabs";
-export const MOSSLAND_DEFAULT_SPEECH_ENDPOINT = "https://api.mosi.cn/v1/audio/speech";
-export const ELEVENLABS_DEFAULT_SPEECH_ENDPOINT = "https://api.elevenlabs.io";
+const MOSSLAND_DEFAULT_SPEECH_ENDPOINT = "https://api.mosi.cn/v1/audio/speech";
+const ELEVENLABS_DEFAULT_SPEECH_ENDPOINT = "https://api.elevenlabs.io";
 
 export function normalizeMosslandApiEndpoint(value?: string): string {
   const endpoint = value?.trim() || MOSSLAND_DEFAULT_SPEECH_ENDPOINT;

@@ -2,8 +2,8 @@ import type { UserIdentity } from "../../types";
 import { readString, writeString } from "../../core/storage/storageAdapter";
 
 export const WELCOME_WIDGET_ID = "welcome_widget_1";
-export const WELCOME_WIDGET_DEFAULT_NAME = "欢迎";
-export const WELCOME_WIDGET_DEFAULT_SIGNATURE = "今天也要好好生活";
+const WELCOME_WIDGET_DEFAULT_NAME = "欢迎";
+const WELCOME_WIDGET_DEFAULT_SIGNATURE = "今天也要好好生活";
 
 export interface WelcomeWidgetProfile {
   avatar: string;
@@ -25,7 +25,7 @@ export function loadWelcomeWidgetProfile(id: string = WELCOME_WIDGET_ID, legacyP
   };
 }
 
-export function normalizeWelcomeWidgetProfile(profile: Partial<WelcomeWidgetProfile>): WelcomeWidgetProfile {
+function normalizeWelcomeWidgetProfile(profile: Partial<WelcomeWidgetProfile>): WelcomeWidgetProfile {
   return {
     avatar: typeof profile.avatar === "string" ? profile.avatar : "",
     name: profile.name?.trim() || WELCOME_WIDGET_DEFAULT_NAME,

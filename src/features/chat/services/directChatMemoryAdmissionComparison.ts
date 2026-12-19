@@ -12,7 +12,7 @@ export type MemoryAdmissionComparisonSemanticKind =
   | "hypothesis"
   | "unknown";
 
-export type MemoryAdmissionComparisonDestinationClass =
+type MemoryAdmissionComparisonDestinationClass =
   | "confirmed_fact"
   | "user_assertion"
   | "belief_hypothesis"
@@ -36,7 +36,7 @@ export type MemoryAdmissionComparisonAuthorityClass =
   | "none"
   | "unknown";
 
-export type MemoryAdmissionComparisonWriteEligibility =
+type MemoryAdmissionComparisonWriteEligibility =
   | "canonical_write"
   | "not_write_eligible"
   | "needs_review"
@@ -57,7 +57,7 @@ export type MemoryAdmissionComparisonMismatchClass =
   | "write_eligibility_divergence"
   | "incomparable";
 
-export interface LegacyAdmissionComparisonInput {
+interface LegacyAdmissionComparisonInput {
   decision: MemoryExtractionCandidateDecision;
   candidateKind?: MemoryAdmissionComparisonSemanticKind;
   truthStatus?: TruthStatus;

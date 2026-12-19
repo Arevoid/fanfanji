@@ -46,11 +46,6 @@ function persist(state: AiReadingState): AiReadingState {
   return state;
 }
 
-export function setAiReadingPreferences(input: { scope: ReadingRoomScope; pace?: AiReadingPace; autonomousCommentFrequency?: AutonomousCommentFrequency; spoilerPolicy?: SpoilerPolicy; now?: number }): AiReadingState {
-  const state = requireState(input.scope);
-  return persist({ ...state, aiReadingPace: input.pace ?? state.aiReadingPace, autonomousCommentFrequency: input.autonomousCommentFrequency ?? state.autonomousCommentFrequency, spoilerPolicy: input.spoilerPolicy ?? state.spoilerPolicy, updatedAt: input.now ?? Date.now() });
-}
-
 /** Advances monotonically to a real paragraph in this identity's local book. */
 export function advanceAiReadingToParagraph(input: { scope: ReadingRoomScope; paragraphAnchorId: string; now?: number }): AiReadingState {
   const state = requireState(input.scope);

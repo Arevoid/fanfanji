@@ -5,7 +5,7 @@ import type {
 } from "../../../domain/publicCognitive/publicForumCognitiveTypes";
 
 /** Prompt-safe public data for replying to an already public forum thread. */
-export interface PublicForumReplyPromptContext {
+interface PublicForumReplyPromptContext {
   character: {
     name: string;
     age?: string | number;

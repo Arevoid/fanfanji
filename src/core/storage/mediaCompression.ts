@@ -1,7 +1,7 @@
-import { imageAssetDb } from "../../utils/imageAssetDb";
-import { stickerDb } from "../../utils/stickerDb";
+import { imageAssetDb } from "./imageAssetDb";
+import { stickerDb } from "./stickerDb";
 
-export interface MediaCompressionResult {
+interface MediaCompressionResult {
   kind: "images" | "stickers" | "all";
   processed: number;
   compressed: number;

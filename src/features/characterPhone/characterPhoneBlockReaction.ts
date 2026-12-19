@@ -11,7 +11,7 @@ import { createCharacterPhoneInitialAvatar } from "./characterPhoneContactVisual
 import { appendCharacterPhoneThreadMessage } from "./characterPhoneThreadService";
 
 /** Stable marker used to keep an out-of-band phone reaction out of main chat. */
-export const CHARACTER_BLOCK_REACTION_SOURCE_PREFIX = "character-block-reaction-";
+const CHARACTER_BLOCK_REACTION_SOURCE_PREFIX = "character-block-reaction-";
 
 export function isCharacterBlockReactionMessage(sourceMessageId?: string): boolean {
   return Boolean(sourceMessageId?.startsWith(CHARACTER_BLOCK_REACTION_SOURCE_PREFIX));

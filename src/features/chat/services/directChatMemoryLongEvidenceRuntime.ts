@@ -43,7 +43,7 @@ export interface DirectChatMemoryCanonicalReadback {
   legacyMemoryCount: number;
 }
 
-export interface DirectChatMemoryLongEvidenceRuntimeInput {
+interface DirectChatMemoryLongEvidenceRuntimeInput {
   scope: DirectChatMemoryLongEvidenceScope;
   extraction: MemoryExtractionResult;
   admissionShadow: DirectChatMemoryAdmissionShadowResult;
@@ -60,7 +60,7 @@ export interface DirectChatMemoryLongEvidenceRuntimeInput {
   canaryFilteringLatencyMs?: number;
 }
 
-export interface DirectChatMemoryLongEvidenceRuntimeResult {
+interface DirectChatMemoryLongEvidenceRuntimeResult {
   recorded: readonly DirectChatMemoryLongEvidenceRecord[];
   accounting: ReturnType<typeof deriveLongEvidenceAccounting>;
 }

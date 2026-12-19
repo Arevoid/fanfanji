@@ -54,7 +54,7 @@ export const listAppointmentsByScope = (
   store: ScheduleStore = loadScheduleStore().value,
 ): Appointment[] => listByScheduleScope(store.appointments, scope);
 
-export type ScheduleMutationResult =
+type ScheduleMutationResult =
   | { success: true; store: ScheduleStore }
   | { success: false; store: ScheduleStore; reason: "invalid_appointment" | "scope_conflict" };
 
@@ -75,13 +75,6 @@ export const upsertAppointment = (store: ScheduleStore, input: Appointment): Sch
         : [...store.appointments, appointment],
     },
   };
-};
-
-export const saveAppointment = (appointment: Appointment): StorageWriteResult => {
-  const current = loadScheduleStore().value;
-  const result = upsertAppointment(current, appointment);
-  if (!result.success) return { success: false, error: "validation" };
-  return saveScheduleStore(result.store);
 };
 
 export const removeAppointmentsByRelations = (

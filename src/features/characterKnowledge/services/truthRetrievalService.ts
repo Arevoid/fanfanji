@@ -80,7 +80,7 @@ export interface TruthRetrievalResult {
   diagnostics?: TruthRetrievalDiagnostics;
 }
 
-export interface TruthRetrievalDiagnostics {
+interface TruthRetrievalDiagnostics {
   scopeKey: string;
   queryText: string;
   candidateClaimCount: number;
@@ -124,7 +124,7 @@ const countProjectionClaims = (projection: KnowledgePromptProjection): number =>
 export const countTruthRetrievalRecords = (result: Pick<TruthRetrievalResult, "projection" | "summaries" | "corrections">): number =>
   countProjectionClaims(result.projection) + result.summaries.length + result.corrections.length;
 
-export type TruthProjectionDiagnosticReason =
+type TruthProjectionDiagnosticReason =
   | "included"
   | "scope_mismatch"
   | "paused"
@@ -136,7 +136,7 @@ export type TruthProjectionDiagnosticReason =
   | "query_constraints"
   | "unsupported_status_bucket";
 
-export interface TruthProjectionDiagnostic {
+interface TruthProjectionDiagnostic {
   claimId: string;
   included: boolean;
   reason: TruthProjectionDiagnosticReason;

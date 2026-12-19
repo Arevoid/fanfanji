@@ -8,10 +8,10 @@ export const CHAT_HISTORY_CATEGORIES: { id: ChatHistoryCategory; label: string }
   { id: "image", label: "图片" }, { id: "sticker", label: "表情" }, { id: "offline", label: "线下" },
 ];
 export interface ChatHistoryScope { characterId: string; relationId?: string; conversationId?: string; userIdentityId: string; group?: boolean }
-export interface ChatHistoryCandidate { key: string; message: Message; category: Exclude<ChatHistoryCategory, "all">; storyId?: string; title?: string }
+interface ChatHistoryCandidate { key: string; message: Message; category: Exclude<ChatHistoryCategory, "all">; storyId?: string; title?: string }
 export interface ChatHistoryResult { key: string; messageId: string; timestamp: number; sender: Message["sender"]; category: ChatHistoryCandidate["category"]; text: string; storyId?: string; title?: string }
 const textCache = new WeakMap<Message, { content: string; text: string }>();
-export function classifyChatHistoryMessage(message: Message): Exclude<ChatHistoryCategory, "all" | "offline"> {
+function classifyChatHistoryMessage(message: Message): Exclude<ChatHistoryCategory, "all" | "offline"> {
   if (message.callId || isCallRecordMarkup(message.content)) return "call";
   const type = getChatMessageVisualType(message.content);
   if (type === "call") return "call";
@@ -46,7 +46,7 @@ function searchText(candidate: ChatHistoryCandidate): string {
   }
   textCache.set(message, { content: message.content, text }); return text;
 }
-export interface ChatHistorySearchOptions { query: string; category: ChatHistoryCategory; date?: string; before?: { timestamp: number; key: string }; limit?: number; signal?: AbortSignal }
+interface ChatHistorySearchOptions { query: string; category: ChatHistoryCategory; date?: string; before?: { timestamp: number; key: string }; limit?: number; signal?: AbortSignal }
 /** Bounded output and cooperative scanning; an obsolete query cannot publish results. */
 export async function searchChatHistory(candidates: readonly ChatHistoryCandidate[], options: ChatHistorySearchOptions) {
   const query = options.query.trim().normalize("NFKC").toLocaleLowerCase();

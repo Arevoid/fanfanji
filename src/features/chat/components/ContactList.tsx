@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Users } from "lucide-react";
 import type { Character } from "../../../types";
 
-export interface ContactListItem { id: string; character: Character; subtitle?: string; }
+interface ContactListItem { id: string; character: Character; subtitle?: string; }
 
 interface ContactListProps {
   header: ReactNode;

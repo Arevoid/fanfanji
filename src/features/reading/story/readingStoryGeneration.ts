@@ -14,14 +14,14 @@ import {
 } from "./readingStory";
 import { buildReadingStoryPrompt } from "./readingStoryPrompt";
 
-export interface ReadingStoryGenerationSettings {
+interface ReadingStoryGenerationSettings {
   apiKey: string;
   selectedModel: string;
   apiEndpoint?: string;
   apiTemperature?: number;
   streamCompatible?: boolean;
 }
-export interface ReadingStoryAiRequest {
+interface ReadingStoryAiRequest {
   message: string;
   systemInstruction: string;
   apiKey: string;
@@ -30,7 +30,7 @@ export interface ReadingStoryAiRequest {
   apiTemperature?: number;
   streamCompatible?: boolean;
 }
-export type ReadingStoryAiCall = (
+type ReadingStoryAiCall = (
   request: ReadingStoryAiRequest,
 ) => Promise<{ text: string }>;
 const defaultAiCall: ReadingStoryAiCall = (request) =>

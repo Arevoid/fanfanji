@@ -5,7 +5,7 @@ import type {
 } from "./forumStoryTypes";
 
 /** Event kinds that can be proposed inside a ForumStory scope. */
-export type ForumStoryPlannedEventType =
+type ForumStoryPlannedEventType =
   | "character_reveal"
   | "conflict"
   | "discovery"
@@ -13,7 +13,7 @@ export type ForumStoryPlannedEventType =
   | "resolution"
   | "daily_event";
 
-export type ForumStoryEventImportance = "low" | "medium" | "high";
+type ForumStoryEventImportance = "low" | "medium" | "high";
 
 export interface ForumStoryEventPlannerInput {
   readonly story?: ForumStory | null;
@@ -117,7 +117,6 @@ export const planForumStoryEvent = (
 };
 
 /** Friendly aliases for callers that prefer policy/service naming. */
-export const evaluateForumStoryEventPlan = planForumStoryEvent;
 export const ForumStoryEventPlanner = {
   plan: planForumStoryEvent,
   planNextEvent: planForumStoryEvent,

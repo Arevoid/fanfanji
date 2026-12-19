@@ -5,7 +5,7 @@ import type { CharacterPhoneActionRecord } from "../../domain/characterPhone/typ
 
 const MAX_CONTEXT_ITEMS = 8;
 
-export interface CharacterPhoneDiscoveryAiInput {
+interface CharacterPhoneDiscoveryAiInput {
   character: Character;
   action: CharacterPhoneActionRecord;
   relationshipContext?: string;
@@ -16,7 +16,7 @@ export interface CharacterPhoneDiscoveryAiInput {
   now?: number;
 }
 
-export interface CharacterPhoneBrowserReflectionAiInput {
+interface CharacterPhoneBrowserReflectionAiInput {
   character: Character;
   query: string;
   title?: string;
@@ -28,7 +28,7 @@ export interface CharacterPhoneBrowserReflectionAiInput {
   now?: number;
 }
 
-export interface CharacterPhoneAwarenessAiInput {
+interface CharacterPhoneAwarenessAiInput {
   character: Character;
   level: 1 | 2;
   attemptCount: number;

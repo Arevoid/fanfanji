@@ -21,7 +21,7 @@ export const isDiaryEventEligible = (event: CharacterEvent): boolean => {
   return false;
 };
 
-export const getDiaryEventVisibility = (
+const getDiaryEventVisibility = (
   event: CharacterEvent,
 ): CharacterCognitiveEventCandidate["promptVisibility"] =>
   isDiaryEventEligible(event) ? "safe" : "private";

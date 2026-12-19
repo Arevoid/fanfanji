@@ -21,7 +21,6 @@ export const usesPerSaveProtection = () => state === "writer";
 export const flushMemoryWriterSaves = () => localSaveGuard.flush();
 export async function releaseMemoryWriterForReload(): Promise<void> { await flushMemoryWriterSaves(); }
 // A failed save is local to that operation, never a permanent page-wide lock.
-export function invalidateMemoryWriter(): void { /* retained compatibility entry point */ }
 export function canWriteMemoryStorage(key: string): boolean {
   return !isProtectedStorageKey(key) || state === "writer" || state === "uninitialized";
 }

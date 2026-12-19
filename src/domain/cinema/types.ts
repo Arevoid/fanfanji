@@ -1,6 +1,6 @@
 export type CinemaAssetKind = "video" | "subtitle" | "frame";
 
-export interface CinemaAssetRef {
+interface CinemaAssetRef {
   assetId: string;
   kind: CinemaAssetKind;
   mimeType: string;

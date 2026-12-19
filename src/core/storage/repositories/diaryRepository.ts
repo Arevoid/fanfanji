@@ -57,14 +57,6 @@ export const saveDiaryTranslations = (translations: DiaryTranslation[]): Storage
 export const loadDiaryDrafts = (): StorageResult<DiaryDraft[]> => load(storageKeys.diaryDrafts, validDraft);
 export const saveDiaryDrafts = (drafts: DiaryDraft[]): StorageWriteResult => save(storageKeys.diaryDrafts, drafts);
 
-export const getDiaryTranslation = (entry: DiaryEntry, targetLanguage: string): DiaryTranslation | undefined => {
-  const hash = createDiaryContentHash(entry);
-  return loadDiaryTranslations().value.find((item) => item.ownerIdentityId === entry.ownerIdentityId && item.diaryEntryId === entry.id && item.sourceContentHash === hash && item.targetLanguage === targetLanguage);
-};
-export const upsertDiaryTranslation = (translation: DiaryTranslation): StorageWriteResult => saveDiaryTranslations([
-  translation,
-  ...loadDiaryTranslations().value.filter((item) => !(item.ownerIdentityId === translation.ownerIdentityId && item.diaryEntryId === translation.diaryEntryId && item.sourceContentHash === translation.sourceContentHash && item.targetLanguage === translation.targetLanguage)),
-].sort((a, b) => b.lastAccessedAt - a.lastAccessedAt).slice(0, 500));
 export const removeDiaryEntryArtifacts = (entryId: string): void => {
   saveDiaryTranslations(loadDiaryTranslations().value.filter((item) => item.diaryEntryId !== entryId));
   saveDiaryDrafts(loadDiaryDrafts().value.filter((item) => item.entryId !== entryId));

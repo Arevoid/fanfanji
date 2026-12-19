@@ -40,7 +40,7 @@ export function isInternalDeliveryMarkerOnly(text: string): boolean {
 }
 
 /** A text model cannot create a real image Message. Remove any claim that it sent one. */
-export function removeFakeImageNarration(text: string): string {
+function removeFakeImageNarration(text: string): string {
   const image = "(?:图片|照片|图像|相片|自拍(?:照)?)";
   const parenthesized = new RegExp(`[（(]\\s*(?:(?:给你)?(?:发送|发来|发出|传来|拍了?|给你拍了?).{0,14}${image}|(?:一张|张).{0,8}${image})[^）)]*[）)]`, "gi");
   const plainClaim = new RegExp(`(?:我|角色)?(?:已经|已)?(?:给你)?(?:发送|发来|发出|传了|拍了?)(?:了)?(?:一张|张)?(?:我的|你要的)?.{0,6}${image}(?:给你|了)?`, "gi");
@@ -160,7 +160,7 @@ const RED_PACKET_AMOUNT_PLACEHOLDER = /^(?:金额|红包金额|金额数字|数�
  * accepting currency suffixes, while replacing non-numeric placeholders with
  * a safe fallback amount.
  */
-export function normalizeRedPacketAmount(value: unknown, fallback = DEFAULT_RED_PACKET_AMOUNT): string {
+function normalizeRedPacketAmount(value: unknown, fallback = DEFAULT_RED_PACKET_AMOUNT): string {
   const raw = String(value ?? "").trim().replace(/^[¥￥]\s*/u, "");
   if (!raw || RED_PACKET_AMOUNT_PLACEHOLDER.test(raw)) return fallback;
   const match = raw.match(/\d+(?:\.\d{1,2})?/u);
@@ -170,7 +170,7 @@ export function normalizeRedPacketAmount(value: unknown, fallback = DEFAULT_RED_
 }
 
 /** Normalize both legacy aliases and malformed model-generated red packets. */
-export function normalizeRedPacketMarkup(content: string): string {
+function normalizeRedPacketMarkup(content: string): string {
   const normalized = content.trim().replace(/^\[微信红包\]/u, "[红包]");
   if (!normalized.startsWith("[红包]")) return normalized;
   const parts = normalized.split("|");
@@ -191,14 +191,14 @@ export const isRedPacketMarkup = (content: string): boolean => /^\[(?:红包|微
 export const isTransferMarkup = (content: string): boolean => /^\[(?:转账|微信转账)\]/.test(content.trim());
 export const isCallRecordMarkup = (content: string): boolean => /^\[通话记录\]\|/.test(content);
 
-export interface RedPacketClaimNotice {
+interface RedPacketClaimNotice {
   claimantName: string;
   senderName: string;
 }
 
-export type SystemNoticeType = "redpacket-claim" | "recall" | "narration" | "system";
+type SystemNoticeType = "redpacket-claim" | "recall" | "narration" | "system";
 
-export interface SystemNoticeMessageLike {
+interface SystemNoticeMessageLike {
   content?: string;
   isNarration?: boolean;
   recalledAt?: number;
@@ -350,7 +350,7 @@ export function formatCallRecordHistory(
   return transcript.length > 0 ? `${header}\n${transcript.join("\n")}` : header;
 }
 
-export interface CallRecordHistoryTurn {
+interface CallRecordHistoryTurn {
   role: "user" | "model";
   text: string;
   timestamp: number;

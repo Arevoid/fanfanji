@@ -20,7 +20,7 @@ import {
  * Finite, deterministic classifications. These are provenance/selection
  * classifications only; no semantic or AI judgement is attempted here.
  */
-export type DirectChatMemoryEquivalenceStatus =
+type DirectChatMemoryEquivalenceStatus =
   | "equivalent"
   | "equivalent_by_source"
   | "expected_legacy_difference"
@@ -30,7 +30,7 @@ export type DirectChatMemoryEquivalenceStatus =
   | "temporal_difference"
   | "unclassified_difference";
 
-export type DirectChatMemoryDifferenceKind =
+type DirectChatMemoryDifferenceKind =
   | "canonical_mirror"
   | "live_source_duplicate"
   | "missing_provenance"
@@ -43,7 +43,7 @@ export type DirectChatMemoryDifferenceKind =
   | "authority"
   | "provenance_missing";
 
-export interface DirectChatMemoryProductionSelection extends DirectChatExistingSelection {
+interface DirectChatMemoryProductionSelection extends DirectChatExistingSelection {
   authority?: CharacterMemoryAuthority;
   scope?: Partial<CharacterMemoryReadScope>;
   scopeStatus?: CharacterMemoryReadRecord["scopeStatus"];
@@ -54,14 +54,14 @@ export interface DirectChatMemoryProductionSelection extends DirectChatExistingS
   canonical?: boolean;
 }
 
-export interface DirectChatMemoryDifference {
+interface DirectChatMemoryDifference {
   id: string;
   kind: DirectChatMemoryDifferenceKind;
   relatedId?: string;
   reason?: DirectChatMemoryDropReason;
 }
 
-export interface DirectChatMemoryAuthorityDifference {
+interface DirectChatMemoryAuthorityDifference {
   productionId: string;
   shadowId: string;
   productionKind: CharacterMemoryReadKind;
@@ -70,19 +70,19 @@ export interface DirectChatMemoryAuthorityDifference {
   shadowAuthority: CharacterMemoryAuthority;
 }
 
-export interface DirectChatMemoryScopeDifference {
+interface DirectChatMemoryScopeDifference {
   id: string;
   reason: "scope_mismatch" | "missing_scope";
 }
 
-export interface DirectChatMemoryTemporalDifference {
+interface DirectChatMemoryTemporalDifference {
   id: string;
   reason: "temporal_ineligible" | "superseded" | "inactive";
   productionTemporalStatus?: string;
   shadowTemporalStatus?: string;
 }
 
-export interface DirectChatMemoryBudgetDifference {
+interface DirectChatMemoryBudgetDifference {
   productionEstimatedCharacters: number;
   shadowEstimatedCharacters: number;
   firstDifferingRecord?: string;
@@ -114,13 +114,13 @@ export interface DirectChatMemoryShadowComparison {
   shadowDiagnostics: MemorySelectionDiagnostics;
 }
 
-export interface DirectChatMemoryShadowObservationInput {
+interface DirectChatMemoryShadowObservationInput {
   enabled: boolean;
   production: readonly DirectChatMemoryProductionSelection[];
   shadow: DirectChatMemoryViewInput;
 }
 
-export interface DirectReplyTruthShadowObservationInput {
+interface DirectReplyTruthShadowObservationInput {
   enabled: boolean;
   retrievalInput: {
     scope: CharacterTruthScope;

@@ -11,7 +11,7 @@ import type {
 
 export const DEFAULT_MOMENT_TOPIC_DUPLICATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const DEFAULT_MOMENT_TOPIC_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-export const DEFAULT_MOMENT_TOPIC_SIMILAR_THRESHOLD = 0.72;
+const DEFAULT_MOMENT_TOPIC_SIMILAR_THRESHOLD = 0.72;
 
 const createNgrams = (value: string, size: number): Set<string> => {
   if (value.length <= size) return value ? new Set([value]) : new Set();

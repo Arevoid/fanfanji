@@ -19,23 +19,23 @@ import type { ReplyCandidatesResult } from "./chatServiceTypes";
  * decides when post-reply work is eligible; the caller keeps ownership of
  * feature-specific side effects and the coordinator implementation.
  */
-export interface DirectReplyUseCasePostReplyInput<PreparedResponse> {
+interface DirectReplyUseCasePostReplyInput<PreparedResponse> {
   lifecycle: DirectReplyLifecycleInput;
   response: PreparedResponse;
   candidates: ReplyCandidatesResult;
   deliveredMessages: readonly Message[];
 }
 
-export interface DirectReplyUseCasePostReplyOutcome {
+interface DirectReplyUseCasePostReplyOutcome {
   scheduled: boolean;
   failures: readonly string[];
 }
 
-export type DirectReplyUseCasePostReplyHandler<PreparedResponse> = (
+type DirectReplyUseCasePostReplyHandler<PreparedResponse> = (
   input: DirectReplyUseCasePostReplyInput<PreparedResponse>,
 ) => DirectReplyUseCasePostReplyOutcome | void;
 
-export interface DirectReplyDurableCompletionInput<PreparedResponse> {
+interface DirectReplyDurableCompletionInput<PreparedResponse> {
   lifecycle: DirectReplyLifecycleInput;
   turn: DirectReplyTurnResult<PreparedResponse>;
   response?: PreparedResponse;
@@ -43,7 +43,7 @@ export interface DirectReplyDurableCompletionInput<PreparedResponse> {
   deliveredMessages: readonly Message[];
 }
 
-export type DirectReplyDurableCompletionHandler<PreparedResponse> = (
+type DirectReplyDurableCompletionHandler<PreparedResponse> = (
   input: DirectReplyDurableCompletionInput<PreparedResponse>,
 ) => boolean | Promise<boolean>;
 
@@ -64,7 +64,7 @@ export interface DirectReplyUseCaseInput<PreparedResponse> {
   postReply?: DirectReplyUseCasePostReplyHandler<PreparedResponse>;
 }
 
-export interface DirectReplyUseCaseResult<PreparedResponse> {
+interface DirectReplyUseCaseResult<PreparedResponse> {
   outcome: DirectReplyLifecycleOutcome;
   turn: DirectReplyTurnResult<PreparedResponse>;
   response?: PreparedResponse;

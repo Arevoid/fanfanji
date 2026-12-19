@@ -17,7 +17,7 @@ import { loadCharacterEvents } from "../../../core/storage/repositories/characte
 import { listCharacterScheduleByScope } from "../../../core/storage/repositories/characterScheduleRepository";
 import { listResumableOfflineStories, mergeOnlineMessagesIntoOfflineStory } from "../../../domain/offlineStory/offlineStoryResumePolicy";
 
-export interface OfflineStoryChoiceRequest {
+interface OfflineStoryChoiceRequest {
   sourceMessage: Message;
   appointment?: Appointment;
   handoffMessages?: readonly Message[];

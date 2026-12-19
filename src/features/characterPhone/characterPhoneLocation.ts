@@ -1,4 +1,4 @@
-export interface CharacterPhoneLocation {
+interface CharacterPhoneLocation {
   label: string;
   timeZone: string;
 }

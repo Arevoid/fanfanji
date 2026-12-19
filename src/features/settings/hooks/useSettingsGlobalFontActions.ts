@@ -1,6 +1,6 @@
 import type { ChangeEvent, Dispatch, SetStateAction } from "react";
 import type { UserSettings } from "../../../types";
-import { fontAssetDb } from "../../../utils/fontAssetDb";
+import { fontAssetDb } from "../../../core/storage/fontAssetDb";
 import {
   buildFontFaceSource,
   getFontFileExtension,

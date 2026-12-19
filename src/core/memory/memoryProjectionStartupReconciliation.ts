@@ -14,7 +14,7 @@ export const MEMORY_PROJECTION_STARTUP_SCOPE_CAP = 20;
 
 type RuntimeRepository = Pick<MemoryProjectionJobIndexedDbRepository, "listByScope" | "insertIfAbsent">;
 
-export interface MemoryProjectionStartupInput {
+interface MemoryProjectionStartupInput {
   relationships: readonly CharacterRelationship[];
   characters: readonly Pick<Character, "id" | "isGroupChat">[];
   activeIdentityId: string;
@@ -26,7 +26,7 @@ export interface MemoryProjectionStartupInput {
   repository?: RuntimeRepository;
 }
 
-export interface MemoryProjectionStartupDiagnostics {
+interface MemoryProjectionStartupDiagnostics {
   databaseAvailable: boolean;
   scopesInspected: number;
   noActiveClaims: number;

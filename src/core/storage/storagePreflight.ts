@@ -4,11 +4,11 @@ import { storageKeys } from "./storageKeys";
 import { isMessageEntryStoreEnabled, isOfflineStoryEntryStoreEnabled } from "./contentStorageFlags";
 import { CURRENT_STORAGE_SCHEMA_VERSION, STORAGE_MIGRATION_SCRIPT_VERSION } from "./storageVersion";
 
-export type StoragePreflightModuleId = "messages" | "offlineStories";
-export type StoragePreflightSource = "indexeddb" | "localStorage" | "missing" | "unavailable" | "error";
-export type StoragePreflightStatus = "ready" | "warning" | "blocked" | "unknown";
+type StoragePreflightModuleId = "messages" | "offlineStories";
+type StoragePreflightSource = "indexeddb" | "localStorage" | "missing" | "unavailable" | "error";
+type StoragePreflightStatus = "ready" | "warning" | "blocked" | "unknown";
 
-export interface StoragePreflightSourceSummary {
+interface StoragePreflightSourceSummary {
   source: StoragePreflightSource;
   label: string;
   records: number;
@@ -17,7 +17,7 @@ export interface StoragePreflightSourceSummary {
   invalidRecords: number;
 }
 
-export interface StoragePreflightModuleSummary {
+interface StoragePreflightModuleSummary {
   id: StoragePreflightModuleId;
   label: string;
   sources: StoragePreflightSourceSummary[];
@@ -41,7 +41,7 @@ export interface StoragePreflightResult {
   warnings: string[];
 }
 
-export interface StoragePreflightOptions {
+interface StoragePreflightOptions {
   /**
    * Only an explicit recovery action may ignore the previous interrupted
    * migration marker. Other storage blockers remain blocking.

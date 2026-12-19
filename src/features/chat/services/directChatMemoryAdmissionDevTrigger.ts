@@ -2,7 +2,7 @@ export const DIRECT_CHAT_MEMORY_ADMISSION_TEST_GLOBAL = "__fanfanjiMemoryAdmissi
 /** Deliberately non-secret token required by the isolated local write probe. */
 export const DIRECT_CHAT_MEMORY_ADMISSION_SYNTHETIC_WRITE_TOKEN = "stage4d11h-synthetic-write" as const;
 
-export type DirectChatMemoryAdmissionTestStatus =
+type DirectChatMemoryAdmissionTestStatus =
   | "completed"
   | "ACTIVE_DIRECT_SCOPE_UNAVAILABLE"
   | "NO_MESSAGES"

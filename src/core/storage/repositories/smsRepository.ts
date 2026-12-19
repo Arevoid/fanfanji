@@ -13,7 +13,7 @@ import {
   type SmsUserPhone,
 } from "../../../domain/sms/smsTypes";
 
-export const SMS_STORE_KEY = storageKeys.smsStore;
+const SMS_STORE_KEY = storageKeys.smsStore;
 
 const emptyStore = (): SmsStore => ({ version: SMS_STORE_VERSION, phones: [], timelines: [], messages: [], memories: [] });
 
@@ -92,7 +92,7 @@ const normalizeMemory = (value: unknown): SmsTimelineMemory | null => {
     ...(Number.isFinite(item.extractionFailureAt) ? {extractionFailureAt:item.extractionFailureAt} : {}) };
 };
 
-export const normalizeSmsStore = (value: unknown): SmsStore => {
+const normalizeSmsStore = (value: unknown): SmsStore => {
   if (!value || typeof value !== "object") return emptyStore();
   const item = value as Partial<SmsStore>;
   return {

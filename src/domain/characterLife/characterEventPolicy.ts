@@ -1,7 +1,7 @@
 import type { CharacterEvent } from "./characterEventTypes";
 import type { CharacterLifeScope } from "./characterLifeTypes";
 
-export interface CharacterEventTrustDecision {
+interface CharacterEventTrustDecision {
   allowed: boolean;
   reason: string;
 }

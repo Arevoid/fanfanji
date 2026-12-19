@@ -1,4 +1,4 @@
-export interface AliasIdentityBoundaryInput {
+interface AliasIdentityBoundaryInput {
   /** The primary user's public display name, if one is configured. */
   primaryName?: string;
   /** Whether this character has a relationship with the primary identity. */

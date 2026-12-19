@@ -15,7 +15,7 @@ import {
   type StructuredOutputTelemetry,
 } from "../features/characterKnowledge/services/structuredOutputTelemetry";
 
-export class TextApiError extends Error {
+class TextApiError extends Error {
   constructor(public status: number, message: string, public code: TextApiErrorCode = "unknown", public reason?: string,
     public origin?: TextApiErrorDetails["origin"], public requestId?: string) {
     super(message);
@@ -38,7 +38,7 @@ export function normalizeTextApiError(error: unknown, fallbackMessage: string): 
   return new TextApiError(502, message, "unknown");
 }
 
-export interface TextProviderInput {
+interface TextProviderInput {
   message: string;
   history?: readonly TransportHistoryEntry[];
   systemInstruction?: string;
@@ -58,12 +58,12 @@ export interface TextProviderInput {
   tools?: readonly TextProviderTool[];
 }
 
-export interface TextProviderTool {
+interface TextProviderTool {
   type: "function";
   function: { name: string; description?: string; parameters?: Record<string, unknown> };
 }
 
-export interface TextProviderToolCall {
+interface TextProviderToolCall {
   id?: string;
   name: string;
   arguments: Record<string, unknown>;
@@ -72,13 +72,13 @@ export interface TextProviderToolCall {
 /** Usage reported by the upstream model provider.  Values are deliberately
  * optional: some compatible gateways omit usage, and those calls must remain
  * distinguishable from an estimate rather than receiving fabricated values. */
-export interface TextProviderUsage {
+interface TextProviderUsage {
   inputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
 }
 
-export interface TextProviderDiagnosticResult {
+interface TextProviderDiagnosticResult {
   text: string;
   structuredOutputTelemetry: StructuredOutputTelemetry;
   usage?: TextProviderUsage;

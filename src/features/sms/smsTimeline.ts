@@ -44,12 +44,3 @@ export function createAnchoredSmsTimeline(input: {
   };
 }
 
-export function resolveAnchorChoice(input: {
-  choice: SmsAnchorChoice;
-  current: SmsTimeline;
-  next: SmsTimeline;
-}): { timelineId: string; preserveExploration: boolean } {
-  return input.choice === "convert_current"
-    ? { timelineId: input.next.id, preserveExploration: false }
-    : { timelineId: input.next.id, preserveExploration: true };
-}

@@ -3,7 +3,7 @@ import type { CharacterRelationship } from "./characterRelationship";
 import { DEFAULT_IDENTITY_ID } from "./characterRelationship";
 import { isLegacyDirectOfflineStory } from "./offlineStoryScope";
 
-export interface RelationshipScopedData {
+interface RelationshipScopedData {
   relationships: readonly CharacterRelationship[];
   messages: readonly Message[];
   memories: readonly MemoryItem[];

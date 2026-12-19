@@ -9,7 +9,7 @@ export interface PeriodCalendarPhase {
   cycleDay?: number;
 }
 
-export interface PeriodCycleStats {
+interface PeriodCycleStats {
   cycleLength: number;
   periodLength: number;
   latestStartDate?: string;
@@ -28,7 +28,7 @@ const fromUtcDay = (timestamp: number): string => {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
 };
 
-export const addPeriodDays = (dateKey: string, amount: number): string => fromUtcDay(toUtcDay(dateKey) + amount * DAY_MS);
+const addPeriodDays = (dateKey: string, amount: number): string => fromUtcDay(toUtcDay(dateKey) + amount * DAY_MS);
 
 export const periodDaysBetween = (fromDateKey: string, toDateKey: string): number =>
   Math.round((toUtcDay(toDateKey) - toUtcDay(fromDateKey)) / DAY_MS);

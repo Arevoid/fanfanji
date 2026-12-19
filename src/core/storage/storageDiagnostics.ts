@@ -7,8 +7,8 @@ import { isMessageEntryStoreEnabled, isOfflineStoryEntryStoreEnabled } from "./c
 import { messageEntryDb } from "./messageEntryDb";
 import { offlineStoryDb } from "./offlineStoryDb";
 import { readingAssetDb } from "./readingAssetDb";
-import { imageAssetDb } from "../../utils/imageAssetDb";
-import { stickerDb } from "../../utils/stickerDb";
+import { imageAssetDb } from "./imageAssetDb";
+import { stickerDb } from "./stickerDb";
 import { characterPhoneDb } from "./characterPhoneDb";
 import * as LZStringModule from "lz-string";
 import { CURRENT_STORAGE_SCHEMA_VERSION, STORAGE_MIGRATION_SCRIPT_VERSION } from "./storageVersion";
@@ -18,7 +18,7 @@ import type { CharacterKnowledgeMigrationState } from "../../domain/characterKno
 const LZString = ((LZStringModule as typeof LZStringModule & { default?: typeof LZStringModule }).default ?? LZStringModule) as typeof import("lz-string");
 const CHARACTER_PHONE_COMPRESSED_PREFIX = "lz16:";
 
-export interface LocalStorageUsageEntry {
+interface LocalStorageUsageEntry {
   key: string;
   bytes: number;
 }
@@ -45,7 +45,7 @@ export interface StorageDiagnostics {
   identitySummary?: IdentityDiagnosticSummary;
 }
 
-export interface IdentityDiagnosticSummary {
+interface IdentityDiagnosticSummary {
   identityCount: number;
   activeIdentityIdPresent: boolean;
   identities: Array<{
@@ -58,7 +58,7 @@ export interface IdentityDiagnosticSummary {
   }>;
 }
 
-export interface StorageDiagnosticReport {
+interface StorageDiagnosticReport {
   format: "fanfanji-storage-diagnostic";
   version: 1;
   capturedAt: number;
@@ -79,7 +79,7 @@ interface ReferencedAssetScan {
   complete: boolean;
 }
 
-export interface OrphanedResourceCleanupOptions {
+interface OrphanedResourceCleanupOptions {
   /** Set to false to leave image assets untouched. Defaults to true. */
   images?: boolean;
   /** Set to false to leave sticker assets untouched. Defaults to true. */
@@ -167,14 +167,14 @@ export async function cleanupOrphanedStorageResources(
   return result;
 }
 
-export interface IndexedDbHealthEntry {
+interface IndexedDbHealthEntry {
   name: string;
   version: number;
   stores: number;
   records: number;
 }
 
-export interface IndexedDbResourceHealthEntry {
+interface IndexedDbResourceHealthEntry {
   database: string;
   store: string;
   stored: number;
@@ -183,14 +183,14 @@ export interface IndexedDbResourceHealthEntry {
   missing: number;
 }
 
-export interface StorageHealthFinding {
+interface StorageHealthFinding {
   key: string;
   kind: "invalid-json" | "duplicate-id" | "orphan-reference" | "identity-integrity";
   count: number;
   detail: string;
 }
 
-export interface StorageHealthReport {
+interface StorageHealthReport {
   checkedCollections: number;
   findings: StorageHealthFinding[];
   indexedDb: IndexedDbHealthEntry[];

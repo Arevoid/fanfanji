@@ -8,9 +8,9 @@ import type {
   ForumStoryUpdateCandidate,
 } from "../../characterCognitive/promptAdapters/forumStoryUpdatePromptAdapter";
 
-export type ForumStoryOutputKind = "initial" | "comments" | "update";
+type ForumStoryOutputKind = "initial" | "comments" | "update";
 
-export interface ForumStoryOutputValidationContext {
+interface ForumStoryOutputValidationContext {
   /** The only story scope that may appear in the output. */
   storyId?: string;
   /** Optional allowlists for story-scoped references. */
@@ -27,7 +27,7 @@ export interface ForumStoryOutputValidationContext {
   rejectEmbeddedScopeReferences?: boolean;
 }
 
-export interface ForumStoryOutputValidationResult<T> {
+interface ForumStoryOutputValidationResult<T> {
   allowed: boolean;
   sanitizedData?: T;
   rejectedReasons: string[];
@@ -301,7 +301,7 @@ export const validateForumStoryUpdateCandidate = (
   return finish(data as unknown as ForumStoryUpdateCandidate, reasons);
 };
 
-export const validateForumStoryOutput = (
+const validateForumStoryOutput = (
   kind: ForumStoryOutputKind,
   data: unknown,
   context: ForumStoryOutputValidationContext = {},
@@ -313,9 +313,3 @@ export const validateForumStoryOutput = (
   }
 };
 
-export const ForumStoryOutputValidator = {
-  validate: validateForumStoryOutput,
-  validateInitial: validateForumStoryInitialCandidate,
-  validateComments: validateForumStoryCommentCandidates,
-  validateUpdate: validateForumStoryUpdateCandidate,
-};

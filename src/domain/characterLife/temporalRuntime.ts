@@ -1,4 +1,4 @@
-export type TemporalDistance = "just_now" | "recent" | "today" | "yesterday" | "tomorrow" | "long_ago" | "future" | "unknown";
+type TemporalDistance = "just_now" | "recent" | "today" | "yesterday" | "tomorrow" | "long_ago" | "future" | "unknown";
 
 export interface TemporalContext {
   now: number;
@@ -30,7 +30,7 @@ export const getLocalDayKey = (timestamp: number): string => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
-export const getElapsedDurationMs = (from: number | undefined, to: number): number | undefined =>
+const getElapsedDurationMs = (from: number | undefined, to: number): number | undefined =>
   typeof from === "number" && Number.isFinite(from) && Number.isFinite(to) ? Math.max(0, to - from) : undefined;
 
 /** Relative labels are derived from timestamps and local calendar boundaries. */
@@ -83,4 +83,3 @@ export const buildTemporalContext = (input: {
   };
 };
 
-export const isSameLocalDay = (left: number, right: number): boolean => getLocalDayKey(left) === getLocalDayKey(right);

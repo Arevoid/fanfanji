@@ -26,7 +26,7 @@ export const loadForumTranslations = (): StorageResult<ForumTranslation[]> => {
   return { ...loaded, value: loaded.value.filter(isForumTranslation) };
 };
 
-export const saveForumTranslations = (translations: ForumTranslation[]): StorageWriteResult =>
+const saveForumTranslations = (translations: ForumTranslation[]): StorageWriteResult =>
   writeArray(storageKeys.forumTranslations, translations);
 
 export const getForumTranslation = (input: Pick<ForumTranslation,
@@ -71,10 +71,7 @@ export const deleteForumTranslationForReply = (ownerIdentityId: string, replyId:
   saveForumTranslations(loadForumTranslations().value.filter((entry) =>
     !(entry.ownerIdentityId === ownerIdentityId && entry.contentType === "reply" && entry.contentId === replyId)));
 
-export const clearForumTranslationsByIdentity = (ownerIdentityId: string): StorageWriteResult =>
-  saveForumTranslations(loadForumTranslations().value.filter((entry) => entry.ownerIdentityId !== ownerIdentityId));
-
-export const pruneForumTranslationCache = (
+const pruneForumTranslationCache = (
   translations: readonly ForumTranslation[],
   now = Date.now(),
 ): ForumTranslation[] => translations

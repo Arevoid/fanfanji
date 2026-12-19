@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Message, OfflineStory } from "../../../types";
 import { buildChatHistoryCandidates, CHAT_HISTORY_CATEGORIES, searchChatHistory, type ChatHistoryCategory, type ChatHistoryResult, type ChatHistoryScope } from "../services/chatHistorySearch";
 
-export interface ChatHistorySearchState { query: string; category: ChatHistoryCategory; pages: number; scrollTop: number }
+interface ChatHistorySearchState { query: string; category: ChatHistoryCategory; pages: number; scrollTop: number }
 export const emptyChatHistorySearchState = (): ChatHistorySearchState => ({ query: "", category: "all", pages: 1, scrollTop: 0 });
 function excerpt(text: string, query: string): string {
   const position = query.trim() ? text.toLocaleLowerCase().indexOf(query.trim().toLocaleLowerCase()) : 0;

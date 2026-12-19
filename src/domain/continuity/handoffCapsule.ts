@@ -23,7 +23,7 @@ export interface HandoffCapsule {
   createdAt: number;
 }
 
-export interface CreateHandoffCapsuleInput {
+interface CreateHandoffCapsuleInput {
   id: string;
   scope: ContinuityScope;
   previousScene: ContinuityScene;
@@ -88,8 +88,6 @@ export function createHandoffCapsule(input: CreateHandoffCapsuleInput): HandoffC
 }
 
 /** Alias used by callers that already have a prepared handoff input. */
-export const buildHandoffCapsule = createHandoffCapsule;
-
 export const isHandoffCapsule = (value: unknown): value is HandoffCapsule => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate = value as Partial<HandoffCapsule>;

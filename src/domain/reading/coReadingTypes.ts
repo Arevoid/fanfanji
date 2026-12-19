@@ -10,15 +10,15 @@ export type SpoilerPolicy = "strict" | "shared_fragment_only" | "allow_user_spoi
 export type ReadingCommentKind = "paragraph" | "chapter" | "book" | "reply";
 export type ReadingCommentAuthor = "user" | "ai";
 export type ReadingCommentSource = "known" | "user_revealed";
-export type ReadingDiscussionStatus = "open" | "pending_ai" | "closed";
+type ReadingDiscussionStatus = "open" | "pending_ai" | "closed";
 
-export interface ReadingRoomCharacterSnapshot {
+interface ReadingRoomCharacterSnapshot {
   characterId: string;
   name: string;
   avatar?: string;
 }
 
-export interface ReadingRoomSettings {
+interface ReadingRoomSettings {
   sharePreciseProgress: boolean;
   allowSummon: boolean;
   allowUnreadParagraphPreview: boolean;
@@ -39,7 +39,7 @@ export interface ReadingRoom extends ReadingRoomScope {
   updatedAt: number;
 }
 
-export interface AiReadingParagraphRange {
+interface AiReadingParagraphRange {
   start: number;
   end: number;
 }

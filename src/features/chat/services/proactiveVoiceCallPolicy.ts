@@ -1,12 +1,12 @@
 import type { CharacterRelationship } from "../../../domain/relationship/characterRelationship";
 
 export const PROACTIVE_CALL_MIN_COOLDOWN_MS = 6 * 60 * 60 * 1000;
-export const PROACTIVE_CALL_REJECTION_BACKOFF_MS = 12 * 60 * 60 * 1000;
-export const PROACTIVE_CALL_RECENT_CHAT_SILENCE_MS = 30 * 60 * 1000;
+const PROACTIVE_CALL_REJECTION_BACKOFF_MS = 12 * 60 * 60 * 1000;
+const PROACTIVE_CALL_RECENT_CHAT_SILENCE_MS = 30 * 60 * 1000;
 export const PROACTIVE_CALL_MAX_PER_DAY = 2;
-export const PROACTIVE_CALL_CHANCE_PER_MINUTE = 0.015;
+const PROACTIVE_CALL_CHANCE_PER_MINUTE = 0.015;
 export const PROACTIVE_CALL_EMOTIONAL_RETRY_DELAY_MS = 2 * 60 * 1000;
-export const PROACTIVE_CALL_EMOTIONAL_RETRY_CHANCE = 0.65;
+const PROACTIVE_CALL_EMOTIONAL_RETRY_CHANCE = 0.65;
 
 const EXPLICIT_CALL_BOUNDARY_PATTERN = /(别再打|不要再打|别打了|不要打了|别给我打|不要给我打|不想接你|不想接电话|拉黑|别烦我|不要联系我|别联系我)/i;
 const EMOTIONAL_CONFLICT_PATTERN = /(吵架|生气|气死|吃醋|赌气|分手|讨厌你|不理你|滚|哄我|委屈|难过|伤心|哭|害怕|崩溃|失望|想你|想听你的声音|不接电话|挂电话|挂了)/i;
@@ -28,7 +28,7 @@ export function getLocalDayKey(timestamp: number): string {
   return `${year}-${month}-${day}`;
 }
 
-export function isTimeWithinRange(timestamp: number, startTime = "09:00", endTime = "22:00"): boolean {
+function isTimeWithinRange(timestamp: number, startTime = "09:00", endTime = "22:00"): boolean {
   const date = new Date(timestamp);
   const current = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
   if (startTime === endTime) return true;
@@ -105,7 +105,7 @@ export function createProactiveCallRejectionPatch(now: number, allowEmotionalRet
   };
 }
 
-export type OutgoingCallResolution = "connected" | "rejected" | "cancelled";
+type OutgoingCallResolution = "connected" | "rejected" | "cancelled";
 
 /** A small unavailable/rejection chance prevents every simulated outgoing call from auto-answering. */
 export function resolveOutgoingCallResolution(randomValue: number): OutgoingCallResolution {

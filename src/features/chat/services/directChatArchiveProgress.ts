@@ -1,14 +1,14 @@
 import type { CharacterRelationship } from "../../../domain/relationship/characterRelationship";
 import { saveRelationships } from "../../../core/storage/repositories/relationshipRepository";
 
-export interface DirectChatArchiveProgressInput {
+interface DirectChatArchiveProgressInput {
   relationships: readonly CharacterRelationship[];
   relationshipId: string;
   lastMessageId: string;
   now?: number;
 }
 
-export interface DirectChatArchiveProgressResult {
+interface DirectChatArchiveProgressResult {
   success: boolean;
   relationships: CharacterRelationship[];
   error?: string;

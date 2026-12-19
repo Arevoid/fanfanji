@@ -3,13 +3,13 @@ import type { CharacterRelationship } from "../../../domain/relationship/charact
 import { canAcceptContextualProactiveCall } from "./proactiveVoiceCallPolicy";
 import type { ProactiveActionDirective } from "./proactiveActionProtocol";
 
-export type ProactiveActionBlockReason =
+type ProactiveActionBlockReason =
   | "unsupported_scope"
   | "call_disabled"
   | "no_context_cue"
   | "call_throttled";
 
-export type ProactiveActionDecision =
+type ProactiveActionDecision =
   | { allowed: true }
   | { allowed: false; reason: ProactiveActionBlockReason };
 

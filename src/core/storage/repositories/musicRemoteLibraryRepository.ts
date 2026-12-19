@@ -1,7 +1,7 @@
 import type { MusicRemoteLibraryItem, MusicTrack } from "../../../types";
 import { inferMusicTrackSource } from "../../../features/music/services/musicTrackModel";
 
-export const MUSIC_REMOTE_LIBRARY_KEY = "phone_music_remote_library_v1";
+const MUSIC_REMOTE_LIBRARY_KEY = "phone_music_remote_library_v1";
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
 const readAll = (storage: StorageLike): MusicRemoteLibraryItem[] => {

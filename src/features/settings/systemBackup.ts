@@ -53,7 +53,7 @@ import type { Moment } from "../../types";
 
 export const SYSTEM_BACKUP_FORMAT = "fanfanji-system-backup" as const;
 export const SYSTEM_BACKUP_VERSION = 3 as const;
-export const SYSTEM_BACKUP_SUPPORTED_VERSIONS = new Set([2, SYSTEM_BACKUP_VERSION]);
+const SYSTEM_BACKUP_SUPPORTED_VERSIONS = new Set([2, SYSTEM_BACKUP_VERSION]);
 export const SYSTEM_BACKUP_JSON_CHUNK_SIZE = 256 * 1024;
 
 /** IndexedDB metadata used by the chat and social modules. Reading books and
@@ -84,7 +84,7 @@ const SYSTEM_BACKUP_INDEXED_DB_ALIASES: Readonly<Record<string, string>> = {
   "inner-voice-records-v1": "inner-voice-v1",
 };
 
-export interface IndexedDbRestoreReport {
+interface IndexedDbRestoreReport {
   restoredKeys: string[];
   skippedKeys: string[];
 }
@@ -96,8 +96,8 @@ export class SystemBackupRestoreError extends Error {
   }
 }
 
-export type SystemBackupLocalStorage = Record<string, string | null>;
-export type SystemBackupIndexedDb = Record<string, unknown>;
+type SystemBackupLocalStorage = Record<string, string | null>;
+type SystemBackupIndexedDb = Record<string, unknown>;
 
 const LEGACY_MESSAGE_STORAGE_KEYS = new Set(["phone_messages", "phone_messages_v3"]);
 
@@ -134,13 +134,13 @@ export interface SystemBackupEnvelope {
   checksum?: string;
 }
 
-export interface SystemBackupInspectionModule {
+interface SystemBackupInspectionModule {
   key: string;
   kind: "array" | "object" | "null" | "invalid";
   recordCount?: number;
 }
 
-export interface SystemBackupInspectionReport {
+interface SystemBackupInspectionReport {
   valid: boolean;
   legacy: boolean;
   version?: number;
@@ -296,7 +296,7 @@ function includeCharacterPhoneLocalStorageKeys(storage: Storage, requestedKeys: 
 const CHARACTER_PHONE_INDEXED_DB_KEY = "character-phone-v1";
 const INNER_VOICE_INDEXED_DB_KEY = "inner-voice-v1";
 
-export type SystemBackupFlushers = readonly (readonly [name: string, flush: () => Promise<StorageWriteResult>])[];
+type SystemBackupFlushers = readonly (readonly [name: string, flush: () => Promise<StorageWriteResult>])[];
 
 const DEFAULT_SYSTEM_BACKUP_FLUSHERS: SystemBackupFlushers = [
   ["角色档案", flushCharacters],
@@ -309,7 +309,7 @@ const DEFAULT_SYSTEM_BACKUP_FLUSHERS: SystemBackupFlushers = [
   ["角色心声", flushInnerVoiceRepository],
 ];
 
-export async function flushSystemBackupRepositories(flushers: SystemBackupFlushers = DEFAULT_SYSTEM_BACKUP_FLUSHERS): Promise<void> {
+async function flushSystemBackupRepositories(flushers: SystemBackupFlushers = DEFAULT_SYSTEM_BACKUP_FLUSHERS): Promise<void> {
   const results = await Promise.all(flushers.map(async ([name, flush]) => ({ name, result: await flush() })));
   const failures = results.filter(({ result }) => !result.success)
     .map(({ name, result }) => `${name}（${result.error || "write"}）`);

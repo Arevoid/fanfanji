@@ -1,6 +1,6 @@
 import type { MemoryItem } from "../../types";
 
-export interface OocCorrectionMemoryInput {
+interface OocCorrectionMemoryInput {
   id: string;
   characterId: string;
   relationId: string;

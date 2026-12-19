@@ -1,9 +1,9 @@
 import type { InnerVoiceRecord } from "../../types";
 import { attachIndexedDbLifecycle } from "./idbLifecycle";
 
-export const INNER_VOICE_DB_NAME = "FanfanjiInnerVoiceDB";
-export const INNER_VOICE_DB_VERSION = 2;
-export const INNER_VOICE_STORE_NAME = "records";
+const INNER_VOICE_DB_NAME = "FanfanjiInnerVoiceDB";
+const INNER_VOICE_DB_VERSION = 2;
+const INNER_VOICE_STORE_NAME = "records";
 
 export function getInnerVoiceStorageScopeKey(record: InnerVoiceRecord): string {
   return record.relationId

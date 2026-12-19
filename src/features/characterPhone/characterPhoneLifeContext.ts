@@ -18,9 +18,9 @@ import { listCharacterScheduleByScope } from "../../core/storage/repositories/ch
 import { loadContinuityRuntimeStore } from "../../core/storage/repositories/continuityRuntimeRepository";
 import { resolveCanonicalCharacterId } from "../../domain/character/characterIdentity";
 
-export type CharacterPhoneContextSourceKind = "character" | "worldbook" | "chat" | "moment" | "phone" | "relationship-network";
+type CharacterPhoneContextSourceKind = "character" | "worldbook" | "chat" | "moment" | "phone" | "relationship-network";
 
-export interface CharacterPhoneContextSourceRef {
+interface CharacterPhoneContextSourceRef {
   kind: CharacterPhoneContextSourceKind;
   id: string;
 }

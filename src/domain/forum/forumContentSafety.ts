@@ -8,7 +8,7 @@ import type {
   WorldBookEntry,
 } from "../../types";
 
-export interface ForumGeneratedTextValidation {
+interface ForumGeneratedTextValidation {
   valid: boolean;
   text: string;
   changed: boolean;
@@ -190,7 +190,7 @@ const TOPIC_CATEGORIES: ReadonlyArray<[string, RegExp]> = [
   ["日常生活", /生活|家里|邻居|朋友|家人|日常/u],
 ] as const;
 
-export const extractForumPublicTopicSeeds = (
+const extractForumPublicTopicSeeds = (
   values: readonly string[],
 ): string[] => {
   const corpus = values.join("\n");
@@ -200,7 +200,7 @@ export const extractForumPublicTopicSeeds = (
   return seeds.length > 0 ? seeds.slice(0, 6) : ["日常生活"];
 };
 
-export const buildForumPublicPersona = (
+const buildForumPublicPersona = (
   character: Character,
   protectedNames: readonly string[],
 ): string => {

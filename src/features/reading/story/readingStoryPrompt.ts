@@ -7,7 +7,7 @@ import type {
 import { describeReadingNarrativePerspective, normalizeReadingStoryGenerationPreferences } from "../../../domain/reading/storyGenerationPreferences";
 import { getReadingStoryChapterNumber } from "../../../domain/reading/storyChapterProgress";
 
-export interface ReadingStoryPromptInput {
+interface ReadingStoryPromptInput {
   story: ReadingStoryState;
   recentTurns: readonly ReadingStoryTurn[];
   userAction: string;
@@ -15,7 +15,7 @@ export interface ReadingStoryPromptInput {
   bookContext?: string;
   originalContext?: string;
 }
-export interface ReadingStoryPrompt {
+interface ReadingStoryPrompt {
   systemInstruction: string;
   message: string;
 }

@@ -18,12 +18,7 @@ export type CharacterSceneState =
   | "imagined_scene"
   | "memory_recall";
 
-export type CharacterEventState =
-  | "event_history"
-  | "active_context"
-  | "future_intention";
-
-export interface CharacterStateBoundary {
+interface CharacterStateBoundary {
   characterId: string;
   relationship: CharacterRelationshipState;
   scene: CharacterSceneState;

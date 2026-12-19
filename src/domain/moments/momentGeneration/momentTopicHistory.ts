@@ -5,7 +5,7 @@ import {
   type MomentTopicRecord,
 } from "./momentTopicTypes";
 
-export const DEFAULT_MOMENT_TOPIC_LIMIT = 12;
+const DEFAULT_MOMENT_TOPIC_LIMIT = 12;
 
 const boundedLimit = (value: number | undefined): number =>
   Math.max(0, Math.floor(value ?? DEFAULT_MOMENT_TOPIC_LIMIT));

@@ -1,9 +1,9 @@
-export interface VoiceMessagePayload {
+interface VoiceMessagePayload {
   seconds: string;
   transcript: string;
 }
 
-export function parseVoiceMessagePayload(content: string): VoiceMessagePayload | null {
+function parseVoiceMessagePayload(content: string): VoiceMessagePayload | null {
   if (!content.startsWith("[语音]|")) return null;
   const parts = content.split("|");
   return {

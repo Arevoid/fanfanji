@@ -71,7 +71,7 @@ export const removeBehaviorCorrectionsByRelations = (
   const removed = new Set(relationIds);
   return records.filter((record) => !removed.has(record.relationId));
 };
-export const removeBehaviorCorrectionsForRelations = (relationIds: readonly string[]): StorageWriteResult =>
+const removeBehaviorCorrectionsForRelations = (relationIds: readonly string[]): StorageWriteResult =>
   saveBehaviorCorrections(removeBehaviorCorrectionsByRelations(loadBehaviorCorrections().value, relationIds));
 export const retractBehaviorCorrectionsBySourceMessageIds = (messageIds: readonly string[], scope?: CharacterTruthScope): StorageWriteResult => {
   const removed = new Set(messageIds.filter(Boolean));

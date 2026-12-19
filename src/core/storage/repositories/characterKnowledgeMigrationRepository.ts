@@ -24,7 +24,7 @@ const fallbackState = (): CharacterKnowledgeMigrationState => ({
     legacyMemoryStoreCleared: false,
 });
 
-export function normalizeCharacterKnowledgeMigrationState(value: unknown): CharacterKnowledgeMigrationState {
+function normalizeCharacterKnowledgeMigrationState(value: unknown): CharacterKnowledgeMigrationState {
   if (!value || typeof value !== "object" || Array.isArray(value)) return fallbackState();
   const record = value as Record<string, unknown>;
   const lastRunAt = typeof record.lastRunAt === "number" && Number.isFinite(record.lastRunAt) ? record.lastRunAt : 0;

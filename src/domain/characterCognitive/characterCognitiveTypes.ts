@@ -36,7 +36,7 @@ export interface CharacterCognitiveIdentityScope {
 }
 
 /** Read-only projection of the existing relationship model, not a new state model. */
-export interface CharacterCognitiveRelationshipContext {
+interface CharacterCognitiveRelationshipContext {
   relationId: string;
   characterId: string;
   userIdentityId: string;
@@ -60,7 +60,7 @@ export interface CharacterCognitiveKnownFact {
   source: "memory";
 }
 
-export type CharacterCognitivePromptVisibility = "safe" | "private" | "hidden";
+type CharacterCognitivePromptVisibility = "safe" | "private" | "hidden";
 
 /**
  * CharacterEvent itself intentionally has no prompt contract in Phase 1.
@@ -94,7 +94,7 @@ export interface CharacterCognitiveKnowledgeBoundary {
  * Request-time temporal facts. Callers can pass already-localized date/time
  * values from the existing time system; ISO fallbacks keep the builder pure.
  */
-export interface CharacterCognitiveTimeContextInput {
+interface CharacterCognitiveTimeContextInput {
   now: number;
   date?: string;
   time?: string;
@@ -117,7 +117,7 @@ export interface CharacterCognitiveRoutineContext {
 }
 
 /** A relation-scoped schedule projection safe for direct-chat prompt adapters. */
-export interface CharacterCognitiveScheduleItem {
+interface CharacterCognitiveScheduleItem {
   title: string;
   detail?: string;
   dateKey?: string;
@@ -128,7 +128,7 @@ export interface CharacterCognitiveScheduleItem {
 }
 
 /** Metadata only. Phase 1 never derives or adds behavior constraints. */
-export interface CharacterCognitiveBehaviorConstraint {
+interface CharacterCognitiveBehaviorConstraint {
   id: string;
   description: string;
 }

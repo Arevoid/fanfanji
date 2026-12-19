@@ -6,7 +6,7 @@ export interface ScheduleScope {
   userIdentityId: string;
 }
 
-export type AppointmentInitiator = "character" | "user";
+type AppointmentInitiator = "character" | "user";
 export type AppointmentMode = "immediate" | "scheduled";
 export type AppointmentActor = "character" | "user" | "both" | "undetermined";
 export type AppointmentTimePrecision = "exact" | "morning" | "afternoon" | "evening" | "date_only" | "undetermined";

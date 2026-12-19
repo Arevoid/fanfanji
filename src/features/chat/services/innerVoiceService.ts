@@ -11,7 +11,7 @@ import { buildWorldBookScanText } from "../../../domain/worldbook/worldBookTrigg
 import { serializeMessageContentForPrompt } from "../prompts/messagePromptSerializer";
 import { parseInnerVoiceResponse, type InlineInnerVoicePayload } from "./chatTurnResponseProtocol";
 
-export interface GenerateInnerVoiceInput {
+interface GenerateInnerVoiceInput {
   character: Character;
   relationship?: CharacterRelationship;
   triggerMessage: Message;

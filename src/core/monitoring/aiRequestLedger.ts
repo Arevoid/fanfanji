@@ -7,7 +7,7 @@ export const AI_REQUEST_LEDGER_RETENTION_DAYS = 30;
 export const AI_REQUEST_LEDGER_MAX_RECORDS = 300;
 const AI_REQUEST_LEDGER_FLUSH_DELAY_MS = 25;
 
-export const AI_PURPOSES = [
+const AI_PURPOSES = [
   "relationship_generate",
   "chat_reply",
   "group_chat_reply",
@@ -43,7 +43,7 @@ export const AI_PURPOSES = [
 export type AiPurpose = typeof AI_PURPOSES[number];
 
 /** Stable, user-facing names for the built-in prompt used by each AI flow. */
-export const AI_PURPOSE_PROMPT_LABELS: Partial<Record<AiPurpose, string>> = {
+const AI_PURPOSE_PROMPT_LABELS: Partial<Record<AiPurpose, string>> = {
   relationship_generate: "关系网人物提取提示词",
   character_now_generate: "姝ゆ椂瑙傚療鎻愮ず璇?",
   chat_reply: "线上对话提示词",
@@ -71,9 +71,9 @@ export const AI_PURPOSE_PROMPT_LABELS: Partial<Record<AiPurpose, string>> = {
   schedule_generate: "角色日程提示词",
 };
 
-export type AiRequestTransport = "backend_proxy" | "browser_direct" | "server_provider" | "unknown";
+type AiRequestTransport = "backend_proxy" | "browser_direct" | "server_provider" | "unknown";
 export type AiRequestStatus = "success" | "failure";
-export type AiRequestUsageSource = "provider" | "estimated" | "unavailable";
+type AiRequestUsageSource = "provider" | "estimated" | "unavailable";
 
 /** Provider-reported usage for one physical upstream request.  It is kept
  * separate from estimates so the UI never presents a guess as a billable
@@ -83,7 +83,7 @@ export interface AiRequestUsage {
   outputTokens?: number;
   totalTokens?: number;
 }
-export type AiRequestErrorCategory =
+type AiRequestErrorCategory =
   | "none"
   | "configuration"
   | "network"
@@ -153,7 +153,7 @@ export interface AiRequestLedgerInput {
   fallbackReasons?: readonly string[];
 }
 
-export interface AiRequestAttempt {
+interface AiRequestAttempt {
   provider?: string;
   model?: string;
   endpoint?: string;
@@ -248,7 +248,7 @@ function sumUsageValue(left: number | undefined, right: unknown): number | undef
   return (left || 0) + value;
 }
 
-export function redactAiEndpoint(value?: string): string | undefined {
+function redactAiEndpoint(value?: string): string | undefined {
   if (!value) return undefined;
   const raw = String(value).trim();
   if (!raw) return undefined;
@@ -580,7 +580,7 @@ export async function withAiRequestLedger<T>(
   }
 }
 
-export interface AiRequestLedgerAccountingSummary {
+interface AiRequestLedgerAccountingSummary {
   /** Number of distinct logical action IDs that are authoritative. */
   logicalActionCount: number;
   /** Sum of provider attempts across authoritative and unknown rows. */

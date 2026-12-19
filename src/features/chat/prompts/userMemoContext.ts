@@ -3,14 +3,14 @@ import { loadDiaryEntries } from "../../../core/storage/repositories/diaryReposi
 import { readJson, writeJson } from "../../../core/storage/storageAdapter";
 import type { DiaryEntry } from "../../../types";
 
-export interface UserMemoNote {
+interface UserMemoNote {
   id: string;
   title?: string;
   content?: string;
   timestamp?: number;
 }
 
-export interface UserMemoTodo {
+interface UserMemoTodo {
   id: string;
   text?: string;
   checked?: boolean;
@@ -27,7 +27,7 @@ interface UserMemoMentionLedgerEntry {
 
 type UserMemoMentionLedger = Record<string, UserMemoMentionLedgerEntry>;
 
-export interface UserMemoPromptContextInput {
+interface UserMemoPromptContextInput {
   scopeKey: string;
   ownerIdentityId?: string;
   queryText?: string;
@@ -39,7 +39,7 @@ export interface UserMemoPromptContextInput {
   ledger?: UserMemoMentionLedgerEntry;
 }
 
-export interface UserMemoPromptContextResult {
+interface UserMemoPromptContextResult {
   text: string;
   ledger: UserMemoMentionLedgerEntry;
   normalItemIds: string[];

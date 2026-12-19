@@ -1,6 +1,6 @@
 import type { Character } from "../../../types";
 
-export interface ParsedGroupReply { charName: string; content: string; }
+interface ParsedGroupReply { charName: string; content: string; }
 
 export function parseGroupReplies(rawText: string): ParsedGroupReply[] {
   const parsedReplies: ParsedGroupReply[] = [];

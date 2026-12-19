@@ -1,9 +1,9 @@
 import type { Character } from "../../types";
 import type { CharacterPhoneActionRecord } from "../../domain/characterPhone/types";
 
-export type CharacterPhoneAwarenessLevel = 1 | 2;
+type CharacterPhoneAwarenessLevel = 1 | 2;
 
-export interface CharacterPhoneReactionContext {
+interface CharacterPhoneReactionContext {
   /** Number of earlier discovery messages, used to keep the voice varied. */
   previousDiscoveryCount?: number;
   /** Failed unlock count, used for escalating but non-repetitive prompts. */

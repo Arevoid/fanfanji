@@ -15,7 +15,7 @@ const hasEnumValue = <T extends string>(values: ReadonlySet<string>, value: unkn
  * exports may omit optional fields, but malformed required fields must not be
  * allowed to poison the whole World Book array.
  */
-export function normalizeWorldBookEntry(value: unknown): WorldBookEntry | null {
+function normalizeWorldBookEntry(value: unknown): WorldBookEntry | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const source = value as Record<string, unknown>;
   const id = typeof source.id === "string" ? source.id.trim() : "";
@@ -74,7 +74,7 @@ export function normalizeWorldBookEntry(value: unknown): WorldBookEntry | null {
   };
 }
 
-export function normalizeWorldBookEntries(values: unknown): WorldBookEntry[] {
+function normalizeWorldBookEntries(values: unknown): WorldBookEntry[] {
   if (!Array.isArray(values)) return [];
   const result: WorldBookEntry[] = [];
   const seen = new Set<string>();
@@ -87,7 +87,7 @@ export function normalizeWorldBookEntries(values: unknown): WorldBookEntry[] {
   return result;
 }
 
-export function mergeDefaultWorldBookEntries(entries: WorldBookEntry[], defaults: WorldBookEntry[]): WorldBookEntry[] {
+function mergeDefaultWorldBookEntries(entries: WorldBookEntry[], defaults: WorldBookEntry[]): WorldBookEntry[] {
   const merged = [...entries];
   for (const entry of defaults) {
     if (!merged.some((saved) => saved.id === entry.id)) merged.push(entry);

@@ -1,4 +1,4 @@
-export type MemoryExtractionCheapFilterReason =
+type MemoryExtractionCheapFilterReason =
   | "empty_batch"
   | "unsupported_input"
   | "reaction_only"
@@ -8,11 +8,11 @@ export type MemoryExtractionCheapFilterReason =
   | "possible_memory_value"
   | "uncertain";
 
-export type MemoryExtractionCheapFilterResult =
+type MemoryExtractionCheapFilterResult =
   | { decision: "skip"; reason: Exclude<MemoryExtractionCheapFilterReason, "unsupported_input" | "possible_memory_value" | "uncertain"> }
   | { decision: "extract"; reason: Extract<MemoryExtractionCheapFilterReason, "unsupported_input" | "possible_memory_value" | "uncertain"> };
 
-export interface MemoryExtractionCheapFilterMessage {
+interface MemoryExtractionCheapFilterMessage {
   sender: "user" | "character";
   content: string;
   imageAssetId?: string;

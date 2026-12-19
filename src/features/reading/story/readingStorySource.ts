@@ -3,8 +3,8 @@ import { loadReadingBookContent } from "../reader/readingReader";
 import { normalizeReadingSourceContinuity, type ReadingSourceContinuity, type ReadingSourceCursor, type ReadingSourceUpdate } from "../../../domain/reading/sourceContinuity";
 
 const UNIT_SIZE = 1800;
-export interface ReadingStorySourceNode { id: string; cursor: ReadingSourceCursor; chapterTitle: string; paragraphNumber: number; text: string }
-export interface ReadingStorySourceContext { status: "ready" | "unlocated" | "changed" | "missing"; current?: ReadingStorySourceNode; next?: ReadingStorySourceNode }
+interface ReadingStorySourceNode { id: string; cursor: ReadingSourceCursor; chapterTitle: string; paragraphNumber: number; text: string }
+interface ReadingStorySourceContext { status: "ready" | "unlocated" | "changed" | "missing"; current?: ReadingStorySourceNode; next?: ReadingStorySourceNode }
 /** Metadata-only positions. Does not read/transmit the book body or call a model. */
 export function listReadingStorySourceStarts(userIdentityId: string, bookId: string) {
   const store = loadReadingStore().value;

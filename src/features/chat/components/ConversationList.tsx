@@ -4,7 +4,7 @@ import type { Character, Message } from "../../../types";
 import { parseTextImageDescription } from "../services/messageParser";
 import { getVoiceMessageSummary, isVoiceMessageContent } from "../services/voiceMessageContent";
 
-export interface ConversationThread {
+interface ConversationThread {
   id: string;
   character: Character;
   lastMessage: Message | null;

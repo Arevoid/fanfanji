@@ -2,8 +2,8 @@ import LZString from "lz-string";
 import type { MemoryItem } from "../../types";
 
 export const MEMORY_COMPRESSION_PREFIX = "__fanfanji_memory_lz_v1__:";
-export const DEFAULT_MEMORY_COMPRESSION_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-export const DEFAULT_MEMORY_COMPRESSION_MIN_LENGTH = 120;
+const DEFAULT_MEMORY_COMPRESSION_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const DEFAULT_MEMORY_COMPRESSION_MIN_LENGTH = 120;
 
 export interface MemoryCompressionResult {
   processed: number;
@@ -26,7 +26,7 @@ export function compressMemoryContent(content: string): string {
   return candidate.length < content.length ? candidate : content;
 }
 
-export function isMemoryEligibleForCompression(
+function isMemoryEligibleForCompression(
   memory: MemoryItem,
   now = Date.now(),
   ageMs = DEFAULT_MEMORY_COMPRESSION_AGE_MS,

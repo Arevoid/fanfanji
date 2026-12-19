@@ -4,7 +4,7 @@ import type { ReadingCoStoryState, ReadingCoStoryTurn } from "../../../domain/re
 import { getReadingStoryChapterNumber } from "../../../domain/reading/storyChapterProgress";
 import { describeReadingNarrativePerspective, normalizeReadingStoryGenerationPreferences } from "../../../domain/reading/storyGenerationPreferences";
 
-export interface ReadingCoStoryAiContext {
+interface ReadingCoStoryAiContext {
   persona: string;
   role: string;
   userRole: string;

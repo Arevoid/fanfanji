@@ -1,6 +1,6 @@
 import { useCallback, type Dispatch, type SetStateAction } from "react";
 import type { Message } from "../../../types";
-import { imageAssetDb } from "../../../utils/imageAssetDb";
+import { imageAssetDb } from "../../../core/storage/imageAssetDb";
 import { loadImageGenerationRecords, removeImageGenerationRecordByMessage, saveImageGenerationRecords } from "../../../core/storage/repositories/imageGenerationRepository";
 import { writeJson } from "../../../core/storage/storageAdapter";
 import { RED_PACKET_STATUSES_KEY, removePaymentStatusesByRelation, removePaymentStatusesForMessages, type RedPacketStatusMap } from "../services/paymentScope";

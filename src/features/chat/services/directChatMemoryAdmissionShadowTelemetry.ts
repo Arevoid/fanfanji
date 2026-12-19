@@ -14,16 +14,16 @@ import type {
   MemoryAdmissionComparisonSemantics,
 } from "./directChatMemoryAdmissionComparison";
 
-export type DirectChatMemoryShadowEvidenceOrigin = "real_runtime" | "synthetic";
+type DirectChatMemoryShadowEvidenceOrigin = "real_runtime" | "synthetic";
 
-export interface DirectChatMemoryAdmissionShadowScope {
+interface DirectChatMemoryAdmissionShadowScope {
   characterId: string;
   relationId: string;
   userIdentityId: string;
   conversationId: string;
 }
 
-export interface DirectChatMemoryAdmissionShadowEvidenceRecord {
+interface DirectChatMemoryAdmissionShadowEvidenceRecord {
   reportId: string;
   observedAt: number;
   evidenceOrigin: DirectChatMemoryShadowEvidenceOrigin;
@@ -59,7 +59,7 @@ export interface DirectChatMemoryAdmissionShadowEvidenceRecord {
   v2Comparison: MemoryAdmissionComparisonSemantics;
 }
 
-export interface DirectChatMemoryAdmissionShadowMetrics {
+interface DirectChatMemoryAdmissionShadowMetrics {
   totalObservations: number;
   comparable: number;
   incomparable: number;
@@ -77,14 +77,14 @@ export interface DirectChatMemoryAdmissionShadowMetrics {
   comparisonMismatchCounts: Record<MemoryAdmissionComparisonMismatchClass, number>;
 }
 
-export interface DirectChatMemoryAdmissionShadowDebugConfiguration {
+interface DirectChatMemoryAdmissionShadowDebugConfiguration {
   enabled: boolean;
   /** Explicit test/debug injection may enable collection outside a Vite dev build. */
   explicitDebug?: boolean;
   maxObservations?: number;
 }
 
-export interface DirectChatMemoryAdmissionShadowDebugApi {
+interface DirectChatMemoryAdmissionShadowDebugApi {
   enable: () => void;
   disable: () => void;
   clear: () => void;
@@ -281,11 +281,6 @@ export function recordDirectChatMemoryAdmissionShadowEvidence(input: {
   } catch {
     // Shadow evidence is strictly fail-open. Production write and delivery do not depend on it.
   }
-}
-
-export function recordDirectChatMemoryAdmissionShadowFailure(): void {
-  // Failure count is intentionally represented in the export metrics by the
-  if (configured) failedOpenCount += 1;
 }
 
 export function exportDirectChatMemoryAdmissionShadowJson(): string {

@@ -1,6 +1,6 @@
 import type { KnowledgeKind, KnowledgeWriteCandidate, TemporalStatus } from "./characterKnowledgeTypes";
 
-export interface KnowledgeLanguageCues {
+interface KnowledgeLanguageCues {
   conditional: boolean;
   future: boolean;
   question: boolean;

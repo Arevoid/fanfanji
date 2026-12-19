@@ -18,7 +18,7 @@ export const loadCharacterScheduleStore = (): StorageResult<CharacterScheduleSto
   return { ...result, value: normalizeCharacterScheduleStore(result.value) };
 };
 
-export const saveCharacterScheduleStore = (store: CharacterScheduleStore): StorageWriteResult =>
+const saveCharacterScheduleStore = (store: CharacterScheduleStore): StorageWriteResult =>
   writeJson(storageKeys.characterSchedule, normalizeCharacterScheduleStore(store));
 
 export const saveCharacterScheduleEntry = (entry: CharacterScheduleEntry): StorageWriteResult => {

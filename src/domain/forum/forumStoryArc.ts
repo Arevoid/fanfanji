@@ -1,6 +1,6 @@
 import type { ForumReply, ForumThread } from "../../types";
 
-export type ForumStoryCategory = "emotion" | "campus" | "mystery" | "mild-horror" | "fantasy" | "urban-legend" | "help" | "rant" | "encounter" | "other";
+type ForumStoryCategory = "emotion" | "campus" | "mystery" | "mild-horror" | "fantasy" | "urban-legend" | "help" | "rant" | "encounter" | "other";
 export interface ForumStoryArc {
   category: ForumStoryCategory;
   status: "open" | "resolved" | "abandoned";

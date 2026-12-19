@@ -9,7 +9,7 @@
 export const MEMORY_ADMISSION_V2_PROMOTION_POLICY_VERSION =
   "memory-admission-v2-promotion-2" as const;
 
-export interface MemoryAdmissionV2PromotionGate {
+interface MemoryAdmissionV2PromotionGate {
   promotionEligible: true;
   incidents: { safety: 0; privacy: 0; accounting: 0 };
   formalSessions: 16;

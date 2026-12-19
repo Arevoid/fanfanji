@@ -1,10 +1,10 @@
 import type { Character, Message, UserSettings } from "../../../types";
 import type { CharacterRelationship } from "../../../domain/relationship/characterRelationship";
-import { imageAssetDb } from "../../../utils/imageAssetDb";
+import { imageAssetDb } from "../../../core/storage/imageAssetDb";
 import { generateCharacterImage, resolveCharacterImageContext } from "./characterImageService";
 import type { ImageGenerationTrigger } from "./imageGenerationIntent";
 
-export type CharacterImageDeliveryResult =
+type CharacterImageDeliveryResult =
   | { status: "missing-context" }
   | { status: "cancelled" }
   | { status: "stale" }

@@ -1,6 +1,6 @@
 import type { HomeScreenItem, HomeScreenPosition } from "../../types";
 
-export type HomeItemSize = HomeScreenItem["size"];
+type HomeItemSize = HomeScreenItem["size"];
 export const HOME_GRID_COLUMNS = 4;
 export const HOME_GRID_ROWS = 4;
 export const MAX_HOME_GRID_ROWS = 12;
@@ -60,7 +60,7 @@ export const normalizeHomeItemSize = (
 
 const isInteger = (value: number) => Number.isFinite(value) && Number.isInteger(value);
 
-export const isValidHomePosition = (
+const isValidHomePosition = (
   position: HomeScreenPosition | undefined,
   size: HomeItemSize,
   rowCount = MAX_HOME_GRID_ROWS,
@@ -78,7 +78,7 @@ export const isValidHomePosition = (
     && position.row + height <= normalizeRowCount(rowCount);
 };
 
-export type HomeOccupancy = Array<Array<string | null>>;
+type HomeOccupancy = Array<Array<string | null>>;
 
 const emptyOccupancy = (rowCount: number): HomeOccupancy =>
   Array.from({ length: normalizeRowCount(rowCount) }, () =>

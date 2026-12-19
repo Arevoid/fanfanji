@@ -15,7 +15,7 @@ export const isExplicitVoiceRequest = (text?: string): boolean =>
 export const hasExplicitVoicePreference = (character: Character): boolean =>
   character.voiceFrequency === "high" || VOICE_PREFERENCE_PATTERN.test(`${character.personality || ""}\n${character.backstory || ""}`);
 
-export type AutomaticVoiceScope = DirectInteractionScope;
+type AutomaticVoiceScope = DirectInteractionScope;
 
 /**
  * Direct-message records do not duplicate userIdentityId. The relationship ID

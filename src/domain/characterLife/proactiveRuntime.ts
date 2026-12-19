@@ -4,17 +4,17 @@ import type { CharacterScheduleEntry } from "./scheduleRuntime";
 import type { OpenLoopRecord } from "../continuity/openLoopRuntime";
 import type { CharacterEvent } from "./characterEventTypes";
 
-export const PROACTIVE_RUNTIME_SCHEMA_VERSION = 1 as const;
-export const PROACTIVE_DEFAULT_COOLDOWN_MS = 6 * 60 * 60 * 1000;
-export const PROACTIVE_DEFAULT_QUIET_PERIOD_MS = 30 * 60 * 1000;
+const PROACTIVE_RUNTIME_SCHEMA_VERSION = 1 as const;
+const PROACTIVE_DEFAULT_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const PROACTIVE_DEFAULT_QUIET_PERIOD_MS = 30 * 60 * 1000;
 
-export type ProactiveIntentType =
+type ProactiveIntentType =
   | "find_user"
   | "remind_promise"
   | "follow_up_topic"
   | "share_event"
   | "resolve_conflict";
-export type ProactiveIntentStatus = "planned" | "sent" | "dismissed" | "suppressed";
+type ProactiveIntentStatus = "planned" | "sent" | "dismissed" | "suppressed";
 
 export interface ProactiveIntentRecord extends CharacterLifeScope {
   schemaVersion: typeof PROACTIVE_RUNTIME_SCHEMA_VERSION;
@@ -27,7 +27,7 @@ export interface ProactiveIntentRecord extends CharacterLifeScope {
   cooldownUntil: number;
 }
 
-export type ProactiveBlockReason =
+type ProactiveBlockReason =
   | "disabled"
   | "quiet_period"
   | "cooldown"
@@ -48,7 +48,7 @@ const refs = (value: unknown): string[] => Array.from(new Set(
 const sameScope = (left: CharacterLifeScope, right: CharacterLifeScope): boolean =>
   left.relationId === right.relationId && left.characterId === right.characterId && left.userIdentityId === right.userIdentityId;
 
-export const normalizeProactiveIntent = (value: unknown): ProactiveIntentRecord | undefined => {
+const normalizeProactiveIntent = (value: unknown): ProactiveIntentRecord | undefined => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const candidate = value as Partial<ProactiveIntentRecord>;
   if (candidate.schemaVersion !== PROACTIVE_RUNTIME_SCHEMA_VERSION
@@ -168,7 +168,3 @@ export const createProactiveIntentRecord = (input: {
   };
 };
 
-export const transitionProactiveIntent = (
-  record: ProactiveIntentRecord,
-  status: ProactiveIntentStatus,
-): ProactiveIntentRecord => ({ ...record, status });

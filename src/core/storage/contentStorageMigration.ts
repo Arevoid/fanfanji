@@ -19,29 +19,29 @@ import { runStoragePreflight, type StoragePreflightResult } from "./storagePrefl
 import { beginContentStorageMigration } from "./contentStorageRuntimeLock";
 import { STORAGE_MIGRATION_SCRIPT_VERSION } from "./storageVersion";
 
-export const CONTENT_STORAGE_MIGRATION_ID = STORAGE_MIGRATION_SCRIPT_VERSION;
+const CONTENT_STORAGE_MIGRATION_ID = STORAGE_MIGRATION_SCRIPT_VERSION;
 
-export interface ContentStorageMigrationReport {
+interface ContentStorageMigrationReport {
   messageCount: number;
   offlineStoryCount: number;
   offlineStoryMessageCount: number;
   retainedLegacySources: string[];
 }
 
-export interface ContentStorageMigrationProgress {
+interface ContentStorageMigrationProgress {
   phase: "backup" | "messages" | "offlineStories" | "verifying" | "completed";
   completed: number;
   total: number;
 }
 
-export interface ContentStorageMigrationOptions {
+interface ContentStorageMigrationOptions {
   onProgress?: (progress: ContentStorageMigrationProgress) => void;
   preflight?: StoragePreflightResult;
   /** Must only be set from an explicit user-confirmed recovery action. */
   resumeInterrupted?: boolean;
 }
 
-export class ContentStorageMigrationError extends Error {
+class ContentStorageMigrationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ContentStorageMigrationError";

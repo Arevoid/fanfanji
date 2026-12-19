@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { UserSettings } from "../../types";
-import { fontAssetDb } from "../../utils/fontAssetDb";
+import { fontAssetDb } from "../../core/storage/fontAssetDb";
 import {
   buildFontFaceSource,
   GLOBAL_FONT_FACE_NAME,

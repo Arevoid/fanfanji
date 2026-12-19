@@ -10,7 +10,7 @@ import type {
 } from "../../../domain/reading/types";
 import { parseReadingDocument } from "./readingParser";
 
-export type ReadingLibraryErrorCode = "store-unavailable" | "book-not-found" | "asset-not-found" | "save-failed" | "parse-failed";
+type ReadingLibraryErrorCode = "store-unavailable" | "book-not-found" | "asset-not-found" | "save-failed" | "parse-failed";
 
 export class ReadingLibraryError extends Error {
   constructor(public readonly code: ReadingLibraryErrorCode, message: string) {

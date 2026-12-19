@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { imageAssetDb } from "../../../utils/imageAssetDb";
+import { imageAssetDb } from "../../../core/storage/imageAssetDb";
 
-export interface StoredChatImageProps {
+interface StoredChatImageProps {
   assetId: string;
   alt: string;
   generated?: boolean;

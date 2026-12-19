@@ -17,7 +17,7 @@ export function isOfflineStoryResumable(story: OfflineStory): boolean {
   return hasOfflineContent || hasPersistedHandoff;
 }
 
-export interface OfflineStoryResumeScope {
+interface OfflineStoryResumeScope {
   characterId: string;
   relationId?: string | null;
   userIdentityId: string;

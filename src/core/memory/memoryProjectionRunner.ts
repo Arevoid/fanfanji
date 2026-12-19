@@ -9,8 +9,8 @@ import type { MemoryProjectionJob } from "../../domain/memory/memoryProjectionJo
 import type { ConversationSummaryRecord, KnowledgeClaim } from "../../domain/characterKnowledge/characterKnowledgeTypes";
 import { executeConversationSummaryProjection } from "./memoryConversationSummaryProjectionExecutor";
 
-export const MEMORY_PROJECTION_RUNNER_CAP = 5;
-export const MEMORY_PROJECTION_LEASE_DURATION_MS = 45_000;
+const MEMORY_PROJECTION_RUNNER_CAP = 5;
+const MEMORY_PROJECTION_LEASE_DURATION_MS = 45_000;
 const runtimeOwnerId = createId("memory-projection-runner");
 
 type RunnerRepository = Pick<MemoryProjectionJobIndexedDbRepository, "listPending" | "reclaimExpired" | "markRunning" | "markCompleted" | "markFailed">;
@@ -18,7 +18,7 @@ type SummaryWriter = {
   appendMany: (records: readonly ConversationSummaryRecord[]) => { success: boolean } | Promise<{ success: boolean }>;
 };
 
-export interface MemoryProjectionRunnerOptions {
+interface MemoryProjectionRunnerOptions {
   repository?: RunnerRepository;
   summaryWriter?: SummaryWriter;
   ownerId?: string;
@@ -29,7 +29,7 @@ export interface MemoryProjectionRunnerOptions {
   summaries?: readonly ConversationSummaryRecord[];
 }
 
-export interface MemoryProjectionRunnerDiagnostics {
+interface MemoryProjectionRunnerDiagnostics {
   databaseAvailable: boolean;
   jobsQueried: number;
   jobsAttempted: number;

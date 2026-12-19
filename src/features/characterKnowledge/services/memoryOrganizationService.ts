@@ -27,10 +27,10 @@ import {applyInlineMemorySettingReviews,type MemorySettingReviewer} from "./memo
 export const MEMORY_ORGANIZATION_KEY = "phone_memory_organization_v1";
 export const MEMORY_ORGANIZATION_POLICY_VERSION=3;
 export const MEMORY_MIGRATION_REQUEST_TIMEOUT_MS=180_000;
-export const organizationCorpusRevision = (claims: readonly KnowledgeClaim[], scope: CharacterTruthScope) => sourceRevision("semantic-state-v2:" + JSON.stringify(claims
+const organizationCorpusRevision = (claims: readonly KnowledgeClaim[], scope: CharacterTruthScope) => sourceRevision("semantic-state-v2:" + JSON.stringify(claims
   .filter((claim) => isExactTruthScope(claim, scope) && claim.status === "active" && !claim.recallDisabled)
   .map((claim) => [claim.id, organizationSourceRevision(claim)]).sort((a, b) => a[0].localeCompare(b[0]))));
-export interface OrganizationStore { version: 1; processed: Record<string, string>; reviewIds: string[];
+interface OrganizationStore { version: 1; processed: Record<string, string>; reviewIds: string[];
   migrationPolicyVersion?:2|3;
   migrationScopes?:Record<string,"completed"|"needs_review">;
   unresolved?:Record<string,{revision:string;attempts:number}>;

@@ -1,6 +1,6 @@
 import type { SmsMessage, SmsTimeline } from "../../domain/sms/smsTypes";
 
-export interface SmsConversationActivity {
+interface SmsConversationActivity {
   latestTimeline?: SmsTimeline;
   latestMessage?: SmsMessage;
   unreadCount: number;

@@ -11,7 +11,7 @@ import type { CharacterRelationship } from "../../../domain/relationship/charact
 import { serializeMessageContentForPrompt } from "../../chat/prompts/messagePromptSerializer";
 import { buildMemoryContext } from "../../characterKnowledge/services/memoryContextGateway";
 
-export interface MusicRecommendationResult {
+interface MusicRecommendationResult {
   trackId: string;
   reason?: string;
   source: "ai" | "local";

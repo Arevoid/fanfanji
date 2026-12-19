@@ -1,7 +1,7 @@
 import type { MomentVisibility } from "../../types";
 
 export type CharacterPhoneAppId = "chat" | "browser" | "schedule" | "gallery" | "diary" | "moments" | "notes" | "music" | "settings";
-export type CharacterPhoneLifeArtifactAppId = CharacterPhoneAppId | "phone" | "camera";
+type CharacterPhoneLifeArtifactAppId = CharacterPhoneAppId | "phone" | "camera";
 export type CharacterPhoneGeneratedAppId = Exclude<CharacterPhoneAppId, "settings"> | "phone";
 
 export const CHARACTER_PHONE_GENERATABLE_APPS: readonly { id: CharacterPhoneGeneratedAppId; label: string }[] = [
@@ -233,7 +233,7 @@ export interface CharacterPhoneMusicPlaylist {
   source?: "generated" | "user-library";
 }
 
-export type CharacterPhoneActionKind =
+type CharacterPhoneActionKind =
   | "phone_opened"
   | "app_opened"
   | "data_changed"
@@ -285,7 +285,7 @@ export interface CharacterPhoneImageSaveInput {
   sourceKey?: string;
 }
 
-export interface CharacterPhoneActivity {
+interface CharacterPhoneActivity {
   id: string;
   type: "unlock_failed" | "app_opened" | "user_edit";
   label: string;

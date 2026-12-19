@@ -2,9 +2,7 @@ import type { CharacterRelationship } from "./characterRelationship";
 
 /** Communication direction is persisted independently from the relationship label. */
 export type RelationshipBlockDirection = "user" | "character";
-export type RelationshipCommunicationStatus = "active" | "blocked";
-
-export type FriendRequestStatus =
+type FriendRequestStatus =
   | "pending"
   | "accepted"
   | "rejected"
@@ -63,10 +61,6 @@ export function isRelationshipBlocked(relation?: Pick<CharacterRelationship, "co
 
 export function createBlockCycleId(relationId: string, now = Date.now()): string {
   return `block-cycle-${relationId}-${now}`;
-}
-
-export function getBlockedDirection(relation?: Pick<CharacterRelationship, "blockedBy"> | null): RelationshipBlockDirection | undefined {
-  return relation?.blockedBy;
 }
 
 /**

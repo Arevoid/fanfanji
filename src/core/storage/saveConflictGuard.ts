@@ -1,7 +1,6 @@
 /** Compare the loaded snapshot inside the same transaction that writes it.
  * IndexedDB serializes overlapping readwrite transactions across windows.
  * No wall clock, lease, heartbeat or page-wide write ownership is involved. */
-export const SAVE_CONFLICT_MESSAGE = "数据已被其他页面更新，本次未覆盖。请保留当前输入，刷新后重试。";
 export function reportSaveConflict(key: string): void {
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent !== "undefined")
     window.dispatchEvent(new CustomEvent("fanfanji-storage-write-failed", {detail:{key,error:"conflict",source:"save-conflict"}}));

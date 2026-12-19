@@ -3,7 +3,7 @@ import type { RelationshipDimensions } from "./relationshipGrowth";
 
 export const RELATIONSHIP_STATE_PROJECTION_VERSION = 1;
 
-export type RelationshipTone = "neutral" | "warm" | "strained" | "repairing";
+type RelationshipTone = "neutral" | "warm" | "strained" | "repairing";
 
 export interface RelationshipOpenLoop {
   id: string;

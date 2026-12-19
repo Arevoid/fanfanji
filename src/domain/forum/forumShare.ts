@@ -8,7 +8,7 @@ import type {
 import type { CharacterRelationship } from "../relationship/characterRelationship";
 import { resolveCanonicalCharacterId } from "../character/characterIdentity";
 
-export interface ForumShareTarget {
+interface ForumShareTarget {
   relationship: CharacterRelationship;
   character: Character;
 }
@@ -94,11 +94,6 @@ export const removeForumSharesByRelation = (
   shares: readonly ForumShare[],
   relationId: string,
 ): ForumShare[] => shares.filter((share) => share.targetRelationId !== relationId);
-
-export const clearForumSharesByIdentity = (
-  shares: readonly ForumShare[],
-  ownerIdentityId: string,
-): ForumShare[] => shares.filter((share) => share.ownerIdentityId !== ownerIdentityId);
 
 export const cleanupForumDataForDeletedCharacter = (input: {
   shares: readonly ForumShare[];

@@ -1,11 +1,11 @@
 import { readJson, writeJson } from "../storage/storageAdapter";
 
 export const API_USAGE_METRICS_KEY = "fanfan_api_usage_metrics_v1";
-export const API_USAGE_RETENTION_DAYS = 90;
+const API_USAGE_RETENTION_DAYS = 90;
 
 export type ApiUsageOperation = "chat" | "translation" | "memory-extraction" | "personality";
 
-export interface ApiUsageDay {
+interface ApiUsageDay {
   day: string;
   requests: number;
   successes: number;
@@ -15,7 +15,7 @@ export interface ApiUsageDay {
   lastRequestAt: number;
 }
 
-export type ApiUsageMetrics = Partial<Record<ApiUsageOperation, ApiUsageDay[]>>;
+type ApiUsageMetrics = Partial<Record<ApiUsageOperation, ApiUsageDay[]>>;
 
 function currentDay(timestamp: number): string {
   return new Date(timestamp).toISOString().slice(0, 10);

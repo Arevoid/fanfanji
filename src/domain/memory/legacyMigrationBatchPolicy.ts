@@ -3,7 +3,7 @@ import type { KnowledgeClaim } from "../characterKnowledge/characterKnowledgeTyp
 export const LEGACY_MIGRATION_BATCH_SOURCES = 60;
 export const LEGACY_MIGRATION_BATCH_CHARACTERS = 24_000;
 export const LEGACY_MIGRATION_MAX_RESULT_ITEMS = 120;
-export const LEGACY_MIGRATION_MAX_OUTPUT_TOKENS = 16_384;
+const LEGACY_MIGRATION_MAX_OUTPUT_TOKENS = 16_384;
 export const LEGACY_MIGRATION_COMPACT_OUTPUT_RULE = "本次迁移大批次优先每来源1条重点，确有不同重要信息最多2条，全部items最多120条；不逐句生成。优先保留否定、条件、约定与真实变化，不为凑数新增记忆。未返回的来源继续保留旧方式，不追加请求补齐。";
 
 /** Reuse text analysis only; originals, provenance and derived IDs stay independent. */

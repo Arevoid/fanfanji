@@ -1,7 +1,7 @@
 import type { GeminiImageAuthMode, ImageApiProtocol, ImageAspectRatio } from "../types";
 import { API_REQUEST_TIMEOUTS, fetchWithTimeout } from "../utils/fetchWithTimeout";
 
-export interface ImageProxyRequest {
+interface ImageProxyRequest {
   protocol?: ImageApiProtocol;
   geminiAuthMode?: GeminiImageAuthMode;
   referenceImageSupported?: boolean;
@@ -13,7 +13,7 @@ export interface ImageProxyRequest {
   referenceImage?: { mimeType?: string; base64?: string };
 }
 
-export type ImageConnectionTestResult = { success: boolean; message: string; kind: "model-list" | "image-path" | "manual-model" | "unverified" };
+type ImageConnectionTestResult = { success: boolean; message: string; kind: "model-list" | "image-path" | "manual-model" | "unverified" };
 
 export class ImageApiError extends Error {
   constructor(public readonly status: number | undefined, public readonly code: string, message: string) {
@@ -21,7 +21,7 @@ export class ImageApiError extends Error {
   }
 }
 
-export const resolveServerImageProtocol = (protocol?: ImageApiProtocol): ImageApiProtocol => {
+const resolveServerImageProtocol = (protocol?: ImageApiProtocol): ImageApiProtocol => {
   if (!protocol) return "openai-images";
   if (protocol === "openai-images" || protocol === "gemini-native-image" || protocol === "imagen-text") return protocol;
   throw new Error(`不支持的图片 API 协议：${String(protocol)}。`);
@@ -44,7 +44,7 @@ export const baseFor = (endpoint: string, protocol: ImageApiProtocol) => {
   return base.replace(/\/models(?:\/[^/]+(?::(?:generateContent|predict))?)?$/, "");
 };
 
-export const protocolSupportsReferenceImage = (input: Pick<ImageProxyRequest, "protocol" | "referenceImageSupported">) =>
+const protocolSupportsReferenceImage = (input: Pick<ImageProxyRequest, "protocol" | "referenceImageSupported">) =>
   resolveServerImageProtocol(input.protocol) === "openai-images" || (resolveServerImageProtocol(input.protocol) === "gemini-native-image" && input.referenceImageSupported === true);
 
 function headersFor(protocol: ImageApiProtocol, apiKey: string, authMode?: GeminiImageAuthMode): Record<string, string> {
@@ -89,7 +89,7 @@ async function ensureOk(response: Response, action: "model-list" | "image-path" 
   throw new ImageApiError(response.status, action, statusMessage(response.status, action, summary));
 }
 
-export function parseImageModels(data: any): string[] {
+function parseImageModels(data: any): string[] {
   const list = Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : Array.isArray(data) ? data : [];
   return list.map((item: any) => typeof item === "string" ? item : item?.id || item?.name || item?.model).filter(Boolean).map((model: string) => model.replace(/^models\//, ""));
 }

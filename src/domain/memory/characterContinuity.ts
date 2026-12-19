@@ -34,7 +34,7 @@ export interface CharacterLifeEpisode {
   participantIds?: string[];
   activity?: CharacterLifeActivity;
 }
-export interface ContinuityTask {
+interface ContinuityTask {
   id: string; scope: CharacterTruthScope; day: string; startedAt: number;
   status: "running" | "completed" | "failed"; attempts: number; nextAttemptAt?: number;
   evidenceVersions?: Record<string, string>;

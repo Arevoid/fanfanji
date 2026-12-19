@@ -17,7 +17,7 @@ export const getRelationshipNetworkNpcActorCharacterId = (npcId: string): string
 export const getRelationshipNetworkNpcActorRelationId = (npcId: string): string =>
   `relationship-network-npc-relation:${npcId}`;
 
-export function createRelationshipNetworkNpcActorCharacter(
+function createRelationshipNetworkNpcActorCharacter(
   npc: RelationshipNetworkNpc,
   ownerIdentityId: string,
 ): Character {
@@ -39,7 +39,7 @@ export function createRelationshipNetworkNpcActorCharacter(
   };
 }
 
-export interface RelationshipNetworkNpcActor {
+interface RelationshipNetworkNpcActor {
   character: Character;
   relationship: CharacterRelationship;
   isPromoted: boolean;

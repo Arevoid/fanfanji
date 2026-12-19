@@ -53,8 +53,3 @@ export function announceSchedulerLeaseRelease(id: string, ownerId: string): void
 }
 
 /** Test-only reset; no production caller should need to close the shared channel. */
-export function resetSchedulerLeaseChannelForTests(): void {
-  peerLeases.clear();
-  channel?.close();
-  channel = null;
-}

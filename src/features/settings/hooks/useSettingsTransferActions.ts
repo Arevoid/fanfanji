@@ -1,3 +1,4 @@
+import { getLocalStorage } from "../../../core/storage/storageAdapter";
 import type { ChangeEvent, Dispatch, SetStateAction } from "react";
 import type { ChatIconOverrides, ChatThemeEntry, UserSettings } from "../../../types";
 import { sanitizeChatIcons } from "../../../types";
@@ -16,7 +17,7 @@ import {
   type DesktopThemeEntry,
 } from "../../home/desktopModuleBackup";
 
-export const GLOBAL_CHAT_THEME_LIBRARY_STORAGE_KEY = "phone_global_chat_theme_library";
+const GLOBAL_CHAT_THEME_LIBRARY_STORAGE_KEY = "phone_global_chat_theme_library";
 
 export const loadChatThemeLibrary = (storage: Pick<Storage, "getItem">): ChatThemeEntry[] => {
   const raw = storage.getItem(GLOBAL_CHAT_THEME_LIBRARY_STORAGE_KEY);
@@ -41,7 +42,7 @@ export const loadChatThemeLibrary = (storage: Pick<Storage, "getItem">): ChatThe
   }
 };
 
-export const saveChatThemeLibrary = (entries: ChatThemeEntry[], storage: Pick<Storage, "setItem">) => {
+const saveChatThemeLibrary = (entries: ChatThemeEntry[], storage: Pick<Storage, "setItem">) => {
   storage.setItem(GLOBAL_CHAT_THEME_LIBRARY_STORAGE_KEY, JSON.stringify(entries));
 };
 
@@ -114,7 +115,7 @@ export function useSettingsTransferActions({
         createdAt: now,
       };
       const nextThemes = [...chatThemes, entry];
-      saveChatThemeLibrary(nextThemes, localStorage);
+      saveChatThemeLibrary(nextThemes, getLocalStorage()!);
       setChatThemes(nextThemes);
       setChatGlobalCSS(nextCss);
       setChatIcons(nextIcons);
@@ -138,14 +139,14 @@ export function useSettingsTransferActions({
 
   const deleteChatTheme = (id: string) => {
     const nextThemes = chatThemes.filter((theme) => theme.id !== id);
-    saveChatThemeLibrary(nextThemes, localStorage);
+    saveChatThemeLibrary(nextThemes, getLocalStorage()!);
     setChatThemes(nextThemes);
     handleSave({ chatThemes: nextThemes });
   };
 
   const downloadDesktopModuleBackup = () => {
     try {
-      const backup = buildDesktopModuleBackup(settings, localStorage);
+      const backup = buildDesktopModuleBackup(settings, getLocalStorage()!);
       const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
       const link = document.createElement("a");
       const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -173,9 +174,9 @@ export function useSettingsTransferActions({
         const importedName = file.name.replace(/\.[^.]+$/, "").trim() || "导入桌面主题";
         const entry: DesktopThemeEntry = { id: `desktop-theme-${now}`, name: importedName, createdAt: now, backup };
         const nextThemes = [...desktopThemes, entry];
-        saveDesktopThemeLibrary(nextThemes, localStorage);
+        saveDesktopThemeLibrary(nextThemes, getLocalStorage()!);
         setDesktopThemes(nextThemes);
-        applyDesktopModuleBackup(backup, localStorage);
+        applyDesktopModuleBackup(backup, getLocalStorage()!);
         alert("桌面模块已导入，应用将刷新以应用新外观。");
         window.location.reload();
       } catch (error: unknown) {
@@ -186,13 +187,13 @@ export function useSettingsTransferActions({
   };
 
   const applyDesktopTheme = (theme: DesktopThemeEntry) => {
-    applyDesktopModuleBackup(theme.backup, localStorage);
+    applyDesktopModuleBackup(theme.backup, getLocalStorage()!);
     window.location.reload();
   };
 
   const deleteDesktopTheme = (id: string) => {
     const nextThemes = desktopThemes.filter((theme) => theme.id !== id);
-    saveDesktopThemeLibrary(nextThemes, localStorage);
+    saveDesktopThemeLibrary(nextThemes, getLocalStorage()!);
     setDesktopThemes(nextThemes);
   };
 

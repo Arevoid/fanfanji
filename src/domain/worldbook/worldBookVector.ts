@@ -3,9 +3,9 @@ import { buildSemanticVector, cosineSimilarity, tokenizeMemoryText } from "../me
 
 /** Similarity cutoff tuned for the deterministic local vector fallback. */
 export const WORLD_BOOK_VECTOR_MATCH_THRESHOLD = 0.3;
-export const WORLD_BOOK_VECTOR_RESULT_LIMIT = 8;
+const WORLD_BOOK_VECTOR_RESULT_LIMIT = 8;
 
-export interface WorldBookVectorCandidate {
+interface WorldBookVectorCandidate {
   entry: WorldBookEntry;
   score: number;
 }

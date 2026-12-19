@@ -1,6 +1,6 @@
 import type { ChatRuntimeContext } from "../context/chatRuntimeContext";
 
-export interface ChatTypingScopeEntry<TCharacter> {
+interface ChatTypingScopeEntry<TCharacter> {
   isTyping: boolean;
   activity: "typing" | "generating-image";
   characterOverride: TCharacter | null;

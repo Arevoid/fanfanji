@@ -2,7 +2,7 @@ import type { CharacterTruthScope, KnowledgeClaim } from "../characterKnowledge/
 import { isExactTruthScope } from "../characterKnowledge/knowledgeConflictPolicy";
 import { sourceRevision } from "../characterKnowledge/knowledgeEvolution";
 
-export interface SemanticMemoryEntry { claimId: string; revision: string; vector: number[] }
+interface SemanticMemoryEntry { claimId: string; revision: string; vector: number[] }
 export interface SemanticMemoryIndex { version: 1; scope: CharacterTruthScope; provider: string; entries: SemanticMemoryEntry[];
   pending?: { claimId: string; revision: string }[]; updatedAt?: number; state?: "ready" | "pending" | "limited" | "failed";
   failureCode?: "authentication" | "rate_limit" | "endpoint" | "timeout" | "invalid_vectors" | "unavailable" }

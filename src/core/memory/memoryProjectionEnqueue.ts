@@ -23,7 +23,7 @@ export type MemoryProjectionEnqueueResult =
   | { kind: "unavailable"; error?: unknown }
   | { kind: "invalid" };
 
-export interface EnqueueConversationSummaryProjectionInput {
+interface EnqueueConversationSummaryProjectionInput {
   scope: MemoryProcessingScope;
   /** Must be the final canonical repository snapshot after append succeeds. */
   claims?: readonly KnowledgeClaim[];

@@ -2,7 +2,7 @@ import type { Character } from "../../../types";
 import type { CharacterRoutine } from "../../../domain/characterLife/characterRoutine/characterRoutineTypes";
 
 /** Settings that affect the next generated chat turn, resolved at send time. */
-export interface ChatTurnSettings {
+interface ChatTurnSettings {
   enableTimeAwareness: boolean;
   disableBracketActions: boolean;
 }

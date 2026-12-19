@@ -21,7 +21,7 @@ export function createLocalInnerVoiceFallback(): InlineInnerVoicePayload {
   };
 }
 
-export interface ParsedChatTurnResponse {
+interface ParsedChatTurnResponse {
   reply: string;
   translation?: string;
   innerVoice?: InlineInnerVoicePayload;
@@ -30,7 +30,7 @@ export interface ParsedChatTurnResponse {
   formatIssue?: "invalid-structured-response";
 }
 
-export interface ParsedGroupTurnReply {
+interface ParsedGroupTurnReply {
   sender: string;
   content: string;
   translation?: string;
@@ -38,7 +38,7 @@ export interface ParsedGroupTurnReply {
   redPacketAction?: GroupRedPacketAction;
 }
 
-export type GroupRedPacketAction = "claim_and_reply" | "claim_silent" | "decline_and_reply" | "silent";
+type GroupRedPacketAction = "claim_and_reply" | "claim_silent" | "decline_and_reply" | "silent";
 
 const readRedPacketAction = (value: unknown): GroupRedPacketAction | undefined =>
   value === "claim_and_reply" || value === "claim_silent" || value === "decline_and_reply" || value === "silent"

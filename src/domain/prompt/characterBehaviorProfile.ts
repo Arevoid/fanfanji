@@ -7,7 +7,7 @@ import type { Character } from "../../types";
  * projection is deliberately derived at request time so old character cards
  * keep working without a migration and the raw document is never rewritten.
  */
-export type CharacterBehaviorTriggerId =
+type CharacterBehaviorTriggerId =
   | "late_return"
   | "unknown_companion"
   | "romantic_rival"
@@ -15,14 +15,14 @@ export type CharacterBehaviorTriggerId =
   | "dependency_threat"
   | "safety_concern";
 
-export interface CharacterBehaviorSignal {
+interface CharacterBehaviorSignal {
   id: CharacterBehaviorTriggerId;
   label: string;
   matchedTerms: string[];
   intensity: "low" | "medium" | "high";
 }
 
-export interface CharacterBehaviorProfile {
+interface CharacterBehaviorProfile {
   /** True only when the source card explicitly supports attachment/control logic. */
   isBehaviorDriven: boolean;
   relationshipRole: string;
@@ -33,7 +33,7 @@ export interface CharacterBehaviorProfile {
   evidence: string[];
 }
 
-export interface CharacterBehaviorPromptInput {
+interface CharacterBehaviorPromptInput {
   character: Pick<Character, "name" | "personality" | "backstory" | "remark">;
   currentMessage: string;
   recentContext?: string;

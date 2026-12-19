@@ -1,4 +1,4 @@
-export interface OfflineMemorySyncNotification {
+interface OfflineMemorySyncNotification {
   message: string;
   isError?: boolean;
 }

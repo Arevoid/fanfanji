@@ -1,7 +1,7 @@
 import type {Message,OfflineStory} from "../../types";
 import {getOfflineMemorySourceMessages,offlineMemorySourceRevision,isOfflineStoryMessageSyncable} from "./offlineMemorySync";
-export const OFFLINE_ARCHIVE_TURNS=6;
-export const OFFLINE_ARCHIVE_CHARACTERS=12_000;
+const OFFLINE_ARCHIVE_TURNS=6;
+const OFFLINE_ARCHIVE_CHARACTERS=12_000;
 export function shouldArchiveOfflineProgress(story:OfflineStory):boolean {
  const messages=getOfflineMemorySourceMessages(story);
  return messages.filter(message=>message.sender==="character").length>=OFFLINE_ARCHIVE_TURNS

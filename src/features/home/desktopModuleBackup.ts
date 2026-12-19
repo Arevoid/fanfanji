@@ -2,7 +2,7 @@ import type { HomeScreenItem, UserSettings } from "../../types";
 import { normalizeHomeScreenLayout } from "./homeGrid";
 import { decodeJsonStorageText, encodeJsonStorageText } from "../../core/storage/storageAdapter";
 
-export const DESKTOP_SETTING_KEYS = [
+const DESKTOP_SETTING_KEYS = [
   "wallpaper", "wallpaperSource", "customIcons", "dockApps", "dockColor", "dockOpacity", "dockBorderRadius",
   "widgetOpacity", "widgetBorderRadius", "iconBorderRadius", "iconBgOpacity",
   "iconBorderWidth", "iconBorderOpacity", "iconBorderEnabled", "hideAppNames",
@@ -19,7 +19,7 @@ const DESKTOP_STORAGE_KEYS = new Set([
 ]);
 const WIDGET_STORAGE_PREFIXES = ["album_widget_photos_", "calendar_album_", "anniversary_", "time_widget_", "welcome_widget_"];
 
-export interface DesktopModuleBackup {
+interface DesktopModuleBackup {
   format: "fanfanji-desktop-module";
   version: 1;
   exportedAt: number;
@@ -29,7 +29,7 @@ export interface DesktopModuleBackup {
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 
-export const DESKTOP_THEME_LIBRARY_STORAGE_KEY = "phone_desktop_theme_library";
+const DESKTOP_THEME_LIBRARY_STORAGE_KEY = "phone_desktop_theme_library";
 
 export interface DesktopThemeEntry {
   id: string;

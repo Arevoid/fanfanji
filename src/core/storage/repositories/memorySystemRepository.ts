@@ -1,8 +1,8 @@
 import {readJson,writeJson} from "../storageAdapter";
 export const MEMORY_SYSTEM_KEY="phone_memory_system_v1";
-export type MemoryMigrationChoice="pending"|"declined"|"accepted";
-export interface MigrationRequestStats {runId:string;attempted:number;succeeded:number;failed:number}
-export interface MemoryMigrationResult {
+type MemoryMigrationChoice="pending"|"declined"|"accepted";
+interface MigrationRequestStats {runId:string;attempted:number;succeeded:number;failed:number}
+interface MemoryMigrationResult {
  status: "completed"|"partial"|"failed"|"interrupted"|"unknown";
  total:number;organizedBefore:number;newlyOrganized:number;organized:number;preserved:number;inactive:number;missing:number;orphans:number;
  filtered?:number;pending?:number;savedBatches?:number;failedBatches?:number;

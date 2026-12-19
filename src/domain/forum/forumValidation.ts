@@ -18,7 +18,7 @@ export interface ForumGeneratedThreadCandidate {
   replies?: ForumGeneratedReplyCandidate[];
 }
 
-export interface ForumGeneratedEventCandidate {
+interface ForumGeneratedEventCandidate {
   localId: string;
   actorSlot: string;
   kind: "reply" | "author-update";

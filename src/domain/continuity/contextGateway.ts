@@ -14,7 +14,7 @@ import {
   type ContinuityScope,
 } from "./continuityTypes";
 
-export type ContextVisibility =
+type ContextVisibility =
   | "KNOWN_BY_CHARACTER"
   | "PRIVATE_TO_USER"
   | "PRIVATE_TO_CHARACTER"
@@ -22,7 +22,7 @@ export type ContextVisibility =
   | "SHARED_WITH_CHARACTER"
   | "OTHER_CHARACTER_PRIVATE";
 
-export interface CrossAppContextInput {
+interface CrossAppContextInput {
   app: ContinuityApp;
   scope: ContinuityScope;
   scene?: ContinuityScene;
@@ -37,7 +37,7 @@ export interface CrossAppContextInput {
   schedules?: readonly CharacterScheduleEntry[];
 }
 
-export interface CrossAppContextSnapshot {
+interface CrossAppContextSnapshot {
   app: ContinuityApp;
   scope: ContinuityScope;
   scene: ContinuityScene;

@@ -2,7 +2,7 @@ import type { CharacterPhoneGeneratedAppId, CharacterPhoneRecord } from "../../d
 
 export const CHARACTER_PHONE_GENERATION_COOLDOWN_MS = 3 * 60 * 60 * 1000;
 
-export interface CharacterPhoneGenerationCooldown {
+interface CharacterPhoneGenerationCooldown {
   appId: CharacterPhoneGeneratedAppId;
   until: number;
 }

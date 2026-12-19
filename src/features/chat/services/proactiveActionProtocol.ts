@@ -9,9 +9,9 @@ export interface ProactiveActionDirective {
   reason: string;
 }
 
-export type ProactiveActionDirectiveError = "multiple_directives" | "malformed_json" | "invalid_directive";
+type ProactiveActionDirectiveError = "multiple_directives" | "malformed_json" | "invalid_directive";
 
-export interface ProactiveActionParseResult {
+interface ProactiveActionParseResult {
   visibleText: string;
   directive?: ProactiveActionDirective;
   error?: ProactiveActionDirectiveError;
@@ -52,4 +52,3 @@ export function parseProactiveActionDirective(input: { text: string }): Proactiv
   }
 }
 
-export { PROACTIVE_ACTION_START, PROACTIVE_ACTION_END };

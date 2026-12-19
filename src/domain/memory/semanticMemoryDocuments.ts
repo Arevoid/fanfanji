@@ -9,8 +9,8 @@ export function isIndexableSemanticClaim(claim: KnowledgeClaim, scope: Character
     && (!claim.supersededById || isHistoricalKnowledgeVersion(claim))
     && (claim.validFrom === undefined || claim.validFrom <= now);
 }
-export const SEMANTIC_DOCUMENT_CHUNK_SIZE = 600;
-export const semanticDocumentId = (kind: string, id: string, part: number) => JSON.stringify([kind, id, part]);
+const SEMANTIC_DOCUMENT_CHUNK_SIZE = 600;
+const semanticDocumentId = (kind: string, id: string, part: number) => JSON.stringify([kind, id, part]);
 export function chunkSemanticDocument(claim: KnowledgeClaim, kind: string): KnowledgeClaim[] {
   const revision = semanticClaimRevision(claim); const chunks: KnowledgeClaim[] = [];
   let offset = 0;

@@ -5,7 +5,7 @@ import type { AiReadingContextProjection } from "./aiReadingBoundary";
 
 export type ReadingAiResponseKind = "comment" | "discussion_reply" | "invitation_reply";
 
-export interface ReadingAiMemoryCandidate {
+interface ReadingAiMemoryCandidate {
   candidateId: string;
   content: string;
   importance?: number;
@@ -24,13 +24,13 @@ export interface ReadingAiResponse {
   memoryCandidate?: ReadingAiMemoryCandidate;
 }
 
-export interface ReadingMemoryCandidate extends ReadingAiMemoryCandidate {
+interface ReadingMemoryCandidate extends ReadingAiMemoryCandidate {
   scope: ReadingRoomScope;
   bookId: string;
   createdAt: number;
 }
 
-export type ReadingAiResponseValidation =
+type ReadingAiResponseValidation =
   | { ok: true; value: ReadingAiResponse }
   | { ok: false; error: string };
 
@@ -141,6 +141,3 @@ export function confirmReadingMemoryCandidate(candidate: ReadingMemoryCandidate,
   };
 }
 
-export function readingCommentKindForResponse(kind: ReadingAiResponseKind): ReadingCommentKind {
-  return kind === "comment" ? "paragraph" : "reply";
-}

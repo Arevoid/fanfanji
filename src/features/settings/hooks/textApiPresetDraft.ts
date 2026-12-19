@@ -1,6 +1,6 @@
 import type { ApiPreset } from "../../../types";
 
-export type TextApiPresetDraft = Pick<
+type TextApiPresetDraft = Pick<
   ApiPreset,
   "name" | "apiEndpoint" | "apiKey" | "selectedModel" | "apiTemperature" | "streamCompatible"
 >;

@@ -48,20 +48,41 @@ function isQuotaExceededError(error: unknown): boolean {
     || candidate.code === 1014;
 }
 
-function getStorage(): Storage | null {
+/**
+ * The single entry point for direct localStorage access. Callers that need
+ * the raw Storage object (backup enumeration, full clear, injected-storage
+ * loaders) go through here instead of touching window.localStorage.
+ */
+export function getLocalStorage(): Storage | null {
   if (typeof window === "undefined") return null;
 
   try {
-    return window.localStorage;
+    return window.localStorage ?? null;
   } catch (error) {
     console.warn("[storage] localStorage is unavailable.", error);
     return null;
   }
 }
 
+export function hasLocalStorage(): boolean {
+  const storage = getLocalStorage();
+  return storage !== null && typeof storage.getItem === "function";
+}
+
+export function listLocalStorageKeys(): string[] {
+  const storage = getLocalStorage();
+  if (!storage) return [];
+  const keys: string[] = [];
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (key !== null) keys.push(key);
+  }
+  return keys;
+}
+
 export function readString(key: string): StorageResult<string | null> {
   if (memoryContentStore.active && isMemoryContentKey(key)) return memoryContentStore.read(key);
-  const storage = getStorage();
+  const storage = getLocalStorage();
   if (!storage) return { value: null, found: false, valid: false, error: "unavailable" };
 
   try {
@@ -90,13 +111,13 @@ export function readJson<T>(key: string, fallback: T): StorageResult<T> {
 export function writeString(key: string, value: string): StorageWriteResult {
   if (!canWriteMemoryStorage(key)) return { success: false, error: "verification" };
   if (memoryContentStore.active && isMemoryContentKey(key)) return memoryContentStore.stage({ [key]: value });
-  const storage = getStorage();
+  const storage = getLocalStorage();
   if (storage && usesPerSaveProtection() && isProtectedStorageKey(key))
     return localSaveGuard.stage(storage,key,value,() => writeStringUnchecked(key,value));
   return writeStringUnchecked(key,value);
 }
 function writeStringUnchecked(key: string, value: string): StorageWriteResult {
-  const storage = getStorage();
+  const storage = getLocalStorage();
   if (!storage) return { success: false, error: "unavailable" };
   if (typeof value !== "string") {
     console.warn(`[storage] Refused to write a non-string value to "${key}".`);
@@ -176,13 +197,13 @@ export function writeJson<T>(key: string, value: T, options?: StorageWriteOption
 export function remove(key: string): StorageWriteResult {
   if (!canWriteMemoryStorage(key)) return { success: false, error: "verification" };
   if (memoryContentStore.active && isMemoryContentKey(key)) return memoryContentStore.stage({ [key]: null });
-  const storage = getStorage();
+  const storage = getLocalStorage();
   if (storage && usesPerSaveProtection() && isProtectedStorageKey(key))
     return localSaveGuard.stage(storage,key,null,() => removeUnchecked(key));
   return removeUnchecked(key);
 }
 function removeUnchecked(key: string): StorageWriteResult {
-  const storage = getStorage();
+  const storage = getLocalStorage();
   if (!storage) return { success: false, error: "unavailable" };
 
   let previousValue: string | null;

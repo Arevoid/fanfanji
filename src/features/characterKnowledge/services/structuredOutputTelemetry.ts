@@ -6,12 +6,12 @@
  * credentials or headers.
  */
 
-export type StructuredOutputProtocolFamily =
+type StructuredOutputProtocolFamily =
   | "openai_compatible"
   | "gemini_native"
   | "unknown";
 
-export type StructuredOutputEnvelopeKind =
+type StructuredOutputEnvelopeKind =
   | "openai_choices"
   | "gemini_candidates"
   | "unknown";
@@ -41,7 +41,7 @@ export type StructuredOutputFinishReasonKind =
   | "missing"
   | "unknown";
 
-export type StructuredOutputParseStage = "json" | "jsonl" | "none" | "unknown";
+type StructuredOutputParseStage = "json" | "jsonl" | "none" | "unknown";
 
 export type StructuredOutputFailureStage =
   | "none"
@@ -81,13 +81,13 @@ export type StructuredOutputSchemaRejectReasonCode =
   | "missing_evidence_quote"
   | "unknown";
 
-export type StructuredOutputFallbackReasonCode =
+type StructuredOutputFallbackReasonCode =
   | "none"
   | "repair_request"
   | "model_fallback"
   | "unknown";
 
-export type StructuredOutputTextLengthBucket = "0" | "1-256" | "257-1024" | "1025-4096" | "4097+";
+type StructuredOutputTextLengthBucket = "0" | "1-256" | "257-1024" | "1025-4096" | "4097+";
 
 export interface StructuredOutputTelemetry {
   protocolFamily: StructuredOutputProtocolFamily;

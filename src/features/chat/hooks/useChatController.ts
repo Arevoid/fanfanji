@@ -11,7 +11,7 @@ import {
 import { getPendingExplicitImageRequest } from "../services/imageGenerationIntent";
 import type { ImageGenerationTrigger } from "../services/imageGenerationIntent";
 
-export type ChatResponseHandler = (
+type ChatResponseHandler = (
   userMessage: Message | null,
   history?: Message[],
   signal?: AbortSignal,
@@ -19,13 +19,13 @@ export type ChatResponseHandler = (
   ephemeralImage?: boolean,
 ) => Promise<void | DirectReplyLifecycleOutcome> | void;
 
-export type CharacterImageHandler = (
+type CharacterImageHandler = (
   trigger: ImageGenerationTrigger,
   userText: string,
   signal?: AbortSignal,
 ) => Promise<boolean>;
 
-export interface UseChatControllerOptions {
+interface UseChatControllerOptions {
   activeChatCharId: string | null;
   activeCharacter: Character | undefined;
   getQuotedSenderName?: (message: Message) => string | undefined;

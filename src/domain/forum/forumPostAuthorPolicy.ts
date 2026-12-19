@@ -1,6 +1,6 @@
 import type { ForumThread } from "../../types";
 
-export interface ForumPostAuthorPolicy {
+interface ForumPostAuthorPolicy {
   npcWeight: number;
   relationshipWeight: number;
   anonymousRelationshipProbability: number;
@@ -20,7 +20,7 @@ export const DEFAULT_FORUM_POST_AUTHOR_POLICY: ForumPostAuthorPolicy = {
   relationshipPostCooldownMs: 36 * 60 * 60 * 1000,
 };
 
-export const automaticForumThreads = (threads: readonly ForumThread[]) => threads
+const automaticForumThreads = (threads: readonly ForumThread[]) => threads
   .filter((thread) => thread.source !== "user" && thread.source !== "user-anonymous")
   .sort((a, b) => b.occurredAt - a.occurredAt);
 

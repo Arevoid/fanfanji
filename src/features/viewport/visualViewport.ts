@@ -1,6 +1,6 @@
 export const VISUAL_VIEWPORT_CHANGE_EVENT = "fanfanji:visual-viewport-change";
 
-export interface ViewportSnapshot {
+interface ViewportSnapshot {
   innerHeight: number;
   clientHeight: number;
   visualViewport?: {
@@ -37,7 +37,7 @@ export function getVisualViewportMetrics({ innerHeight, clientHeight, visualView
   };
 }
 
-export interface VisualViewportControllerEnvironment {
+interface VisualViewportControllerEnvironment {
   window: Window;
   document: Document;
   requestAnimationFrame: (callback: FrameRequestCallback) => number;

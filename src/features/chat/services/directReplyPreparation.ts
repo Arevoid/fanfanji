@@ -11,8 +11,8 @@ import {
 } from "../prompts/directChatPromptBuilder";
 import type { AliasIdentityResponseGuardContext } from "../../../domain/prompt/aliasIdentityResponseGuard";
 
-export type DirectReplyPreparationContextInput = DirectChatContextSnapshotInput;
-export type DirectReplyPreparationContext = DirectChatContextSnapshot;
+type DirectReplyPreparationContextInput = DirectChatContextSnapshotInput;
+type DirectReplyPreparationContext = DirectChatContextSnapshot;
 
 /**
  * Normal direct-reply preparation owns only the shared history snapshot and
@@ -27,7 +27,7 @@ export function prepareDirectReplyContext(
 
 export type DirectReplyPromptPreparationInput = Omit<DirectChatPromptBuilderInput, "diagnosticLabel">;
 
-export interface DirectReplyPreparationInput {
+interface DirectReplyPreparationInput {
   context: DirectReplyPreparationContext;
   prompt: DirectReplyPromptPreparationInput;
   message: string;
@@ -39,7 +39,7 @@ export interface DirectReplyPreparationInput {
   aliasIdentityGuard?: AliasIdentityResponseGuardContext;
 }
 
-export interface PreparedDirectReplyTurn {
+interface PreparedDirectReplyTurn {
   context: DirectReplyPreparationContext;
   systemInstruction: string;
   request: {

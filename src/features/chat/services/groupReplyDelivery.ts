@@ -1,6 +1,6 @@
 import type { Character, Message } from "../../../types";
 
-export interface GroupReplyDeliveryItem {
+interface GroupReplyDeliveryItem {
   message: Message;
   member: Character;
 }

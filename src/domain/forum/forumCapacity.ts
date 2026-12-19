@@ -3,8 +3,8 @@ import type { ForumActivityTask, ForumGenerationTask, ForumLikeHistoryRecord, Fo
 export const FORUM_HOME_PAGE_SIZE = 30;
 export const FORUM_REPLY_PAGE_SIZE = 50;
 export const FORUM_HISTORY_LIMIT = 200;
-export const FORUM_LIKE_LIMIT = 300;
-export const FORUM_NOTIFICATION_LIMIT = 300;
+const FORUM_LIKE_LIMIT = 300;
+const FORUM_NOTIFICATION_LIMIT = 300;
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
 
 const capPerIdentity = <T extends { ownerIdentityId: string }>(items: readonly T[], limit: number, timestamp: (item: T) => number): T[] => Object.values(items.reduce<Record<string, T[]>>((groups, item) => { (groups[item.ownerIdentityId] ||= []).push(item); return groups; }, {})).flatMap((group) => group.sort((a, b) => timestamp(b) - timestamp(a)).slice(0, limit));
@@ -25,4 +25,3 @@ export const compactForumState = (input: { visitHistory: ForumVisitHistory[]; li
   };
 };
 
-export const validateForumStorageLimits = (_state: Parameters<typeof compactForumState>[0]): string[] => [];

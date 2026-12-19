@@ -28,12 +28,12 @@ const isInScope = (message: Message, scope: ChatRuntimeContext): boolean =>
   && message.relationId === scope.relationId
   && (!message.conversationId || message.conversationId === scope.conversationId);
 
-export interface RecentUserImageCandidate {
+interface RecentUserImageCandidate {
   dataUrl: string;
   timestamp: number;
 }
 
-export interface RecentUserImageForTurnInput {
+interface RecentUserImageForTurnInput {
   messages: readonly Message[];
   userMessage?: Message | null;
   scope: ChatRuntimeContext;

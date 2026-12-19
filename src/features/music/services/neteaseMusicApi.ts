@@ -9,7 +9,7 @@ import type {
   NeteaseLyrics,
 } from "../neteaseTypes";
 
-export interface NeteaseMusicLibrarySnapshot {
+interface NeteaseMusicLibrarySnapshot {
   account: NeteaseAccount;
   playlists: NeteasePlaylist[];
   dailyTracks: NeteaseTrack[];
@@ -172,16 +172,12 @@ export const getNeteasePlaylistTracksPage = async (playlistId: string, options: 
   return request;
 };
 
-export const getNeteasePlaylistTracks = async (playlistId: string): Promise<NeteaseTrack[]> => {
-  return (await getNeteasePlaylistTracksPage(playlistId)).tracks;
-};
-
 export const searchNeteaseTracks = async (keywords: string): Promise<NeteaseTrack[]> => {
   const payload = await requestJson(`/api/music/netease/search?keywords=${encodeURIComponent(keywords)}`, { method: "GET" });
   return Array.isArray(payload.tracks) ? payload.tracks as NeteaseTrack[] : [];
 };
 
-export const getNeteaseDailyRecommendations = async (): Promise<NeteaseTrack[]> => {
+const getNeteaseDailyRecommendations = async (): Promise<NeteaseTrack[]> => {
   const payload = await requestJson(`/api/music/netease/recommendations/daily?t=${Date.now()}`, { method: "GET" });
   return Array.isArray(payload.tracks) ? payload.tracks as NeteaseTrack[] : [];
 };
@@ -232,15 +228,6 @@ export const clearNeteaseMusicLibraryCache = (): void => {
   libraryCache = null;
   libraryPromise = null;
   playlistTracksCache.clear();
-};
-
-export const getNeteaseTrackUrl = async (trackId: string, level: "standard" | "higher" | "exhigh" = "standard"): Promise<NeteasePlayableTrack> => {
-  const payload = await requestJson(`/api/music/netease/tracks/${encodeURIComponent(trackId)}/url`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ level }),
-  });
-  return payload.track as NeteasePlayableTrack;
 };
 
 export const getNeteaseTrackStreamUrl = (trackId: string, level: "standard" | "higher" | "exhigh" = "standard"): string =>

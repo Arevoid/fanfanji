@@ -1,4 +1,4 @@
-export interface OfflineIdentityBindingInput {
+interface OfflineIdentityBindingInput {
   characterNames: readonly string[];
   userName?: string;
 }

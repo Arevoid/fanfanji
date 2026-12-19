@@ -6,7 +6,7 @@ export interface CharacterReference {
   content: string;
 }
 
-export const CHAT_ICON_KEYS = [
+const CHAT_ICON_KEYS = [
   "image", "textImage", "camera", "voice", "sticker", "redPacket", "transfer",
   "location", "call", "video", "file", "favorite", "screenShare", "plus", "more",
   "close", "back", "menu", "profile", "send", "sendOnly", "sendReply", "stop",
@@ -187,8 +187,8 @@ export interface Message {
   diaryShareId?: string;
 }
 
-export type DiaryAuthorType = "user" | "character";
-export type DiarySource = "manual" | "ai-auto" | "ai-manual";
+type DiaryAuthorType = "user" | "character";
+type DiarySource = "manual" | "ai-auto" | "ai-manual";
 
 /** A private local diary entry. Character entries are scoped to one relation. */
 export interface DiaryEntry {
@@ -215,7 +215,7 @@ export interface DiaryEntry {
 }
 
 /** A frozen, explicit diary disclosure for exactly one direct conversation. */
-export interface DiaryShareSnapshot {
+interface DiaryShareSnapshot {
   authorType: DiaryAuthorType;
   authorName: string;
   title?: string;
@@ -629,7 +629,7 @@ export type ForumGenerationTrigger =
   | "lazy"
   | "like-engagement"
   | "manual-thread-refresh";
-export type ForumGenerationTaskStatus = "running" | "succeeded" | "failed" | "stale";
+type ForumGenerationTaskStatus = "running" | "succeeded" | "failed" | "stale";
 
 export interface ForumGenerationTask {
   id: string;
@@ -961,7 +961,7 @@ export interface StylePreset {
 
 export type ThemeTokenMap = Record<string, string>;
 
-export interface ThemeTokenSet {
+interface ThemeTokenSet {
   light: ThemeTokenMap;
   dark?: ThemeTokenMap;
 }

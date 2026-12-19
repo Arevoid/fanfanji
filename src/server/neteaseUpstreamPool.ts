@@ -13,7 +13,7 @@ export type NeteaseUpstreamProbeResult =
   | { status: "incompatible"; reason?: string }
   | { status: "unavailable"; reason?: string };
 
-export type NeteaseUpstreamCapabilityProbe = (target: NeteaseUpstreamTarget) => Promise<NeteaseUpstreamProbeResult>;
+type NeteaseUpstreamCapabilityProbe = (target: NeteaseUpstreamTarget) => Promise<NeteaseUpstreamProbeResult>;
 
 interface UpstreamState {
   consecutiveFailures: number;

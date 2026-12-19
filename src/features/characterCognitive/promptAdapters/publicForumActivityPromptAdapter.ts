@@ -5,7 +5,7 @@ import type {
 } from "../../../domain/publicCognitive/publicForumCognitiveTypes";
 
 /** Prompt-safe public information for one public forum activity actor. */
-export interface PublicForumActivityPromptContext {
+interface PublicForumActivityPromptContext {
   character: {
     name: string;
     age?: string | number;

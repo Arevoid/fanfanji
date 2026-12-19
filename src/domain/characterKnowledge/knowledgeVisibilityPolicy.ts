@@ -2,12 +2,10 @@ import type { CharacterTruthScope, KnowledgeClaim, KnowledgePromptProjection } f
 import { isExactTruthScope } from "./knowledgeConflictPolicy";
 import { isKnowledgeTemporallyActive } from "./knowledgeTemporalPolicy";
 
-export const isKnowledgeVisibleToScope = (claim: KnowledgeClaim, scope: CharacterTruthScope): boolean =>
+const isKnowledgeVisibleToScope = (claim: KnowledgeClaim, scope: CharacterTruthScope): boolean =>
   claim.visibility === "relation_private" && isExactTruthScope(claim, scope);
 
 /** Relation-private truth is never public merely because it is safe in a direct prompt. */
-export const canExposeKnowledgeClaimPublicly = (_claim: KnowledgeClaim): false => false;
-
 export function selectKnowledgeForPrivatePrompt(
   claims: readonly KnowledgeClaim[],
   scope: CharacterTruthScope,

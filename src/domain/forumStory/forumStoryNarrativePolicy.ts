@@ -13,13 +13,13 @@ export type NarrativeStage =
   | "completed";
 
 /** Actions that a caller may consider at the current narrative phase. */
-export type ForumStoryNarrativeAction =
+type ForumStoryNarrativeAction =
   | "generate_comment"
   | "generate_update"
   | "generate_major_update"
   | "complete_story";
 
-export interface ForumStoryNarrativePolicyOptions {
+interface ForumStoryNarrativePolicyOptions {
   /** Minimum non-rejected events required to reach the climax. */
   readonly climaxEventCount?: number;
   /** Minimum published updates required to reach the climax. */
@@ -48,7 +48,7 @@ export interface ForumStoryNarrativeInput {
   readonly policy?: ForumStoryNarrativePolicyOptions;
 }
 
-export interface ForumStoryNarrativeDecision {
+interface ForumStoryNarrativeDecision {
   readonly stage: NarrativeStage;
   readonly allowedActions: readonly ForumStoryNarrativeAction[];
 }
@@ -161,7 +161,6 @@ export const evaluateForumStoryNarrative = (
 };
 
 /** Friendly aliases for callers that prefer the policy-object style. */
-export const getForumStoryNarrativeStage = evaluateForumStoryNarrative;
 export const ForumStoryNarrativePolicy = {
   evaluate: evaluateForumStoryNarrative,
 };

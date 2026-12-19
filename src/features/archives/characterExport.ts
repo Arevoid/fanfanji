@@ -1,7 +1,7 @@
 import type { Character, WorldBookEntry } from "../../types";
 import { getWorldBookCharacterIds } from "../../domain/worldbook/worldBookVisibility";
 
-export type PortableCharacterProfile = Pick<Character,
+type PortableCharacterProfile = Pick<Character,
   "name" | "age" | "avatar" | "gender" | "mbti" | "personality" | "backstory" | "replyLanguage" | "greeting" | "chatIdentityMode"
 >;
 
@@ -69,7 +69,7 @@ const readRawDocumentField = (text: string, labels: string): string => {
   return match?.[1] ? cleanRecognizedValue(match[1]) : "";
 };
 
-export const extractRawDocumentCharacterMetadata = (text: string) => {
+const extractRawDocumentCharacterMetadata = (text: string) => {
   const name = readRawDocumentField(text, "姓名|名字|昵称|角色名|人物名|name|character\\s*name");
   const ageValue = readRawDocumentField(text, "年龄|age");
   const ageMatch = ageValue.match(/\d{1,3}/);

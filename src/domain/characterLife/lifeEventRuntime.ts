@@ -6,8 +6,8 @@ import {
   type CharacterEventVisibility,
 } from "./characterEventTypes";
 
-export type LifeEventStatus = "planned" | "ongoing" | "completed" | "cancelled" | "missed";
-export type LifeEventVisibility = CharacterEventVisibility;
+type LifeEventStatus = "planned" | "ongoing" | "completed" | "cancelled" | "missed";
+type LifeEventVisibility = CharacterEventVisibility;
 
 export interface LifeEvent extends CharacterLifeScope {
   id: string;
@@ -24,7 +24,7 @@ export interface LifeEvent extends CharacterLifeScope {
   recordedAt: number;
 }
 
-export type LifeEventInput = Omit<LifeEvent, "schemaVersion" | "recordedAt" | "participants"> & {
+type LifeEventInput = Omit<LifeEvent, "schemaVersion" | "recordedAt" | "participants"> & {
   schemaVersion?: number;
   recordedAt?: number;
   participants?: readonly string[];
@@ -38,7 +38,7 @@ const boundedStrings = (value: unknown, max: number): string[] => Array.from(new
 
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
-export const normalizeLifeEvent = (value: unknown, now = Date.now()): LifeEvent | undefined => {
+const normalizeLifeEvent = (value: unknown, now = Date.now()): LifeEvent | undefined => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const candidate = value as Partial<LifeEvent> & { kind?: string; occurredAt?: number };
   const type = typeof candidate.type === "string" && candidate.type.trim()
@@ -123,4 +123,3 @@ export const deriveLifeEventStatus = (event: LifeEvent, now: number): LifeEventS
   return endAt !== undefined && endAt < now ? "missed" : event.status;
 };
 
-export const isLifeEvent = (value: unknown): value is LifeEvent => normalizeLifeEvent(value) !== undefined;

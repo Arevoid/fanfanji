@@ -1,4 +1,4 @@
-export type MemoryOrganizationFailureCode="budget"|"missing_api"|"authentication"|"quota"|"model_unavailable"|"provider_unavailable"|"timeout"|"invalid_response"|"incomplete_response"|"source_changed"|"storage"|"busy"|"unknown";
+type MemoryOrganizationFailureCode="budget"|"missing_api"|"authentication"|"quota"|"model_unavailable"|"provider_unavailable"|"timeout"|"invalid_response"|"incomplete_response"|"source_changed"|"storage"|"busy"|"unknown";
 export interface MemoryOrganizationFailure {code:MemoryOrganizationFailureCode;httpStatus?:number}
 export function isMemoryOrganizationFailure(input:unknown):input is MemoryOrganizationFailure{
  if(!input||typeof input!=="object"||Array.isArray(input))return false;

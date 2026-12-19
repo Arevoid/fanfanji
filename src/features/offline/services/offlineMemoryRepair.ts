@@ -29,7 +29,7 @@ export function needsOfflineMemoryRepair(story:OfflineStory){
   ||loadKnowledgeClaims().value.some(c=>c.source.storyId===story.id)
   ||loadConversationSummaries().value.some(s=>s.id.startsWith(`offline-story-summary:${story.id}:`)));
 }
-export function repairableOfflineMessages(story:OfflineStory){return getOfflineMemorySourceMessages(story,{includeSynced:true});}
+function repairableOfflineMessages(story:OfflineStory){return getOfflineMemorySourceMessages(story,{includeSynced:true});}
 function offlineRequestWindows(messages:readonly Message[]){
  const windows:Message[][]=[];let remaining=messages.flatMap(message=>splitOfflineSourceText(message.content).map(content=>({...message,content})));
  while(remaining.length){const batch=nextOfflineArchiveBatch(remaining);windows.push(batch);remaining=remaining.slice(batch.length);}return windows;

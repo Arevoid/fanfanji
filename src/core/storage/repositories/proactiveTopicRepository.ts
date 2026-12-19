@@ -8,7 +8,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(v
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const categories = new Set(["care", "daily_share", "hobby", "reminder", "emotional", "follow_up"]);
 
-export function normalizeProactiveTopicRecord(value: unknown): ProactiveTopicRecord | undefined {
+function normalizeProactiveTopicRecord(value: unknown): ProactiveTopicRecord | undefined {
   if (!isRecord(value)
     || !isText(value.topic)
     || !categories.has(value.category as string)
@@ -25,7 +25,7 @@ export function normalizeProactiveTopicRecord(value: unknown): ProactiveTopicRec
   };
 }
 
-export const normalizeProactiveTopicRecords = (values: readonly unknown[]): ProactiveTopicRecord[] => {
+const normalizeProactiveTopicRecords = (values: readonly unknown[]): ProactiveTopicRecord[] => {
   const keys = new Set<string>();
   return values.map(normalizeProactiveTopicRecord).filter((record): record is ProactiveTopicRecord => {
     if (!record) return false;
@@ -40,7 +40,7 @@ export const loadProactiveTopicRecords = (): StorageResult<ProactiveTopicRecord[
   const result = readArray<unknown>(storageKeys.proactiveTopicHistory, []);
   return { ...result, value: normalizeProactiveTopicRecords(result.value) };
 };
-export const saveProactiveTopicRecords = (records: readonly ProactiveTopicRecord[]): StorageWriteResult =>
+const saveProactiveTopicRecords = (records: readonly ProactiveTopicRecord[]): StorageWriteResult =>
   writeArray(storageKeys.proactiveTopicHistory, normalizeProactiveTopicRecords(records));
 export const appendProactiveTopicRecord = (record: ProactiveTopicRecord): StorageWriteResult =>
   saveProactiveTopicRecords([...loadProactiveTopicRecords().value, record]);

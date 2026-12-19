@@ -2,7 +2,7 @@ import type { Character, Message } from "../../types";
 import type { CharacterRelationship } from "../relationship/characterRelationship";
 import { serializeMessageContentForPrompt } from "../../features/chat/prompts/messagePromptSerializer";
 
-export interface InnerVoicePromptInput {
+interface InnerVoicePromptInput {
   character: Character;
   relationship?: CharacterRelationship;
   relationId?: string;

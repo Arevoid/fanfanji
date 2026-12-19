@@ -1,6 +1,6 @@
-import { aiAnalyzeSticker } from "../../../utils/stickerDb";
+import { aiAnalyzeSticker } from "../../../core/storage/stickerDb";
 
-export const MOMENT_PHOTO_ANALYSIS_PROMPT = `请客观识别这张朋友圈照片。只返回 JSON，不要代码块：
+const MOMENT_PHOTO_ANALYSIS_PROMPT = `请客观识别这张朋友圈照片。只返回 JSON，不要代码块：
 {"name":"不超过12个中文字符的画面主题","description":"不超过120个中文字符，说明主体、场景、可见文字、动作和关键细节；不要猜测图片外的信息"}`;
 
 /** Best-effort photo analysis for Moments; it never blocks publishing. */

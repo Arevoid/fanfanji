@@ -19,7 +19,7 @@ import {organizationSourceRevision} from "../../../domain/characterKnowledge/kno
 import {ensureMemorySystemReady} from "./memorySystemService";
 import {reconcileLegacySourceCutover} from "./memoryOrganizationService";
 
-export interface MigrationOrganizationProgress { completed: number; total: number; status: "running"|"completed"|"needs_review"|"failed";alreadyProcessed?:boolean;failure?:MemoryOrganizationFailure; }
+interface MigrationOrganizationProgress { completed: number; total: number; status: "running"|"completed"|"needs_review"|"failed";alreadyProcessed?:boolean;failure?:MemoryOrganizationFailure; }
 let active: Promise<MigrationOrganizationProgress> | undefined;
 export const isCompletingMemoryMigration=()=>Boolean(active);
 /** Confirm owns the entire pipeline, rather than merely scheduling one background batch. */

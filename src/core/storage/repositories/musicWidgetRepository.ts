@@ -4,9 +4,9 @@ import type {
   RelationshipMusicState,
 } from "../../../types";
 
-export const DUAL_MUSIC_WIDGET_CONFIGS_KEY = "phone_dual_music_widget_configs";
-export const IDENTITY_MUSIC_STATES_KEY = "phone_identity_music_states";
-export const RELATIONSHIP_MUSIC_STATES_KEY = "phone_relationship_music_states";
+const DUAL_MUSIC_WIDGET_CONFIGS_KEY = "phone_dual_music_widget_configs";
+const IDENTITY_MUSIC_STATES_KEY = "phone_identity_music_states";
+const RELATIONSHIP_MUSIC_STATES_KEY = "phone_relationship_music_states";
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 

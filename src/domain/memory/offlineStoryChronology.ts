@@ -1,6 +1,6 @@
 import type { Message } from "../../types";
 
-export interface StoryTimePoint { messageId:string; offset:number; order:number; messageOrder:number; expression:string; calendar?:string; anchorMessageId?:string; mode:"scene"|"recollection"|"plan"; }
+interface StoryTimePoint { messageId:string; offset:number; order:number; messageOrder:number; expression:string; calendar?:string; anchorMessageId?:string; mode:"scene"|"recollection"|"plan"; }
 const validDay=(year:number,month:number,day:number)=>{
   const value=new Date(Date.UTC(year,month-1,day));
   return year>=1000&&year<=9999&&value.getUTCFullYear()===year&&value.getUTCMonth()===month-1&&value.getUTCDate()===day?value.toISOString().slice(0,10):undefined;

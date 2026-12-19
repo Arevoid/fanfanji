@@ -1,14 +1,14 @@
 import { resolveCanonicalCharacterId } from "../../../domain/character/characterIdentity";
 import type { Character, Moment, MomentComment, MomentLikeActor, UserIdentity, UserSettings } from "../../../types";
 
-export interface MomentAuthorPresentation {
+interface MomentAuthorPresentation {
   name: string;
   avatar: string;
 }
 
 const identitiesOf = (settings: UserSettings): readonly UserIdentity[] => settings.identities || [];
 
-export function resolveMomentIdentity(identityId: string | undefined, settings: UserSettings): UserIdentity | undefined {
+function resolveMomentIdentity(identityId: string | undefined, settings: UserSettings): UserIdentity | undefined {
   if (!identityId) return undefined;
   return identitiesOf(settings).find((identity) => identity.id === identityId);
 }

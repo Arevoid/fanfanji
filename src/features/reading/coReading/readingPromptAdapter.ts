@@ -9,7 +9,7 @@ export interface ReadingPromptDiscussionMessage {
   body: string;
 }
 
-export interface ReadingPromptInput {
+interface ReadingPromptInput {
   character: Character;
   relationship: CharacterRelationship;
   room: ReadingRoom;
@@ -22,7 +22,7 @@ export interface ReadingPromptInput {
   roomGuidance?: string;
 }
 
-export interface ReadingPromptProjection {
+interface ReadingPromptProjection {
   system: string;
   user: string;
   priority: readonly string[];

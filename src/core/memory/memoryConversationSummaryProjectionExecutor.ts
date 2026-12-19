@@ -6,12 +6,12 @@ import { buildCanonicalMemoryCommitSnapshot } from "../../domain/memory/canonica
 
 type WriteResult = { success: boolean } | boolean | void;
 
-export type ConversationSummaryProjectionResult =
+type ConversationSummaryProjectionResult =
   | { kind: "current"; summary: ConversationSummaryRecord }
   | { kind: "written"; summary: ConversationSummaryRecord }
   | { kind: "failed"; errorCode: MemoryProjectionErrorCode };
 
-export interface ConversationSummaryProjectionInput {
+interface ConversationSummaryProjectionInput {
   job: MemoryProjectionJob;
   claims: readonly KnowledgeClaim[];
   summaries: readonly ConversationSummaryRecord[];

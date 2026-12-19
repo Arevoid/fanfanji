@@ -1,6 +1,6 @@
 import type { ReadingAnalysisEntityKind, ReadingAnalysisScope } from "../../../domain/reading/analysisTypes";
 
-export interface ReadingChapterAnalysisPromptInput {
+interface ReadingChapterAnalysisPromptInput {
   scope: ReadingAnalysisScope;
   chapterId: string;
   chapterTitle: string;
@@ -9,13 +9,13 @@ export interface ReadingChapterAnalysisPromptInput {
   nextSummary?: string;
 }
 
-export interface ReadingChapterAnalysisPrompt {
+interface ReadingChapterAnalysisPrompt {
   system: string;
   user: string;
   chapterTextLength: number;
 }
 
-export interface ReadingAnalysisEntityDraft {
+interface ReadingAnalysisEntityDraft {
   kind: ReadingAnalysisEntityKind;
   name: string;
   aliases: string[];
@@ -34,7 +34,7 @@ export interface ReadingChapterAnalysisResult {
   timeline?: string[];
 }
 
-export type ReadingAnalysisResponseValidation =
+type ReadingAnalysisResponseValidation =
   | { ok: true; value: ReadingChapterAnalysisResult }
   | { ok: false; error: string };
 

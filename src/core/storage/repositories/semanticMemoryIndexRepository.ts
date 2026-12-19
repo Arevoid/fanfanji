@@ -4,7 +4,7 @@ import { isSemanticMemoryIndex, type SemanticMemoryIndex } from "../../../domain
 import { canWriteMemoryStorage } from "../memoryWriterCoordination";
 import {readJson,writeJson} from "../storageAdapter";
 export const MEMORY_INDEX_CLEANUP_KEY="phone_memory_index_cleanup_v1";
-export interface MemoryIndexCleanupJob {id:string;relationIds:string[];characterIds:string[]}
+interface MemoryIndexCleanupJob {id:string;relationIds:string[];characterIds:string[]}
 export function readSemanticMemoryCleanupQueue(){
   const read=readJson<MemoryIndexCleanupJob[]>(MEMORY_INDEX_CLEANUP_KEY,[]);
   const valid=read.valid&&Array.isArray(read.value)&&read.value.every(job=>job&&typeof job.id==="string"&&Array.isArray(job.relationIds)&&job.relationIds.every(id=>typeof id==="string")&&Array.isArray(job.characterIds)&&job.characterIds.every(id=>typeof id==="string"));

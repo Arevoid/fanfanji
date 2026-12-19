@@ -5,7 +5,7 @@ import type { CharacterRelationship } from "../../domain/relationship/characterR
 
 const MAX_CONTEXT_MESSAGES = 12;
 
-export interface CharacterBlockAiInput {
+interface CharacterBlockAiInput {
   character: Pick<Character, "id" | "name" | "personality" | "backstory">;
   relationship: Pick<CharacterRelationship, "id" | "relationship" | "blockedBy" | "blockCycleId">;
   recentMessages?: readonly Message[];
@@ -16,7 +16,7 @@ export interface CharacterBlockAiInput {
   now?: number;
 }
 
-export interface CharacterBlockAiOutput {
+interface CharacterBlockAiOutput {
   phoneMessages: string[];
   friendRequestRemark?: string;
 }
@@ -72,7 +72,7 @@ function parseResponse(text: string, requestCreated: boolean): CharacterBlockAiO
   };
 }
 
-export function buildCharacterBlockAiPrompt(input: CharacterBlockAiInput): {
+function buildCharacterBlockAiPrompt(input: CharacterBlockAiInput): {
   message: string;
   systemInstruction: string;
 } {

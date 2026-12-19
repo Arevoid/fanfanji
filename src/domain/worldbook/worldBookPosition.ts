@@ -1,6 +1,6 @@
 import type { WorldBookPosition } from "../../types";
 
-export type WorldBookImportProfile = "generic" | "silly-tavern";
+type WorldBookImportProfile = "generic" | "silly-tavern";
 
 export function normalizeImportedWorldBookPosition(
   rawPosition: unknown,

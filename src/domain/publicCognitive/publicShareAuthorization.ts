@@ -1,7 +1,7 @@
-export type PublicShareAuthorizationStatus = "authorized" | "revoked";
+type PublicShareAuthorizationStatus = "authorized" | "revoked";
 
 /** A narrow destination scope for an explicit public-share grant. */
-export type PublicShareScope = "moment" | "forum" | "public" | string;
+type PublicShareScope = "moment" | "forum" | "public" | string;
 
 export interface PublicShareAuthorization {
   id: string;
@@ -22,7 +22,7 @@ export interface PublicShareAuthorizationTarget {
   scope: PublicShareScope;
 }
 
-export interface PublicShareAuthorizationDecision {
+interface PublicShareAuthorizationDecision {
   allowed: boolean;
   reason: string;
 }
@@ -47,7 +47,3 @@ export const evaluatePublicShareAuthorization = (
   return { allowed: true, reason: "authorized" };
 };
 
-export const isPublicShareAuthorized = (
-  authorization: PublicShareAuthorization | undefined,
-  target: PublicShareAuthorizationTarget,
-): boolean => evaluatePublicShareAuthorization(authorization, target).allowed;

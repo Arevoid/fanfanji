@@ -3,7 +3,7 @@ import type { CharacterCognitiveContext } from "../../../domain/characterCogniti
 import type { ChatRuntimeContext } from "../context/chatRuntimeContext";
 import type { DirectReplyLifecycleOutcome } from "../contracts/directReplyLifecycle";
 
-export interface ChatReplyRequest {
+interface ChatReplyRequest {
   userMsg: Message | null;
   customHistoryOverride?: Message[];
   signal?: AbortSignal;
@@ -13,7 +13,7 @@ export interface ChatReplyRequest {
   ephemeralImage?: boolean;
 }
 
-export interface ChatReplyControllerDependencies {
+interface ChatReplyControllerDependencies {
   getContext: () => ChatRuntimeContext;
   /** Optional Phase-2 read-only context factory. It must not alter reply behavior. */
   getCognitiveContext?: (context: ChatRuntimeContext) => CharacterCognitiveContext | undefined;

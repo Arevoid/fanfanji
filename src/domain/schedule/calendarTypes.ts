@@ -1,12 +1,12 @@
 import type { CharacterScheduleEntry } from "../characterLife/scheduleRuntime";
 import type { ScheduleEntry } from "./scheduleTypes";
 
-export const USER_SCHEDULE_SCHEMA_VERSION = 1 as const;
-export const PERIOD_SCHEMA_VERSION = 1 as const;
+const USER_SCHEDULE_SCHEMA_VERSION = 1 as const;
+const PERIOD_SCHEMA_VERSION = 1 as const;
 
-export type UserScheduleStatus = "scheduled" | "completed" | "cancelled";
-export type CalendarReviewState = "confirmed" | "suggested";
-export type CalendarSource =
+type UserScheduleStatus = "scheduled" | "completed" | "cancelled";
+type CalendarReviewState = "confirmed" | "suggested";
+type CalendarSource =
   | "manual"
   | "appointment"
   | "character"
@@ -67,8 +67,8 @@ export const EMPTY_PERIOD_STORE: PeriodStore = {
   records: [],
 };
 
-export type CalendarItemCategory = "period" | "appointment" | "character_schedule" | "user_schedule";
-export type CalendarOwnerType = "user" | "character" | "shared";
+type CalendarItemCategory = "period" | "appointment" | "character_schedule" | "user_schedule";
+type CalendarOwnerType = "user" | "character" | "shared";
 
 export interface CalendarViewItem {
   id: string;

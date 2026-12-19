@@ -13,14 +13,14 @@ import {
 export type MemoryAdmissionTarget = "truth" | "event" | "episodic" | "belief";
 export type MemoryAdmissionState = "accepted" | "rejected" | "deferred" | "duplicate" | "needs_review";
 
-export type MemoryAdmissionAcceptedReason =
+type MemoryAdmissionAcceptedReason =
   | "accepted_fact"
   | "accepted_plan"
   | "accepted_event"
   | "accepted_episodic"
   | "accepted_belief";
 
-export type MemoryAdmissionRejectionReason =
+type MemoryAdmissionRejectionReason =
   | "candidate_invalid"
   | "insufficient_scope"
   | "scope_mismatch"
@@ -37,7 +37,7 @@ export type MemoryAdmissionRejectionReason =
   | "unsafe_authority_role"
   | "metadata_conflict";
 
-export type MemoryAdmissionReviewReason =
+type MemoryAdmissionReviewReason =
   | "duplicate_source"
   | "relationship_signal_requires_review"
   | "temporary_preference_requires_review"
@@ -49,7 +49,7 @@ export type MemoryAdmissionReviewReason =
   | "stable_preference_requires_review"
   | "missing_epistemic_status";
 
-export type MemoryAdmissionReason =
+type MemoryAdmissionReason =
   | MemoryAdmissionAcceptedReason
   | MemoryAdmissionRejectionReason
   | MemoryAdmissionReviewReason;
@@ -64,12 +64,12 @@ export interface MemoryAdmissionDecision {
   authority: "candidate_only" | "manual_trusted";
 }
 
-export interface MemoryAdmissionPolicyContext {
+interface MemoryAdmissionPolicyContext {
   /** Caller-owned set; no repository or durable queue is consulted here. */
   knownIdempotencyKeys?: ReadonlySet<string>;
 }
 
-export interface MemoryProducerPermission {
+interface MemoryProducerPermission {
   producer: MemoryCandidateProducer;
   allowedKinds: readonly MemoryCandidateKind[];
   requiresUserConfirmation: boolean;
@@ -101,7 +101,7 @@ export const MEMORY_PRODUCER_PERMISSIONS: Readonly<Record<MemoryCandidateProduce
 const isNonEmptyString = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-export interface MemoryCandidateAuthorityResolution {
+interface MemoryCandidateAuthorityResolution {
   role: MemoryCandidateAuthorityRole;
   conflict: boolean;
 }

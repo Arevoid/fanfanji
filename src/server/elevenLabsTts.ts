@@ -1,4 +1,4 @@
-export interface ElevenLabsTtsRequest {
+interface ElevenLabsTtsRequest {
   apiEndpoint?: string;
   apiKey?: string;
   model?: string;

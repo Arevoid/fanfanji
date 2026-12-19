@@ -5,7 +5,7 @@ import {
 } from "./memorySourceProcessingCursor";
 
 export type MemoryProjectionKind = "conversation_summary" | "legacy_memory_mirror";
-export type MemoryProjectionStatus = "pending" | "running" | "completed" | "failed";
+type MemoryProjectionStatus = "pending" | "running" | "completed" | "failed";
 export type MemoryProjectionErrorCode =
   | "CANONICAL_MISSING"
   | "SUMMARY_WRITE_FAILED"
@@ -15,7 +15,7 @@ export type MemoryProjectionErrorCode =
   | "LEASE_CONFLICT"
   | "UNKNOWN";
 
-export interface MemoryProjectionLease {
+interface MemoryProjectionLease {
   ownerId: string;
   leaseUntil: number;
 }
@@ -36,7 +36,7 @@ export interface MemoryProjectionJob {
   lease?: MemoryProjectionLease;
 }
 
-export type MemoryProjectionTransition =
+type MemoryProjectionTransition =
   | { type: "start"; ownerId: string; leaseUntil: number }
   | { type: "reclaim"; ownerId: string; leaseUntil: number }
   | { type: "complete" }

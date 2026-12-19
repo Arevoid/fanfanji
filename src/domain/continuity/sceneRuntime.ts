@@ -1,6 +1,6 @@
 import type { ContinuityApp, ContinuityScene } from "./continuityTypes";
 
-export interface SceneTransition {
+interface SceneTransition {
   from: ContinuityScene;
   to: ContinuityScene;
   reason: string;

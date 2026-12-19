@@ -25,7 +25,7 @@ export function createDirectChatKnowledgeBoundary(): CharacterCognitiveKnowledge
  * must first be assigned by relationship migration and can never become a
  * wildcard for every identity of the same character.
  */
-export function isMemoryVisibleToCognitiveScope(
+function isMemoryVisibleToCognitiveScope(
   memory: MemoryItem,
   scope: CharacterCognitiveIdentityScope,
 ): boolean {
@@ -48,7 +48,7 @@ export function selectKnownFacts(
 }
 
 /** Only explicitly safe, fully scope-matched events may enter a context snapshot. */
-export function isEventVisibleToCognitiveScope(
+function isEventVisibleToCognitiveScope(
   candidate: CharacterCognitiveEventCandidate,
   scope: CharacterCognitiveIdentityScope,
 ): boolean {

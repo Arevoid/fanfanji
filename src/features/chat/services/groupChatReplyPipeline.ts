@@ -9,7 +9,7 @@ import { buildSharedGroupMemoryContext } from "../prompts/sharedGroupMemoryConte
 import { buildMemoryContext } from "../../characterKnowledge/services/memoryContextGateway";
 import { findRelationshipForCanonicalCharacter } from "../../../domain/relationship/characterRelationship";
 
-export interface GroupChatReplyPipelineInput {
+interface GroupChatReplyPipelineInput {
   retrieveMemberMemory?: typeof buildMemoryContext;
   decideMemberAwareness?: Parameters<typeof generateIsolatedGroupChatReplies>[0]["decideMemberAwareness"];
   activeCharacter: Character;

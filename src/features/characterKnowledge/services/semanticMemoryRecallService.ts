@@ -30,7 +30,7 @@ const queryCache = new Map<string, number[]>();
 const inFlight = new Map<string, Promise<Awaited<ReturnType<typeof contributeSemanticDirectReplyTruthContextUnlocked>>>>();
 onMemoryCacheInvalidated(()=>{queryCache.clear();inFlight.clear();});
 export const MEMORY_SEMANTIC_DAILY_LIMITS = { indexRequests: 64, queryRequests: 128, characters: 2_000_000 } as const;
-export function memorySemanticLimits(configuration?:MemoryEmbeddingConfiguration){
+function memorySemanticLimits(configuration?:MemoryEmbeddingConfiguration){
  const limit=(value:number|undefined,fallback:number,max:number)=>Number.isInteger(value)&&value!>0&&value!<=max?value!:fallback;
  return {indexRequests:limit(configuration?.indexRequestsPerDay,64,10000),queryRequests:limit(configuration?.queryRequestsPerDay,128,10000),characters:limit(configuration?.charactersPerDay,2_000_000,100_000_000)};
 }

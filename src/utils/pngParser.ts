@@ -685,7 +685,7 @@ const decodeDocxXml = (value: string): string => value
   .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
   .replace(/&#x([\da-f]+);/gi, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 16)));
 
-export const extractTextFromDocxXml = (xml: string): string => decodeDocxXml(xml
+const extractTextFromDocxXml = (xml: string): string => decodeDocxXml(xml
   .replace(/<w:tab\b[^>]*\/?\s*>/gi, "\t")
   .replace(/<w:(?:br|cr)\b[^>]*\/?\s*>/gi, "\n")
   .replace(/<\/w:p>/gi, "\n")

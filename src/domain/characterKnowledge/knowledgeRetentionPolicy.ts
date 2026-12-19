@@ -1,6 +1,6 @@
 import type { KnowledgeClaim } from "./characterKnowledgeTypes";
 export const MEMORY_ARCHIVE_AFTER_MS = 90 * 86_400_000;
-export const isProtectedKnowledge = (claim: KnowledgeClaim) => claim.coreMemory === true || (claim.importance ?? 4) >= 8
+const isProtectedKnowledge = (claim: KnowledgeClaim) => claim.coreMemory === true || (claim.importance ?? 4) >= 8
   || claim.kind === "preference" || claim.kind === "plan" || ["present", "timeless"].includes(claim.temporalStatus);
 /** Archiving changes ranking, never original text, evidence or physical retention. */
 export function maintainKnowledgeRetention(claims: readonly KnowledgeClaim[], now: number): KnowledgeClaim[] {

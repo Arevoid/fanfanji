@@ -53,9 +53,3 @@ export function memoryExtractionSourcesStillCurrent(task: Task) {
     message.id === id && messageRevision(message) === revision && message.characterId === task.scope.characterId
     && message.relationId === task.scope.relationId && message.conversationId === task.scope.conversationId));
 }
-export function filterForgottenCandidates(claims: readonly KnowledgeClaim[], forgotten: readonly { scope: CharacterTruthScope; sourceIds: string[]; statement: string }[]) {
-  return claims.filter((claim) => !forgotten.some((record) => record.scope.characterId === claim.characterId
-    && record.scope.relationId === claim.relationId && record.scope.userIdentityId === claim.userIdentityId
-    && record.scope.conversationId === claim.conversationId && (record.statement === claim.statement
-      || claim.source.messageIds?.some((id) => record.sourceIds.includes(id)))));
-}

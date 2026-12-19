@@ -9,7 +9,7 @@ import type { StylePreset, ThemeTokenMap } from "../../types";
 export const BERRY_GRID_PRESET_ID = "p-berry-grid";
 export const BERRY_GRID_PRESET_NAME = "莓粉方格";
 
-export const BERRY_GRID_LIGHT_TOKENS: ThemeTokenMap = {
+const BERRY_GRID_LIGHT_TOKENS: ThemeTokenMap = {
   // App surfaces stay readable white; the pink-grey grid remains the desktop wallpaper.
   "--app-bg": "#fffdfc",
   "--surface": "#fffdfc",
@@ -93,7 +93,7 @@ export const BERRY_GRID_LIGHT_TOKENS: ThemeTokenMap = {
   "--color-overlay": "var(--overlay)",
 };
 
-export const BERRY_GRID_DARK_TOKENS: ThemeTokenMap = {
+const BERRY_GRID_DARK_TOKENS: ThemeTokenMap = {
   ...BERRY_GRID_LIGHT_TOKENS,
   "--app-bg": "#2d282a",
   "--surface": "#3b3336",

@@ -57,7 +57,7 @@ export const MEMORY_CENTER_SOURCE_LABELS: Readonly<Record<MemorySourceApp, strin
   legacy: "旧版数据",
 };
 
-export interface MemoryCenterFilter {
+interface MemoryCenterFilter {
   recordType?: MemoryCenterRecordType | "all";
   characterId?: string | "all";
   relationId?: string | "all";

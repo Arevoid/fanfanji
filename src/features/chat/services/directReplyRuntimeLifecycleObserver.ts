@@ -1,4 +1,4 @@
-export type DirectReplyRuntimeLifecycleStage =
+type DirectReplyRuntimeLifecycleStage =
   | "initial_parse_success"
   | "initial_parse_format_issue"
   | "repair_requested"
@@ -9,7 +9,7 @@ export type DirectReplyRuntimeLifecycleStage =
   | "candidate_no_response"
   | "delivery_success";
 
-export interface DirectReplyRuntimeLifecycleEvent {
+interface DirectReplyRuntimeLifecycleEvent {
   stage: DirectReplyRuntimeLifecycleStage;
   sequence: number;
   recordedAt: number;
@@ -17,7 +17,7 @@ export interface DirectReplyRuntimeLifecycleEvent {
   deliveredCount?: number;
 }
 
-export interface DirectReplyRuntimeLifecycleDebugApi {
+interface DirectReplyRuntimeLifecycleDebugApi {
   read: () => readonly DirectReplyRuntimeLifecycleEvent[];
   clear: () => void;
 }

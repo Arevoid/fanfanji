@@ -1,7 +1,7 @@
 import type { Message } from "../../types";
 import { serializeMessageContentForPrompt } from "../../features/chat/prompts/messagePromptSerializer";
 
-export interface RecentConversationContext {
+interface RecentConversationContext {
   recentMessages: Message[];
   lastUserMessage?: Message;
   lastCharacterMessage?: Message;

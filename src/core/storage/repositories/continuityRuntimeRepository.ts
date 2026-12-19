@@ -9,7 +9,7 @@ import { readJson, writeJson } from "../storageAdapter";
 import { storageKeys } from "../storageKeys";
 import type { StorageResult, StorageWriteResult } from "../storageTypes";
 
-export interface ContinuityRuntimeStore {
+interface ContinuityRuntimeStore {
   version: typeof CONTINUITY_RUNTIME_SCHEMA_VERSION;
   topics: TopicRuntimeState[];
   emotions: EmotionState[];
@@ -59,7 +59,7 @@ export function loadContinuityRuntimeStore(): StorageResult<ContinuityRuntimeSto
   return { ...result, value: normalizeStore(result.value) };
 }
 
-export function saveContinuityRuntimeStore(store: ContinuityRuntimeStore): StorageWriteResult {
+function saveContinuityRuntimeStore(store: ContinuityRuntimeStore): StorageWriteResult {
   return writeJson(storageKeys.continuityRuntime, normalizeStore(store));
 }
 
@@ -93,7 +93,7 @@ export function upsertHandoffCapsule(capsule: HandoffCapsule): StorageWriteResul
   }));
 }
 
-export function listHandoffCapsules(scope: ContinuityScope): HandoffCapsule[] {
+function listHandoffCapsules(scope: ContinuityScope): HandoffCapsule[] {
   return loadContinuityRuntimeStore().value.handoffs
     .filter((capsule) => sameContinuityScope(capsule.scope, scope))
     .sort((left, right) => right.exitTimestamp - left.exitTimestamp);

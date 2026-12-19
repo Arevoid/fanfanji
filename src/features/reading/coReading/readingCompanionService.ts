@@ -10,7 +10,7 @@ import { buildAiReadingContext } from "./aiReadingBoundary";
 import { buildReadingPromptProjection, type ReadingPromptDiscussionMessage } from "./readingPromptAdapter";
 import { validateReadingAiResponse, type ReadingAiResponse, type ReadingAiResponseKind } from "./readingAiResponseProtocol";
 
-export interface ReadingCompanionRequest {
+interface ReadingCompanionRequest {
   request?: typeof apiChat;
   room: ReadingRoom;
   character: Character;

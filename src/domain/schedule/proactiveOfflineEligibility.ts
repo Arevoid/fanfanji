@@ -3,14 +3,14 @@ import type { Appointment, AppointmentMode, ScheduleScope } from "./scheduleType
 
 export const PROACTIVE_OFFLINE_MIN_COOLDOWN_MS = 72 * 60 * 60 * 1000;
 export const PROACTIVE_OFFLINE_DECLINE_BACKOFF_MS = 7 * 24 * 60 * 60 * 1000;
-export const PROACTIVE_OFFLINE_ROLLING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const PROACTIVE_OFFLINE_ROLLING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const PROACTIVE_OFFLINE_MAX_INVITATIONS_PER_WINDOW = 2;
 
 const OPEN_APPOINTMENT_STATUSES = new Set<Appointment["status"]>([
   "draft", "awaiting_user", "negotiating", "confirmed", "preparing", "ready", "in_progress",
 ]);
 
-export type OfflineTravelFeasibility =
+type OfflineTravelFeasibility =
   | "same_area"
   | "planned_travel"
   | "travel_possible"
@@ -26,7 +26,7 @@ export interface ProactiveOfflineContextEvidence {
   travelFeasibility: OfflineTravelFeasibility;
 }
 
-export type ProactiveOfflineBlockReason =
+type ProactiveOfflineBlockReason =
   | "disabled"
   | "active_appointment"
   | "recent_decline"
@@ -36,7 +36,7 @@ export type ProactiveOfflineBlockReason =
   | "user_unavailable"
   | "travel_unresolved";
 
-export type ProactiveOfflineEligibility =
+type ProactiveOfflineEligibility =
   | { eligible: true; allowedModes: AppointmentMode[] }
   | { eligible: false; allowedModes: []; reason: ProactiveOfflineBlockReason };
 

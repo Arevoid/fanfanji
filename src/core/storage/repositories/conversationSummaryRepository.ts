@@ -135,7 +135,7 @@ export const removeConversationSummariesByRelations = (
   const removed = new Set(relationIds);
   return records.filter((record) => !removed.has(record.relationId));
 };
-export const removeConversationSummariesForRelations = (relationIds: readonly string[]): StorageWriteResult =>
+const removeConversationSummariesForRelations = (relationIds: readonly string[]): StorageWriteResult =>
   saveConversationSummaries(removeConversationSummariesByRelations(loadConversationSummaries().value, relationIds));
 export const retractConversationSummariesBySourceMessageIds = (messageIds: readonly string[], scope?: CharacterTruthScope): StorageWriteResult => {
   const removed = new Set(messageIds.filter(Boolean));

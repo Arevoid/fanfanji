@@ -14,7 +14,7 @@ export const loadUserScheduleStore = (): StorageResult<UserScheduleStore> => {
   return { ...result, value: normalizeUserScheduleStore(result.value) };
 };
 
-export const saveUserScheduleStore = (store: UserScheduleStore): StorageWriteResult =>
+const saveUserScheduleStore = (store: UserScheduleStore): StorageWriteResult =>
   writeJson(storageKeys.userSchedule, normalizeUserScheduleStore(store));
 
 export const saveUserScheduleEntry = (entry: UserScheduleEntry): StorageWriteResult => {
@@ -39,7 +39,7 @@ export const removeUserScheduleEntry = (id: string, userIdentityId: string): Sto
   });
 };
 
-export const listUserScheduleByIdentity = (userIdentityId: string): UserScheduleEntry[] =>
+const listUserScheduleByIdentity = (userIdentityId: string): UserScheduleEntry[] =>
   loadUserScheduleStore().value.entries.filter((entry) => entry.userIdentityId === userIdentityId);
 
 export const userScheduleRepository = {

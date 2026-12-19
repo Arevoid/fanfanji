@@ -8,7 +8,7 @@ import type {
   CharacterPhoneThreadMessage,
 } from "../../domain/characterPhone/types";
 
-export interface CharacterPhoneContactReplyInput {
+interface CharacterPhoneContactReplyInput {
   phone: CharacterPhoneRecord;
   contact: CharacterPhoneContact;
   character: Character;
@@ -19,7 +19,7 @@ export interface CharacterPhoneContactReplyInput {
   now?: number;
 }
 
-export interface CharacterPhoneContactReplyPrompt {
+interface CharacterPhoneContactReplyPrompt {
   message: string;
   systemInstruction: string;
   history: Array<{ role: "user" | "model"; text: string }>;

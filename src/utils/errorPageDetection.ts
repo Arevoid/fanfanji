@@ -1,4 +1,4 @@
-export type ErrorPageDetection = {
+type ErrorPageDetection = {
   code: "cloudflare_block" | "html_error";
 };
 

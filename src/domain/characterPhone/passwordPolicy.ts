@@ -2,7 +2,7 @@ import type { CharacterRelationshipState } from "../relationship/characterRelati
 
 export type CharacterPhonePasswordPurpose = "unlock" | "hidden-gallery";
 
-export type CharacterPhonePasswordChangeReason =
+type CharacterPhonePasswordChangeReason =
   | "user_request"
   | "security_breach"
   | "phone_lost"
@@ -11,21 +11,21 @@ export type CharacterPhonePasswordChangeReason =
   | "trust_change"
   | "reconciliation";
 
-export type CharacterPhonePasswordActionDecision = "accept" | "decline";
+type CharacterPhonePasswordActionDecision = "accept" | "decline";
 
-export interface CharacterPhonePasswordChangeRequest {
+interface CharacterPhonePasswordChangeRequest {
   purpose: CharacterPhonePasswordPurpose;
   passcode: string;
 }
 
-export interface CharacterPhonePasswordAction {
+interface CharacterPhonePasswordAction {
   decision: CharacterPhonePasswordActionDecision;
   purpose: CharacterPhonePasswordPurpose;
   passcode?: string;
   reason?: CharacterPhonePasswordChangeReason;
 }
 
-export interface CharacterPhonePasswordPolicyInput {
+interface CharacterPhonePasswordPolicyInput {
   request?: CharacterPhonePasswordChangeRequest;
   action: CharacterPhonePasswordAction;
   relationship?: CharacterRelationshipState;
@@ -33,7 +33,7 @@ export interface CharacterPhonePasswordPolicyInput {
   now?: number;
 }
 
-export interface CharacterPhonePasswordPolicyResult {
+interface CharacterPhonePasswordPolicyResult {
   allowed: boolean;
   reason:
     | "accepted"
@@ -154,6 +154,3 @@ export function evaluateCharacterPhonePasswordChange(input: CharacterPhonePasswo
   return { allowed: true, reason: "accepted" };
 }
 
-export function isValidCharacterPhonePasscode(value: string | undefined): value is string {
-  return typeof value === "string" && PASSCODE_PATTERN.test(value);
-}

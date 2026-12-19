@@ -4,7 +4,7 @@ import type {
 } from "../../../domain/reading/types";
 import { stableTextHash } from "./stableTextHash";
 
-export interface ParsedReadingDocument {
+interface ParsedReadingDocument {
   chapters: ReadingChapter[];
   paragraphAnchors: ParagraphAnchor[];
 }

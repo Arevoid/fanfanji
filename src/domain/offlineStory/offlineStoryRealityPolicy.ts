@@ -1,7 +1,7 @@
 import type { OfflineStory } from "../../types";
 import type { CharacterLifeScope } from "../characterLife/characterLifeTypes";
 
-export type OfflineStoryRealityStatus =
+type OfflineStoryRealityStatus =
   | "confirmed"
   | "active"
   | "unconfirmed"
@@ -28,7 +28,7 @@ export interface OfflineStoryEvent {
   isAiGenerated?: boolean;
 }
 
-export interface OfflineStoryRealityDecision {
+interface OfflineStoryRealityDecision {
   allowed: boolean;
   reason: string;
 }
@@ -119,7 +119,3 @@ export const evaluateOfflineStoryReality = (
   return { allowed: true, reason: "confirmed_real_offline_event" };
 };
 
-export const isOfflineStoryRealityAllowed = (
-  event: OfflineStoryEvent,
-  expectedScope?: CharacterLifeScope,
-): boolean => evaluateOfflineStoryReality(event, expectedScope).allowed;

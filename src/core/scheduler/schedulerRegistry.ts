@@ -1,7 +1,7 @@
 import { BackgroundScheduler, type BackgroundTaskOptions } from "./backgroundScheduler";
 import { loadRecoverableBackgroundTaskSnapshots, type PersistedBackgroundTaskSnapshot } from "./schedulerTaskRepository";
 
-export type BackgroundTaskFactory = (snapshot: PersistedBackgroundTaskSnapshot) => BackgroundTaskOptions | null;
+type BackgroundTaskFactory = (snapshot: PersistedBackgroundTaskSnapshot) => BackgroundTaskOptions | null;
 
 const factories = new Map<string, Set<BackgroundTaskFactory>>();
 

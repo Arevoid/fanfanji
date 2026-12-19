@@ -1,9 +1,9 @@
 import type { Character, ImageGenerationRecord, UserSettings } from "../../../types";
 
 export const PROACTIVE_IMAGE_COOLDOWN_MS = 30 * 60 * 1000;
-export const PROACTIVE_IMAGE_DAILY_LIMIT = 3;
+const PROACTIVE_IMAGE_DAILY_LIMIT = 3;
 
-export type ProactiveImageGenerationBlockReason =
+type ProactiveImageGenerationBlockReason =
   | "global-disabled"
   | "character-disabled"
   | "missing-relation"

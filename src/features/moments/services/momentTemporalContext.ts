@@ -1,6 +1,6 @@
 import type { Character } from "../../../types";
 
-export type MomentSeason = "春季" | "夏季" | "秋季" | "冬季";
+type MomentSeason = "春季" | "夏季" | "秋季" | "冬季";
 
 export interface MomentTemporalContext {
   currentDate: string;
@@ -69,7 +69,7 @@ function findCurrentClockReferences(content: string): Array<{ index: number; min
   return references;
 }
 
-export function getMomentSeason(date: Date): MomentSeason {
+function getMomentSeason(date: Date): MomentSeason {
   const month = date.getMonth() + 1;
   if (month >= 3 && month <= 5) return "春季";
   if (month >= 6 && month <= 8) return "夏季";
@@ -77,7 +77,7 @@ export function getMomentSeason(date: Date): MomentSeason {
   return "冬季";
 }
 
-export function getCurrentSolarTerm(date: Date): string {
+function getCurrentSolarTerm(date: Date): string {
   const month = date.getMonth() + 1;
   const day = date.getDate();
   const passed = SOLAR_TERMS.filter(([termMonth, termDay]) =>
@@ -116,7 +116,7 @@ Do not describe a season, solar term, holiday, or weather scene that conflicts w
 ${birthdayRule}`;
 }
 
-export function extractCharacterBirthday(character: Character): { month: number; day: number } | undefined {
+function extractCharacterBirthday(character: Character): { month: number; day: number } | undefined {
   const source = [
     character.personality,
     character.backstory,

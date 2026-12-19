@@ -1,7 +1,7 @@
 import { readJson, remove, writeJson } from "./storageAdapter";
 import { storageKeys } from "./storageKeys";
 
-export type StorageMigrationPhase =
+type StorageMigrationPhase =
   | "backup"
   | "migrating"
   | "verifying"
@@ -9,7 +9,7 @@ export type StorageMigrationPhase =
   | "failed"
   | "cancelled";
 
-export interface StorageMigrationModuleReport {
+interface StorageMigrationModuleReport {
   module: string;
   status: "completed" | "skipped" | "failed";
   records: number;
@@ -87,4 +87,3 @@ export const loadStorageMigrationState = (): StorageMigrationState | null => {
 export const saveStorageMigrationState = (state: StorageMigrationState) =>
   writeJson(storageKeys.migrationState, state);
 
-export const clearStorageMigrationState = () => remove(storageKeys.migrationState);

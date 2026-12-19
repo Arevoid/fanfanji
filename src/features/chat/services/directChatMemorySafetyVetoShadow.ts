@@ -36,7 +36,7 @@ export interface DirectChatMemorySafetyVetoShadowEvaluation {
   records: readonly DirectChatMemorySafetyVetoShadowRecord[];
 }
 
-export interface DirectChatMemorySafetyVetoShadowConfiguration {
+interface DirectChatMemorySafetyVetoShadowConfiguration {
   enabled: boolean;
   /** Test/debug injection may enable collection outside a Vite dev build. */
   explicitDebug?: boolean;
@@ -45,7 +45,7 @@ export interface DirectChatMemorySafetyVetoShadowConfiguration {
   maxObservations?: number;
 }
 
-export interface DirectChatMemorySafetyVetoShadowDebugApi {
+interface DirectChatMemorySafetyVetoShadowDebugApi {
   enable: () => void;
   disable: () => void;
   clear: () => void;
@@ -54,7 +54,7 @@ export interface DirectChatMemorySafetyVetoShadowDebugApi {
 }
 
 /** Minimal structural shape used by the Direct Chat hook; no authority is imported. */
-export interface DirectChatSafetyVetoShadowExtractionResult {
+interface DirectChatSafetyVetoShadowExtractionResult {
   bridgeShadow: {
     observations: readonly DirectChatMemoryBridgeShadowObservation[];
   };

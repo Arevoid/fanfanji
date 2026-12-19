@@ -1,6 +1,6 @@
 import type { Moment, MomentVisibility } from "../../../types";
 
-export interface MomentVisibilityViewer {
+interface MomentVisibilityViewer {
   /** Identity scope that owns the social feed being opened. */
   ownerIdentityId: string;
   /** Identity currently reading the post, when it differs from the owner scope. */

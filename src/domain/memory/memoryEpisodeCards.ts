@@ -4,7 +4,7 @@ import {getConversationSummaryLayer} from "../characterKnowledge/conversationSum
 import type {MemoryCenterRecord} from "./memoryCenterModel";
 import {memoryGalleryCategories,memoryGalleryDisplayText,memoryGalleryEvidenceLabel,type MemoryGalleryCategory} from "./memoryGallery";
 
-export interface MemoryEpisodeCard extends MemoryCenterRecord {
+interface MemoryEpisodeCard extends MemoryCenterRecord {
  memberClaimIds:string[];
  relatedSummaryIds:string[];
  categoryIds:MemoryGalleryCategory[];

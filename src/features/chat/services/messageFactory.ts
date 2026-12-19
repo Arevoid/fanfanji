@@ -66,4 +66,3 @@ export function createCharacterTextMessage(input: CharacterMessageInput): Messag
 }
 
 export const createGroupCharacterMessage = createCharacterTextMessage;
-export const createSystemMessage = createCharacterTextMessage;

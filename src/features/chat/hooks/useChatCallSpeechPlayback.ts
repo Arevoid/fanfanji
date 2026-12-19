@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Character, Message, UserSettings } from "../../../types";
-import { audioDb } from "../../../utils/audioDb";
+import { audioDb } from "../../../core/storage/audioDb";
 import { getSpeechForText, getTtsCacheKey } from "../../../utils/minimaxTts";
 import { inferTtsEmotion, supportsTtsEmotion, type TtsEmotion } from "../../../utils/ttsEmotion";
 import { buildCharacterTtsOptions, canPlayTtsMessage, getTtsProvider, getTtsProviderLabel, resolveTtsCharacter } from "../../voice/ttsConfig";

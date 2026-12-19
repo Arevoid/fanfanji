@@ -17,7 +17,7 @@ import {
 } from "./readingAnalysis";
 import { validateReadingChapterAnalysisResponse } from "./readingAnalysisProtocol";
 
-export interface ReadingStoryPreparationSettings {
+interface ReadingStoryPreparationSettings {
   apiKey: string;
   selectedModel: string;
   apiEndpoint?: string;
@@ -25,7 +25,7 @@ export interface ReadingStoryPreparationSettings {
   streamCompatible?: boolean;
 }
 
-export interface ReadingStoryPreparationResult {
+interface ReadingStoryPreparationResult {
   coreCharacters: ReadingAnalysisEntity[];
   bookBible?: ReadingBookBible;
 }

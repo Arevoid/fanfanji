@@ -10,3 +10,5 @@ export const enableMessageEntryStore = () => writeString(storageKeys.messageEntr
 export const enableOfflineStoryEntryStore = () => writeString(storageKeys.offlineStoryEntryStoreEnabled, ENABLED_VALUE);
 export const disableMessageEntryStore = () => remove(storageKeys.messageEntryStoreEnabled);
 export const disableOfflineStoryEntryStore = () => remove(storageKeys.offlineStoryEntryStoreEnabled);
+
+export const isIndexedDbAvailable = (): boolean => typeof indexedDB !== "undefined";

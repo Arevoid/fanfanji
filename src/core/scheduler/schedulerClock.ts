@@ -1,4 +1,4 @@
-import { readJson, writeJson } from "../storage/storageAdapter";
+import { hasLocalStorage, readJson, writeJson } from "../storage/storageAdapter";
 import { storageKeys } from "../storage/storageKeys";
 
 interface SchedulerClockState {
@@ -26,7 +26,7 @@ export function getSchedulerNow(wallClock = Date.now()): number {
     typeof previous?.logicalNow === "number" ? previous.logicalNow : 0,
   );
   processLogicalNow = logicalNow;
-  if (typeof window !== "undefined" && window.localStorage) {
+  if (hasLocalStorage()) {
     writeJson(storageKeys.backgroundSchedulerClock, {
       observedWallClock: Math.max(
         safeWallClock,

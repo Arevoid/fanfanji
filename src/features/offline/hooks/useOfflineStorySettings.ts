@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { OfflineStory } from "../../../types";
 import { readString, writeJson } from "../../../core/storage/storageAdapter";
-import { imageAssetDb } from "../../../utils/imageAssetDb";
+import { imageAssetDb } from "../../../core/storage/imageAssetDb";
 
-export interface OfflineStylePreset {
+interface OfflineStylePreset {
   id: string;
   name: string;
   description: string;
 }
 
-export const DEFAULT_OFFLINE_STYLE_PRESETS: OfflineStylePreset[] = [
+const DEFAULT_OFFLINE_STYLE_PRESETS: OfflineStylePreset[] = [
   { id: "none", name: "默认风格", description: "无附加文风限制，由大模型自行生成合适笔触。" },
   { id: "delicate", name: "细腻言情", description: "文笔细腻温柔，富有画面感，注重心理细节、细微神态描写与人物微表情，情感温和而饱满。" },
   { id: "classic_chinese", name: "古典风雅", description: "词藻典雅凝练，带有浓郁的古风或武侠韵味，常运用四字成语、古雅景物描摹以及文质彬彬的对答。" },

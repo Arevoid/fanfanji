@@ -5,7 +5,7 @@ import {
   type ContinuityScope,
 } from "./continuityTypes";
 
-export type BeliefSubjectScope = "user" | "character" | "relationship" | "other";
+type BeliefSubjectScope = "user" | "character" | "relationship" | "other";
 
 export interface BeliefRecord {
   version: typeof CONTINUITY_RUNTIME_SCHEMA_VERSION;
@@ -21,7 +21,7 @@ export interface BeliefRecord {
   stability?: number;
 }
 
-export interface UpsertBeliefInput {
+interface UpsertBeliefInput {
   id: string;
   scope: ContinuityScope;
   subjectScope: BeliefSubjectScope;

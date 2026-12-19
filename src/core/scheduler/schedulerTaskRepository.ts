@@ -1,4 +1,4 @@
-import { readJson, writeJson } from "../storage/storageAdapter";
+import { hasLocalStorage, readJson, writeJson } from "../storage/storageAdapter";
 import { storageKeys } from "../storage/storageKeys";
 import { getSchedulerNow } from "./schedulerClock";
 import { announceSchedulerLease, announceSchedulerLeaseRelease, hasActivePeerLease } from "./schedulerLeaseChannel";
@@ -32,7 +32,7 @@ export interface PersistedBackgroundTaskSnapshot {
   recoveryPayload?: Record<string, BackgroundTaskPayloadValue>;
 }
 
-export interface BackgroundTaskLease {
+interface BackgroundTaskLease {
   id: string;
   ownerId: string;
   expiresAt: number;
@@ -112,7 +112,7 @@ const readLeases = (): BackgroundTaskLease[] => {
 /** Best-effort cross-tab lease; expired leases are recoverable and never delete task data. */
 export function acquireBackgroundTaskLease(id: string, ownerId: string, now = getSchedulerNow(), leaseMs = 30_000): boolean {
   if (hasActivePeerLease(id, ownerId, now)) return false;
-  if (typeof window === "undefined" || !window.localStorage || typeof window.localStorage.getItem !== "function") return true;
+  if (!hasLocalStorage()) return true;
   const active = readLeases().filter((lease) => lease.expiresAt > now && lease.id !== id);
   const current = readLeases().find((lease) => lease.id === id) || volatileLeases.get(id);
   if (current && current.expiresAt <= now) volatileLeases.delete(id);
@@ -141,7 +141,7 @@ export function acquireBackgroundTaskLease(id: string, ownerId: string, now = ge
 
 /** Extends an owned lease while a task is still running, preventing long work from becoming duplicate work. */
 export function renewBackgroundTaskLease(id: string, ownerId: string, now = getSchedulerNow(), leaseMs = 30_000): boolean {
-  if (typeof window === "undefined" || !window.localStorage || typeof window.localStorage.getItem !== "function") return true;
+  if (!hasLocalStorage()) return true;
   const leases = readLeases();
   const current = leases.find((lease) => lease.id === id && lease.ownerId === ownerId)
     || volatileLeases.get(id);
@@ -164,7 +164,7 @@ export function renewBackgroundTaskLease(id: string, ownerId: string, now = getS
 }
 
 export function releaseBackgroundTaskLease(id: string, ownerId: string): boolean {
-  if (typeof window === "undefined" || !window.localStorage || typeof window.localStorage.getItem !== "function") return true;
+  if (!hasLocalStorage()) return true;
   const remaining = readLeases().filter((lease) => !(lease.id === id && lease.ownerId === ownerId));
   const persisted = writeJson(storageKeys.backgroundSchedulerLeases, remaining, RUNTIME_STORAGE_WRITE_OPTIONS);
   const released = persisted.success || persisted.error === "quota";

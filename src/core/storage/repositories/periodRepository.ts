@@ -14,7 +14,7 @@ export const loadPeriodStore = (): StorageResult<PeriodStore> => {
   return { ...result, value: normalizePeriodStore(result.value) };
 };
 
-export const savePeriodStore = (store: PeriodStore): StorageWriteResult =>
+const savePeriodStore = (store: PeriodStore): StorageWriteResult =>
   writeJson(storageKeys.periodRecords, normalizePeriodStore(store));
 
 export const savePeriodRecord = (record: PeriodRecord): StorageWriteResult => {

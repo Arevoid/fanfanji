@@ -2,7 +2,7 @@ import type { Message } from "../../types";
 import type { MemoryExtractionSourceEnvelope, MemoryExtractionSourceMessage } from "./memoryExtractionSourceEnvelope";
 
 /** A transport-only reference. It has no meaning outside one extraction request. */
-export interface MemoryExtractionLocalSourceRef {
+interface MemoryExtractionLocalSourceRef {
   ref: string;
   messageId: string;
   role: Message["sender"];
@@ -10,13 +10,13 @@ export interface MemoryExtractionLocalSourceRef {
   timestamp?: number;
 }
 
-export interface MemoryExtractionLocalSourceRefTable {
+interface MemoryExtractionLocalSourceRefTable {
   refs: readonly MemoryExtractionLocalSourceRef[];
   byRef: ReadonlyMap<string, MemoryExtractionLocalSourceRef>;
   canonicalMessageIds: ReadonlySet<string>;
 }
 
-export interface MemoryExtractionSourceRefResolution {
+interface MemoryExtractionSourceRefResolution {
   canonicalMessageIds: string[];
   invalidRefs: string[];
   duplicateRefs: string[];
@@ -85,6 +85,3 @@ export function resolveMemoryExtractionSourceRefs(
   return { canonicalMessageIds, invalidRefs, duplicateRefs };
 }
 
-export function isMemoryExtractionLocalSourceRef(value: string): boolean {
-  return LOCAL_REF_PATTERN.test(value.trim());
-}

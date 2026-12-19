@@ -3,7 +3,7 @@ import type { MomentComment } from "../../../types";
 /** Maximum comments/replies one stable actor may leave under one Moment. */
 export const MAX_MOMENT_COMMENTS_PER_ACTOR = 5;
 
-export type MomentCommentActor = Pick<MomentComment, "characterId" | "relationId" | "sourceNpcId" | "authorName">;
+type MomentCommentActor = Pick<MomentComment, "characterId" | "relationId" | "sourceNpcId" | "authorName">;
 
 const STABLE_ACTOR_FIELDS = ["sourceNpcId", "characterId"] as const;
 
@@ -12,7 +12,7 @@ const STABLE_ACTOR_FIELDS = ["sourceNpcId", "characterId"] as const;
  * handles legacy records that only persisted a characterId or relationId.
  * Comments without a stable actor id are user/legacy content and are not capped.
  */
-export const isMomentCommentFromActor = (comment: MomentComment, actor: MomentCommentActor): boolean =>
+const isMomentCommentFromActor = (comment: MomentComment, actor: MomentCommentActor): boolean =>
   (comment.sourceNpcId !== undefined && actor.sourceNpcId !== undefined
     ? comment.sourceNpcId === actor.sourceNpcId
     : STABLE_ACTOR_FIELDS.some((field) => Boolean(comment[field] && actor[field] && comment[field] === actor[field])));

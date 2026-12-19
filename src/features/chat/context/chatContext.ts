@@ -5,7 +5,7 @@
  * extraction step. Existing callers can continue to pass their current
  * individual ids until later chat migrations adopt it.
  */
-export interface ChatContext {
+interface ChatContext {
   characterId: string | null;
   relationId: string | null;
   conversationId: string | null;
@@ -13,7 +13,7 @@ export interface ChatContext {
   isGroupChat: boolean;
 }
 
-export interface ChatContextInput {
+interface ChatContextInput {
   characterId?: string | null;
   relationId?: string | null;
   conversationId?: string | null;
@@ -21,7 +21,7 @@ export interface ChatContextInput {
   isGroupChat?: boolean;
 }
 
-export const DEFAULT_CHAT_IDENTITY_ID = "identity-1";
+const DEFAULT_CHAT_IDENTITY_ID = "identity-1";
 
 export function createChatContext(input: ChatContextInput = {}): ChatContext {
   return {
@@ -33,7 +33,6 @@ export function createChatContext(input: ChatContextInput = {}): ChatContext {
   };
 }
 
-export const readChatCharacterId = (context: ChatContext) => context.characterId;
 export const readChatRelationId = (context: ChatContext) => context.relationId;
 export const readChatConversationId = (context: ChatContext) => context.conversationId;
 export const readChatUserIdentityId = (context: ChatContext) => context.userIdentityId;

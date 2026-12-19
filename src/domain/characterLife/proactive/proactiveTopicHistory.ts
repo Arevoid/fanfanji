@@ -4,7 +4,7 @@ import type {
   ProactiveTopicRecord,
 } from "./proactiveTopicTypes";
 
-export const DEFAULT_PROACTIVE_TOPIC_LIMIT = 12;
+const DEFAULT_PROACTIVE_TOPIC_LIMIT = 12;
 
 const boundedLimit = (value: number | undefined): number =>
   Math.max(0, Math.floor(value ?? DEFAULT_PROACTIVE_TOPIC_LIMIT));

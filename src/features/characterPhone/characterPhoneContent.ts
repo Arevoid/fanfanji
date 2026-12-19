@@ -26,7 +26,7 @@ import type {
 } from "../../domain/characterPhone/types";
 import type { RelationshipNetworkMap, RelationshipNetworkNpc } from "../../domain/relationshipNetwork/relationshipNetworkTypes";
 
-export interface CharacterPhoneContentInput {
+interface CharacterPhoneContentInput {
   phone: CharacterPhoneRecord;
   character: Character;
   characters: Character[];

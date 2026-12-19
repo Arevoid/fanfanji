@@ -1,8 +1,9 @@
-import { audioDb } from "../../utils/audioDb";
-import { imageAssetDb } from "../../utils/imageAssetDb";
-import { stickerDb } from "../../utils/stickerDb";
+import { getLocalStorage } from "../../core/storage/storageAdapter";
+import { audioDb } from "../../core/storage/audioDb";
+import { imageAssetDb } from "../../core/storage/imageAssetDb";
+import { stickerDb } from "../../core/storage/stickerDb";
 import { offlineStoryDb } from "../../core/storage/offlineStoryDb";
-import { fontAssetDb } from "../../utils/fontAssetDb";
+import { fontAssetDb } from "../../core/storage/fontAssetDb";
 import { readingAssetDb } from "../../core/storage/readingAssetDb";
 import { cinemaAssetDb } from "../../core/storage/cinemaAssetDb";
 import { messageEntryDb } from "../../core/storage/messageEntryDb";
@@ -25,7 +26,7 @@ interface ClearApplicationDataDependencies {
 
 function getDefaultDependencies(): ClearApplicationDataDependencies {
   return {
-    persistentStorage: window.localStorage,
+    persistentStorage: getLocalStorage()!,
     sessionStorage: window.sessionStorage,
     cacheStorage: typeof caches === "undefined" ? undefined : caches,
     binaryStoreClearers: [
@@ -68,5 +69,4 @@ export async function clearApplicationData(
   dependencies.persistentStorage.clear();
 }
 
-export type { ClearApplicationDataDependencies };
 import { memoryContentStore } from "../../core/storage/memoryContentStore";

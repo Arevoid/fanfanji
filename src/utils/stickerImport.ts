@@ -1,4 +1,4 @@
-export interface ParsedStickerImportLine {
+interface ParsedStickerImportLine {
   name: string;
   url: string;
 }

@@ -7,25 +7,25 @@ export type DirectReplyMode = "send" | "regenerate";
  * a regeneration.  The context builder remains the owner of how these values
  * are applied; this contract only carries the caller's explicit boundary.
  */
-export interface DirectReplyHistoryBoundary {
+interface DirectReplyHistoryBoundary {
   userMessageId?: string;
   targetMessageId?: string;
   excludedMessageIds?: readonly string[];
 }
 
-export interface DirectReplyScope {
+interface DirectReplyScope {
   characterId: string;
   relationId?: string;
   conversationId?: string;
   userIdentityId: string;
 }
 
-export interface DirectReplyRuntimeInfo {
+interface DirectReplyRuntimeInfo {
   requestedAt: number;
   signal?: AbortSignal;
 }
 
-export interface DirectReplyCorrectionInput {
+interface DirectReplyCorrectionInput {
   oocComment?: string;
 }
 
@@ -57,23 +57,23 @@ export type DirectReplyLifecyclePhase =
   | "failed"
   | "cancelled";
 
-export type DirectReplyLifecycleStatus = "delivered" | "no_response" | "failed" | "cancelled";
+type DirectReplyLifecycleStatus = "delivered" | "no_response" | "failed" | "cancelled";
 
-export type DirectReplyErrorKind = "provider" | "parse" | "delivery" | "post_reply" | "cancelled" | "unknown";
+type DirectReplyErrorKind = "provider" | "parse" | "delivery" | "post_reply" | "cancelled" | "unknown";
 
-export interface DirectReplyDeliveryOutcome {
+interface DirectReplyDeliveryOutcome {
   status: "delivered" | "partial" | "not_delivered";
   generatedCandidateIds: readonly string[];
   deliveredMessageIds: readonly string[];
 }
 
-export interface DirectReplyPostReplyOutcome {
+interface DirectReplyPostReplyOutcome {
   policy: DirectReplyPostReplyPolicy;
   scheduled: boolean;
   failures: readonly string[];
 }
 
-export interface DirectReplyLifecycleError {
+interface DirectReplyLifecycleError {
   kind: DirectReplyErrorKind;
   recoverable: boolean;
 }

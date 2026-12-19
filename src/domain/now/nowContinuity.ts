@@ -1,6 +1,6 @@
 import type { NowActionType, NowContinuityMode, NowScene } from "./nowTypes";
 
-export interface NowCandidateObservation {
+interface NowCandidateObservation {
   actionType: NowActionType;
   continuityMode: NowContinuityMode;
   actionSummary: string;

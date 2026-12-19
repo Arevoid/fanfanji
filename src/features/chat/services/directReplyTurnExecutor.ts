@@ -10,10 +10,10 @@ import type {
   ReplyCandidatesResult,
 } from "./chatServiceTypes";
 
-export type DirectReplyTurnRequest = Parameters<typeof requestDirectChatTurn>[0];
-export type DirectReplyTurnCandidateContext = ReplyCandidateContext;
+type DirectReplyTurnRequest = Parameters<typeof requestDirectChatTurn>[0];
+type DirectReplyTurnCandidateContext = ReplyCandidateContext;
 
-export interface DirectReplyTurnDeliveryInput {
+interface DirectReplyTurnDeliveryInput {
   candidates: ReplyCandidatesResult;
   signal?: AbortSignal;
   shouldCancel: () => boolean;
@@ -21,7 +21,7 @@ export interface DirectReplyTurnDeliveryInput {
 }
 
 /** A caller-owned adapter may bind delivery to voice/UI scope without exposing it to the executor. */
-export type DirectReplyTurnDelivery = (input: DirectReplyTurnDeliveryInput) => Promise<Message[]>;
+type DirectReplyTurnDelivery = (input: DirectReplyTurnDeliveryInput) => Promise<Message[]>;
 
 /** Binds the existing sequential delivery service without moving UI callbacks into the executor. */
 export function createDirectReplyTurnDelivery(input: {
@@ -50,8 +50,8 @@ export interface DirectReplyTurnExecutorInput<PreparedResponse> {
   shouldCancel?: () => boolean;
 }
 
-export type DirectReplyTurnPhase = "requesting" | "parsed" | "delivering" | "delivered" | "cancelled";
-export type DirectReplyTurnStatus = "delivered" | "no_response" | "failed" | "cancelled";
+type DirectReplyTurnPhase = "requesting" | "parsed" | "delivering" | "delivered" | "cancelled";
+type DirectReplyTurnStatus = "delivered" | "no_response" | "failed" | "cancelled";
 
 export interface DirectReplyTurnResult<PreparedResponse> {
   status: DirectReplyTurnStatus;

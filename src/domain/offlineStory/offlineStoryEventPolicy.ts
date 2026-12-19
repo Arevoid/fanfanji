@@ -6,9 +6,9 @@ import {
   type OfflineStoryFactLevel,
 } from "./offlineStoryFactPolicy";
 
-export const OFFLINE_STORY_COMPLETED_EVENT_KIND = "offline_story_completed" satisfies CharacterEventKind;
+const OFFLINE_STORY_COMPLETED_EVENT_KIND = "offline_story_completed" satisfies CharacterEventKind;
 
-export interface OfflineStoryEventPolicyInput {
+interface OfflineStoryEventPolicyInput {
   story: OfflineStory;
   /** Completion is explicit because OfflineStory does not yet persist a completion state. */
   isCompleted?: boolean;

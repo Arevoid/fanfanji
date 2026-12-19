@@ -12,7 +12,7 @@ import {
   type PublicShareAuthorizationTarget,
 } from "../publicCognitive/publicShareAuthorization";
 
-export interface MomentPublicVisibilityCandidate {
+interface MomentPublicVisibilityCandidate {
   visibility?: MomentPublicVisibility;
   /** @deprecated Boolean opt-in is ignored; use authorization.status=authorized. */
   explicitlyAuthorized?: boolean;

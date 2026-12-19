@@ -7,14 +7,14 @@ import {
   type TruthVectorIndexRecord,
 } from "../../../core/storage/truthVectorIndexDb";
 
-export interface TruthVectorCandidate {
+interface TruthVectorCandidate {
   id: string;
   kind: TruthVectorIndexRecord["kind"];
   text: string;
   score: number;
 }
 
-export const truthVectorScopeKey = (scope: CharacterTruthScope): string => [
+const truthVectorScopeKey = (scope: CharacterTruthScope): string => [
   scope.relationId,
   scope.characterId,
   scope.userIdentityId,

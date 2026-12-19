@@ -15,14 +15,14 @@ export type ProjectionInsertResult =
   | { kind: "inserted"; job: MemoryProjectionJob }
   | { kind: "exists"; job: MemoryProjectionJob };
 
-export interface MemoryProjectionJobListFilter {
+interface MemoryProjectionJobListFilter {
   scope?: MemoryProcessingScope;
   projectionKind?: MemoryProjectionKind;
   includeExpiredRunning?: boolean;
   now?: number;
 }
 
-export interface MemoryProjectionJobRepository {
+interface MemoryProjectionJobRepository {
   get(jobId: string): MemoryProjectionJob | undefined;
   listPending(filter?: MemoryProjectionJobListFilter): MemoryProjectionJob[];
   insertIfAbsent(job: MemoryProjectionJob): ProjectionInsertResult;

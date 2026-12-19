@@ -34,7 +34,7 @@ import { loadMemories, saveMemories } from "../../../core/storage/repositories/m
 import type { StorageResult, StorageWriteResult } from "../../../core/storage/storageTypes";
 import { migrateLegacyCharacterKnowledge, type LegacyTruthMigrationResult } from "./legacyCharacterKnowledgeMigration";
 
-export interface LegacyCharacterKnowledgeMigrationRunnerInput {
+interface LegacyCharacterKnowledgeMigrationRunnerInput {
   characters: readonly Character[];
   relationships: readonly CharacterRelationship[];
   memories: readonly MemoryItem[];
@@ -42,7 +42,7 @@ export interface LegacyCharacterKnowledgeMigrationRunnerInput {
   now: number;
 }
 
-export interface LegacyCharacterKnowledgeMigrationRunnerResult {
+interface LegacyCharacterKnowledgeMigrationRunnerResult {
   status: "skipped" | "completed" | "failed";
   migration: LegacyTruthMigrationResult;
   error?: string;

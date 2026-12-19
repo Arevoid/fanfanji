@@ -21,7 +21,7 @@ export {
 
 let rollbackRequested = false;
 
-export interface MemoryAdmissionV2PromotionState {
+interface MemoryAdmissionV2PromotionState {
   policyVersion: typeof MEMORY_ADMISSION_V2_PROMOTION_POLICY_VERSION;
   promotionEligible: boolean;
   promoted: boolean;

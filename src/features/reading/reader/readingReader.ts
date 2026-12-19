@@ -18,7 +18,7 @@ export interface ReadingParagraphView {
   text: string;
 }
 
-export interface ReadingChapterView {
+interface ReadingChapterView {
   chapter: ReadingChapter;
   paragraphs: ReadingParagraphView[];
 }
@@ -29,7 +29,7 @@ export interface ReadingBookContent {
   sourceCharacterLength: number;
 }
 
-export type ReadingReaderErrorCode = "store-unavailable" | "book-not-found" | "content-not-ready" | "asset-not-found" | "invalid-position" | "save-failed";
+type ReadingReaderErrorCode = "store-unavailable" | "book-not-found" | "content-not-ready" | "asset-not-found" | "invalid-position" | "save-failed";
 
 export class ReadingReaderError extends Error {
   constructor(public readonly code: ReadingReaderErrorCode, message: string) {

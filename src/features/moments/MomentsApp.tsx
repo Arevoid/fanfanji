@@ -9,7 +9,7 @@ import { formatMomentVisibilityLabel } from "./services/momentVisibility";
 import { StoredMomentImage } from "./components/StoredMomentImage";
 import { MomentAudiencePicker } from "./components/MomentAudiencePicker";
 
-export interface MomentsAppProps {
+interface MomentsAppProps {
   moments: Moment[];
   characters: Character[];
   settings: UserSettings;

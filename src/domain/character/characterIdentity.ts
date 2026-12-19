@@ -28,12 +28,6 @@ export function getAvailableCanonicalCharacterIds(characters: readonly Character
     .map((character) => character.id));
 }
 
-export function isAvailableCanonicalCharacterId(characterId: string, characters: readonly Character[]): boolean {
-  return getAvailableCanonicalCharacterIds(characters).has(
-    resolveCanonicalCharacterId(characterId, characters),
-  );
-}
-
 /** Removes only stale relationship references; it never deletes historical records. */
 export function pruneUnavailableCharacterRelations(
   characterIds: readonly string[],
@@ -45,7 +39,7 @@ export function pruneUnavailableCharacterRelations(
   );
 }
 
-export interface CharacterIdentityMigration {
+interface CharacterIdentityMigration {
   idMap: ReadonlyMap<string, string>;
   duplicateLogs: readonly string[];
   migratedMemoryCount: number;

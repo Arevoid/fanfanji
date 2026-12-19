@@ -24,7 +24,7 @@ function isInteractionRecord(value: unknown): value is RelationshipNetworkIntera
     && typeof candidate.occurredAt === "number";
 }
 
-export const loadRelationshipNetworkInteractionRecords = (): RelationshipNetworkInteractionRecord[] =>
+const loadRelationshipNetworkInteractionRecords = (): RelationshipNetworkInteractionRecord[] =>
   readArray<unknown>(storageKeys.relationshipNetworkInteractionRecords, []).value.filter(isInteractionRecord);
 
 export const listRelationshipNetworkInteractionRecordsForIdentity = (ownerIdentityId: string): RelationshipNetworkInteractionRecord[] =>

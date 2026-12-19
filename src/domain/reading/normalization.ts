@@ -23,7 +23,7 @@ const optionalNumber = (value: unknown): boolean => value === undefined || numbe
 const array = <T>(value: unknown, guard: (item: unknown) => item is T): T[] =>
   Array.isArray(value) ? value.filter(guard) : [];
 
-export function isReadingBook(value: unknown): value is ReadingBook {
+function isReadingBook(value: unknown): value is ReadingBook {
   if (!record(value)) return false;
   return string(value.id)
     && string(value.userIdentityId)
@@ -47,7 +47,7 @@ export function isReadingBook(value: unknown): value is ReadingBook {
     && optionalString(value.lastError);
 }
 
-export function isReadingChapter(value: unknown): value is ReadingChapter {
+function isReadingChapter(value: unknown): value is ReadingChapter {
   if (!record(value)) return false;
   return string(value.id)
     && string(value.userIdentityId)
@@ -59,7 +59,7 @@ export function isReadingChapter(value: unknown): value is ReadingChapter {
     && nonNegative(value.wordCount);
 }
 
-export function isParagraphAnchor(value: unknown): value is ParagraphAnchor {
+function isParagraphAnchor(value: unknown): value is ParagraphAnchor {
   if (!record(value)) return false;
   return string(value.id)
     && string(value.userIdentityId)
@@ -72,7 +72,7 @@ export function isParagraphAnchor(value: unknown): value is ParagraphAnchor {
     && value.characterEnd >= value.characterStart;
 }
 
-export function isReadingProgress(value: unknown): value is ReadingProgress {
+function isReadingProgress(value: unknown): value is ReadingProgress {
   if (!record(value)) return false;
   return string(value.userIdentityId)
     && string(value.bookId)
@@ -86,7 +86,7 @@ export function isReadingProgress(value: unknown): value is ReadingProgress {
     && timestamp(value.updatedAt);
 }
 
-export function isReadingAnnotation(value: unknown): value is ReadingAnnotation {
+function isReadingAnnotation(value: unknown): value is ReadingAnnotation {
   if (!record(value)) return false;
   const validRange = value.range === undefined || (
     record(value.range)
@@ -108,7 +108,7 @@ export function isReadingAnnotation(value: unknown): value is ReadingAnnotation 
     && timestamp(value.updatedAt);
 }
 
-export function isReadingBookPreferences(value: unknown): value is ReadingBookPreferences {
+function isReadingBookPreferences(value: unknown): value is ReadingBookPreferences {
   if (!record(value)) return false;
   return string(value.userIdentityId)
     && string(value.bookId)
@@ -126,7 +126,7 @@ export function isReadingBookPreferences(value: unknown): value is ReadingBookPr
     && timestamp(value.updatedAt);
 }
 
-export function isReadingAssetCleanupTask(value: unknown): value is ReadingAssetCleanupTask {
+function isReadingAssetCleanupTask(value: unknown): value is ReadingAssetCleanupTask {
   if (!record(value)) return false;
   return string(value.id)
     && string(value.assetId)

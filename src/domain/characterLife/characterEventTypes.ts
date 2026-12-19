@@ -4,8 +4,8 @@ export const CHARACTER_EVENT_SCHEMA_VERSION = 1;
 
 /** Event kinds and sources stay open so new applications do not need to edit this foundation. */
 export type CharacterEventKind = string;
-export type CharacterEventSource = string;
-export type CharacterEventStatus = string;
+type CharacterEventSource = string;
+type CharacterEventStatus = string;
 export type CharacterEventVisibility = "private" | "shared" | "public" | "character_private" | "user_private";
 
 export interface CharacterEventInterval {

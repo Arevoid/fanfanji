@@ -1,10 +1,10 @@
-export interface ChatNotificationScope {
+interface ChatNotificationScope {
   characterId: string;
   relationId: string | null;
   conversationId: string | null;
 }
 
-export interface ActiveChatNavigationScope {
+interface ActiveChatNavigationScope {
   characterId: string | null;
   relationId: string | null;
 }

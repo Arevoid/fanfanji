@@ -7,7 +7,7 @@ export interface ChatTokenEstimate {
   persona: number;
 }
 
-export interface ChatPromptHistoryTurn {
+interface ChatPromptHistoryTurn {
   role: string;
   text: string;
 }

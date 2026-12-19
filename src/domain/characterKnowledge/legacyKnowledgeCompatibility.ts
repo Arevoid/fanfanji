@@ -2,9 +2,9 @@ import type { MemoryItem } from "../../types";
 import { DEFAULT_IDENTITY_ID, type CharacterRelationship } from "../relationship/characterRelationship";
 import { KNOWLEDGE_CLAIM_SCHEMA_VERSION, type KnowledgeClaim } from "./characterKnowledgeTypes";
 
-export type LegacyKnowledgeDiagnostic = "missing_relation" | "ambiguous_default_relation" | "scope_mismatch";
+type LegacyKnowledgeDiagnostic = "missing_relation" | "ambiguous_default_relation" | "scope_mismatch";
 
-export type LegacyKnowledgeProjection =
+type LegacyKnowledgeProjection =
   | { migrated: true; claim: KnowledgeClaim }
   | { migrated: false; diagnostic: LegacyKnowledgeDiagnostic };
 

@@ -29,7 +29,7 @@ export type KnowledgeSourceKind =
   | "import"
   | "legacy_memory";
 export type KnowledgeSourceAuthorship = "user" | "character" | "system" | "unknown";
-export type KnowledgeEvidenceForm = "statement" | "question" | "suggestion" | "roleplay" | "action" | "system_instruction";
+type KnowledgeEvidenceForm = "statement" | "question" | "suggestion" | "roleplay" | "action" | "system_instruction";
 
 export interface KnowledgeSourceRef {
   experience?: import("../memory/characterExperience").CharacterExperience;
@@ -88,7 +88,7 @@ export interface KnowledgeAssociation {
   sourceQuote: string; targetQuote: string; confidence: number; reason: string;
   targetRevision?: string;
 }
-export interface OrganizedKnowledgeJudgment {
+interface OrganizedKnowledgeJudgment {
   targetId: string; sourceRevision: string; targetRevision: string;
   factDecision?: SemanticFactDecision; event?: KnowledgeEventIdentity;
 }
@@ -202,7 +202,7 @@ export interface KnowledgeWriteCandidate extends CharacterTruthScope {
   offlineStoryPolicyInput?: OfflineStoryFactPolicyInput;
 }
 
-export type KnowledgeWriteRejectionReason =
+type KnowledgeWriteRejectionReason =
   | "invalid_scope"
   | "invalid_candidate"
   | "missing_evidence"

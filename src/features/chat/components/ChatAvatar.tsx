@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export interface ChatAvatarProps {
+interface ChatAvatarProps {
   src: string;
   alt: string;
   name: string;

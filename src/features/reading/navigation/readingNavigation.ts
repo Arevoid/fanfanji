@@ -7,7 +7,7 @@ export type ReadingRootTab = "shelf" | "co_reading" | "world";
 export type ReadingShelfFilter = "all" | "reading" | "unread" | "finished" | "archived";
 export type ReadingShelfSort = "recent" | "title" | "progress";
 
-export interface ReadingActivityItem {
+interface ReadingActivityItem {
   id: string;
   sourceId: string;
   kind: "co_reading" | "co_story";
@@ -22,7 +22,7 @@ export interface ReadingActivityItem {
   updatedAt: number;
 }
 
-export interface ReadingWorldItem {
+interface ReadingWorldItem {
   id: string;
   sourceId: string;
   kind: "solo_story" | "co_story";

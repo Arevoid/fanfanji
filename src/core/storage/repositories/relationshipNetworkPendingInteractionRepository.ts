@@ -25,7 +25,7 @@ function isPendingInteraction(value: unknown): value is RelationshipNetworkPendi
     && typeof candidate.createdAt === "number";
 }
 
-export const loadRelationshipNetworkPendingInteractions = (): StorageResult<RelationshipNetworkPendingInteraction[]> => {
+const loadRelationshipNetworkPendingInteractions = (): StorageResult<RelationshipNetworkPendingInteraction[]> => {
   const loaded = readArray<unknown>(storageKeys.relationshipNetworkPendingInteractions, []);
   return { ...loaded, value: loaded.value.filter(isPendingInteraction) };
 };

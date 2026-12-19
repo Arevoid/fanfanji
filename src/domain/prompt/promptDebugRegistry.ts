@@ -1,7 +1,7 @@
 import type { PromptHistoryEntry, PromptScenario } from "./promptTypes";
 import { createId } from "../../core/id/createId";
 
-export interface PromptDebugSnapshot {
+interface PromptDebugSnapshot {
   id: string;
   createdAt: number;
   scenario: PromptScenario;
@@ -42,7 +42,3 @@ export function clearPromptDebugSnapshots(): void {
   notify();
 }
 
-export function subscribePromptDebugSnapshots(listener: Listener): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}

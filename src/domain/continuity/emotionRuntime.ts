@@ -17,7 +17,7 @@ export interface EmotionState {
   updatedAt: number;
 }
 
-export interface EmotionDeltaInput {
+interface EmotionDeltaInput {
   scope: ContinuityScope;
   current?: string;
   intensityDelta?: number;

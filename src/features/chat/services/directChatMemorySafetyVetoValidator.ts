@@ -29,21 +29,21 @@ export type DirectChatSafetyVetoFeatureScope =
   | "manual"
   | "other";
 
-export type DirectChatSafetyVetoMetadataSource =
+type DirectChatSafetyVetoMetadataSource =
   | "v2_model_native"
   | "legacy_claim_semantics"
   | "legacy_policy_derived"
   | "runtime_owned"
   | "unknown";
 
-export interface DirectChatSafetyVetoLegacyInput {
+interface DirectChatSafetyVetoLegacyInput {
   accepted: boolean;
   semanticKind: string;
   /** The existing legacy candidate would reach canonical durable storage. */
   writeEligibility: "canonical_write" | "not_write_eligible" | "needs_review" | "unknown";
 }
 
-export interface DirectChatSafetyVetoV2Input {
+interface DirectChatSafetyVetoV2Input {
   semanticKind: string;
   durability?: "stable" | "temporary" | "unknown";
   planLifecycle?: "active" | "cancelled" | "uncertain" | "completed" | "unknown";
@@ -146,8 +146,3 @@ export function validateDirectChatSafetyVeto(
   }
 }
 
-export function isApprovedDirectChatSafetyVetoReason(
-  value: string,
-): value is ApprovedDirectChatSafetyVetoReason {
-  return (APPROVED_DIRECT_CHAT_SAFETY_VETO_REASONS as readonly string[]).includes(value);
-}

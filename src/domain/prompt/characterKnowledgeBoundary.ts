@@ -1,10 +1,6 @@
-export interface CharacterKnowledgeContext {
+interface CharacterKnowledgeContext {
   currentCharacterId: string;
   groupMemberIds?: readonly string[];
-}
-
-export function getKnownCharacterIds(context: CharacterKnowledgeContext): string[] {
-  return Array.from(new Set([context.currentCharacterId, ...(context.groupMemberIds || [])]));
 }
 
 export function formatCharacterKnowledgeBoundary(context: CharacterKnowledgeContext): string {

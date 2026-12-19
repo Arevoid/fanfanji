@@ -80,7 +80,7 @@ function isNpc(value: unknown): value is RelationshipNetworkNpc {
     && typeof value.updatedAt === "number";
 }
 
-export const loadRelationshipNetworkMaps = (): StorageResult<RelationshipNetworkMap[]> => {
+const loadRelationshipNetworkMaps = (): StorageResult<RelationshipNetworkMap[]> => {
   const loaded = readArray<unknown>(storageKeys.relationshipNetworkMaps, []);
   return { ...loaded, value: loaded.value.map(normalizeMap).filter((map): map is RelationshipNetworkMap => Boolean(map)) };
 };
@@ -90,7 +90,7 @@ export const listRelationshipNetworkMapsForIdentity = (ownerIdentityId: string):
     .filter((map) => map.ownerIdentityId === ownerIdentityId)
     .sort((left, right) => right.updatedAt - left.updatedAt || left.id.localeCompare(right.id));
 
-export const saveRelationshipNetworkMaps = (maps: RelationshipNetworkMap[]): StorageWriteResult =>
+const saveRelationshipNetworkMaps = (maps: RelationshipNetworkMap[]): StorageWriteResult =>
   writeArray(storageKeys.relationshipNetworkMaps, maps);
 
 export const upsertRelationshipNetworkMap = (map: RelationshipNetworkMap): StorageWriteResult => {
@@ -112,7 +112,7 @@ export const listRelationshipNetworkNpcsForIdentity = (ownerIdentityId: string):
     .filter((npc) => npc.ownerIdentityId === ownerIdentityId)
     .sort((left, right) => right.updatedAt - left.updatedAt || left.id.localeCompare(right.id));
 
-export const saveRelationshipNetworkNpcs = (npcs: RelationshipNetworkNpc[]): StorageWriteResult =>
+const saveRelationshipNetworkNpcs = (npcs: RelationshipNetworkNpc[]): StorageWriteResult =>
   writeArray(storageKeys.relationshipNetworkNpcs, npcs);
 
 export const upsertRelationshipNetworkNpc = (npc: RelationshipNetworkNpc): StorageWriteResult => {

@@ -1,6 +1,6 @@
 import type { Message } from "../../types";
 
-export interface OfflineStoryRegenerationContext {
+interface OfflineStoryRegenerationContext {
   target: Message;
   history: Message[];
   followingMessages: Message[];

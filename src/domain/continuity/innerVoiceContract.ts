@@ -5,7 +5,7 @@ import type { OpenLoopRecord } from "./openLoopRuntime";
 import type { TopicRuntimeState } from "./topicRuntime";
 import { sameContinuityScope, type ContinuityScene, type ContinuityScope } from "./continuityTypes";
 
-export interface InnerVoiceContextInput {
+interface InnerVoiceContextInput {
   scope: ContinuityScope;
   scene?: ContinuityScene;
   topic?: TopicRuntimeState;
@@ -16,7 +16,7 @@ export interface InnerVoiceContextInput {
   relevantMemoryRefs?: readonly string[];
 }
 
-export interface InnerVoiceContext {
+interface InnerVoiceContext {
   visibility: "character_private";
   scope: ContinuityScope;
   scene: ContinuityScene;

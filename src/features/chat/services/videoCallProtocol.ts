@@ -1,13 +1,10 @@
 /** Wire format for the simulated video-call channel. It stays inside the
  * call transcript and is never persisted as an ordinary chat bubble. */
-export const VIDEO_CALL_SPEECH_PREFIX = "[视频说话]|";
-export const VIDEO_CALL_SCENE_PREFIX = "[视频画面]|";
-export const VIDEO_CALL_SCENE_RESPONSE_PREFIX = "[画面]|";
-export const VIDEO_CALL_SPEECH_RESPONSE_PREFIX = "[台词]|";
-
+const VIDEO_CALL_SPEECH_PREFIX = "[视频说话]|";
+const VIDEO_CALL_SCENE_PREFIX = "[视频画面]|";
 export type VideoCallInputMode = "speech" | "scene";
 
-export interface ParsedVideoCallResponse {
+interface ParsedVideoCallResponse {
   speech: string;
   scene?: string;
 }

@@ -4,7 +4,7 @@ import type {
   PublicWorldSettingCandidate,
 } from "./publicForumCognitiveTypes";
 
-export interface PublicVisibilityCandidate {
+interface PublicVisibilityCandidate {
   visibility?: PublicCognitiveVisibility;
 }
 

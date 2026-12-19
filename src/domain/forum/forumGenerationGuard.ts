@@ -1,8 +1,8 @@
 import type { ForumGenerationTask, ForumGenerationTrigger } from "../../types";
 
-export const FORUM_LAZY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-export const FORUM_FAILED_RETRY_MS = 5 * 60 * 1000;
-export const FORUM_THREAD_REFRESH_COOLDOWN_MS = 60 * 1000;
+const FORUM_LAZY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const FORUM_FAILED_RETRY_MS = 5 * 60 * 1000;
+const FORUM_THREAD_REFRESH_COOLDOWN_MS = 60 * 1000;
 export const FORUM_LIKE_ENGAGEMENT_PROBABILITY = 0.5;
 export const FORUM_MANUAL_REFRESH_PROBABILITY = 0.7;
 export const FORUM_AUTHOR_UPDATE_PROBABILITY = 0.65;
@@ -24,7 +24,7 @@ export const buildForumGenerationTaskKey = (input: {
   input.windowKey || "once",
 ].join(":");
 
-export const canStartForumGenerationTask = (
+const canStartForumGenerationTask = (
   tasks: readonly ForumGenerationTask[],
   taskKey: string,
   now: number,
@@ -108,11 +108,6 @@ export const removeForumGenerationTasksByThread = (
   tasks: readonly ForumGenerationTask[],
   threadId: string,
 ): ForumGenerationTask[] => tasks.filter((task) => task.threadId !== threadId);
-
-export const clearForumGenerationTasksByIdentity = (
-  tasks: readonly ForumGenerationTask[],
-  ownerIdentityId: string,
-): ForumGenerationTask[] => tasks.filter((task) => task.ownerIdentityId !== ownerIdentityId);
 
 export const hasRecentSuccessfulLazyTask = (
   tasks: readonly ForumGenerationTask[],

@@ -35,14 +35,10 @@ import {
 } from "../../characterCognitive/promptAdapters/publicForumActivityPromptAdapter";
 
 export const FORUM_ACTIVITY_CHECK_MIN_MS = 30_000;
-export const FORUM_ACTIVITY_CHECK_MAX_MS = 90_000;
-export const FORUM_AUTO_THREAD_COOLDOWN_MS = 12 * 60 * 1000;
-export const FORUM_ACTOR_COOLDOWN_MS = 6 * 60 * 1000;
-export const FORUM_MAX_AUTO_CALLS_HOURLY = 2;
-export const FORUM_MAX_AUTO_CALLS_DAILY = 8;
-export const FORUM_MAX_THREAD_RELEASES_HOURLY = 4;
-
-export interface ForumActivityPlanInput {
+const FORUM_ACTOR_COOLDOWN_MS = 6 * 60 * 1000;
+const FORUM_MAX_AUTO_CALLS_HOURLY = 2;
+const FORUM_MAX_AUTO_CALLS_DAILY = 8;
+interface ForumActivityPlanInput {
   trigger: ForumActivityTask["trigger"];
   ownerIdentityId: string;
   thread: ForumThread;
@@ -69,7 +65,7 @@ export interface ForumActivityPlanInput {
 
 const id = (prefix: string): string => createApplicationId(prefix);
 
-export const forumActorKey = (actor: ForumActorRef): string => actor.kind === "relationship"
+const forumActorKey = (actor: ForumActorRef): string => actor.kind === "relationship"
   ? `relationship:${actor.relationId}`
   : `virtual:${actor.virtualProfileId}`;
 

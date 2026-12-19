@@ -4,7 +4,7 @@ const MAX_SHARE_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_MESSAGES_SINCE_SHARE = 20;
 const MAX_PROMPT_REPLIES = 12;
 
-export interface RelationForumContextInput {
+interface RelationForumContextInput {
   ownerIdentityId: string;
   relationId: string;
   conversationId: string;

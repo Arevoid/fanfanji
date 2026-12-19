@@ -3,10 +3,10 @@ import type { Message, OfflineStory } from "../../types";
 import { canWriteMemoryStorage } from "./memoryWriterCoordination";
 import { storageKeys } from "./storageKeys";
 
-export const OFFLINE_STORY_ENTRY_DB_NAME = "FanfanjiOfflineStoryEntryDB";
-export const OFFLINE_STORY_ENTRY_DB_VERSION = 1;
-export const OFFLINE_STORY_METADATA_STORE_NAME = "stories";
-export const OFFLINE_STORY_MESSAGE_STORE_NAME = "storyMessages";
+const OFFLINE_STORY_ENTRY_DB_NAME = "FanfanjiOfflineStoryEntryDB";
+const OFFLINE_STORY_ENTRY_DB_VERSION = 1;
+const OFFLINE_STORY_METADATA_STORE_NAME = "stories";
+const OFFLINE_STORY_MESSAGE_STORE_NAME = "storyMessages";
 
 interface OfflineStoryMetadataRecord extends Omit<OfflineStory, "messages"> {
   position: number;

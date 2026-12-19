@@ -9,7 +9,7 @@ import { isExactTruthScope } from "../../../domain/characterKnowledge/knowledgeC
 import {restoreFullMemoryQuote} from "../../../domain/memory/memoryLiteralQuote";
 import {resolveMemoryRetentionDisagreement} from "../../../domain/characterKnowledge/memoryRetentionDisagreement";
 
-export interface AuthorizedMemorySetting { id: string; text: string }
+interface AuthorizedMemorySetting { id: string; text: string }
 export type MemorySettingReviewer = ((claims:readonly KnowledgeClaim[])=>Promise<{claims:KnowledgeClaim[];skipped:number;failures?:MemoryReviewFailure[]}>) & {
   inlineSettings?:()=>AuthorizedMemorySetting[];
 };

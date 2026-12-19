@@ -17,7 +17,7 @@ import {
 } from "./directChatMemorySourceBinding";
 import { resolveMemoryCandidateAuthorityRole } from "../../../domain/memory/memoryAdmission";
 
-export interface DirectChatMemoryCandidateAdapterScope {
+interface DirectChatMemoryCandidateAdapterScope {
   /** These IDs must come from the canonical Direct Chat runtime, never text. */
   characterId?: string;
   relationId?: string;
@@ -25,7 +25,7 @@ export interface DirectChatMemoryCandidateAdapterScope {
   conversationId?: string;
 }
 
-export interface DirectChatMemoryCandidateAdapterLineage {
+interface DirectChatMemoryCandidateAdapterLineage {
   parentActionId?: string;
   producerActionId?: string;
   sourceRequestId?: string;
@@ -45,7 +45,7 @@ export interface DirectChatMemoryCandidateAdapterInput {
   sourceEnvelope?: MemoryExtractionSourceEnvelope;
 }
 
-export interface DirectChatMemoryCandidateAdapterResult {
+interface DirectChatMemoryCandidateAdapterResult {
   candidates: MemoryCandidate[];
   unsupportedKindCount: number;
   missingSourceReferenceCount: number;

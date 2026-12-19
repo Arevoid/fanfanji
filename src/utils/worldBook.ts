@@ -54,7 +54,7 @@ const WORLD_BOOK_POSITION_LABELS: Record<Exclude<WorldBookPosition, "at_depth">,
 };
 
 /** Preserve structural placement when a feature has only one system-text slot. */
-export function formatWorldBookForPrompt(blocks: Pick<WorldBookSystemBlocks, "after_main_prompt" | "before_char_def" | "after_char_def" | "before_chat_history">): string {
+function formatWorldBookForPrompt(blocks: Pick<WorldBookSystemBlocks, "after_main_prompt" | "before_char_def" | "after_char_def" | "before_chat_history">): string {
   const positions: Array<Exclude<WorldBookPosition, "at_depth">> = [
     "after_main_prompt",
     "before_char_def",

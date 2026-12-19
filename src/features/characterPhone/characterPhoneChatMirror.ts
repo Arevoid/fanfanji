@@ -5,7 +5,7 @@ import { getConversationId } from "../../domain/relationship/characterRelationsh
 import { createCharacterTextMessage } from "../chat/services/messageFactory";
 import { resolveCanonicalCharacterId } from "../../domain/character/characterIdentity";
 
-export interface CharacterPhoneChatMirrorResult {
+interface CharacterPhoneChatMirrorResult {
   phone: CharacterPhoneRecord;
   messages: Message[];
   ownerIdentityId: string;

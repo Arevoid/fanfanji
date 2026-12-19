@@ -35,7 +35,7 @@ export function isExactTruthScope(left: CharacterTruthScope, right: CharacterTru
     && left.conversationId === right.conversationId;
 }
 
-export function getKnowledgeClaimIdempotencyKey(claim: KnowledgeClaim): string {
+function getKnowledgeClaimIdempotencyKey(claim: KnowledgeClaim): string {
   return [
     claim.relationId,
     claim.characterId,

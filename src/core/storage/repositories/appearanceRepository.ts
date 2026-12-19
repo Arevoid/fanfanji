@@ -1,11 +1,12 @@
-import { storageKeys } from "../../core/storage/storageKeys";
+import { getLocalStorage } from "../storageAdapter";
+import { storageKeys } from "../storageKeys";
 import {
   DEFAULT_APPEARANCE_SETTINGS,
   sanitizeAppearanceSettings,
   type AppearanceSettings,
-} from "./theme";
+} from "../../theme";
 
-export const APPEARANCE_SETTINGS_CHANGED = "appearance-settings-changed";
+const APPEARANCE_SETTINGS_CHANGED = "appearance-settings-changed";
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -18,15 +19,7 @@ interface AppearanceEventTarget {
   dispatchEvent(event: Event): boolean;
 }
 
-function getStorage(): StorageLike | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-export function loadAppearanceSettings(storage: StorageLike | null = getStorage()): AppearanceSettings {
+export function loadAppearanceSettings(storage: StorageLike | null = getLocalStorage()): AppearanceSettings {
   if (!storage) return { ...DEFAULT_APPEARANCE_SETTINGS };
   try {
     const raw = storage.getItem(storageKeys.appearanceSettings);
@@ -43,7 +36,7 @@ export function notifyAppearanceSettingsChanged(target: AppearanceEventTarget | 
 /** Returns false when storage is unavailable or the normalized value was already persisted. */
 export function saveAppearanceSettings(
   value: AppearanceSettings,
-  storage: StorageLike | null = getStorage(),
+  storage: StorageLike | null = getLocalStorage(),
   target: AppearanceEventTarget | null = typeof window === "undefined" ? null : window,
 ): boolean {
   if (!storage) return false;
@@ -62,7 +55,7 @@ export function saveAppearanceSettings(
 export function subscribeAppearanceSettings(
   listener: (settings: AppearanceSettings) => void,
   target: AppearanceEventTarget | null = typeof window === "undefined" ? null : window,
-  storage: StorageLike | null = getStorage(),
+  storage: StorageLike | null = getLocalStorage(),
 ): () => void {
   if (!target) return () => undefined;
   const notify = () => listener(loadAppearanceSettings(storage));

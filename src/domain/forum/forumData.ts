@@ -1,6 +1,6 @@
 import type { ForumPublicAuthor, ForumReply, ForumThread, UserIdentity } from "../../types";
 
-export interface ForumData {
+interface ForumData {
   threads: ForumThread[];
   replies: ForumReply[];
 }
@@ -180,7 +180,7 @@ export const selectForumThreadMetrics = (
   };
 };
 
-export const createForumPublicAuthor = (
+const createForumPublicAuthor = (
   identity: UserIdentity,
   anonymous: boolean,
 ): ForumPublicAuthor => anonymous

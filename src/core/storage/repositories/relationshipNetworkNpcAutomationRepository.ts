@@ -22,11 +22,8 @@ function isState(value: unknown): value is RelationshipNetworkNpcAutomationState
     && typeof candidate.updatedAt === "number";
 }
 
-export const loadRelationshipNetworkNpcAutomationStates = (): RelationshipNetworkNpcAutomationState[] =>
+const loadRelationshipNetworkNpcAutomationStates = (): RelationshipNetworkNpcAutomationState[] =>
   readArray<unknown>(storageKeys.relationshipNetworkNpcAutomationStates, []).value.filter(isState);
-
-export const listRelationshipNetworkNpcAutomationStatesForIdentity = (ownerIdentityId: string): RelationshipNetworkNpcAutomationState[] =>
-  loadRelationshipNetworkNpcAutomationStates().filter((state) => state.ownerIdentityId === ownerIdentityId);
 
 export const findRelationshipNetworkNpcAutomationState = (
   ownerIdentityId: string,

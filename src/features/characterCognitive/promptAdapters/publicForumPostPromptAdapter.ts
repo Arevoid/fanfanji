@@ -5,7 +5,7 @@ import type {
 } from "../../../domain/publicCognitive/publicForumCognitiveTypes";
 
 /** A prompt-safe public projection with no private identity or relationship scope. */
-export interface PublicForumPostPromptContext {
+interface PublicForumPostPromptContext {
   character: {
     name: string;
     age?: string | number;

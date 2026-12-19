@@ -13,7 +13,7 @@ export interface ChatRuntimeContext {
   groupId?: string;
 }
 
-export interface ChatRuntimeContextInput {
+interface ChatRuntimeContextInput {
   characterId?: string | null;
   relationId?: string | null;
   conversationId?: string | null;
@@ -22,7 +22,7 @@ export interface ChatRuntimeContextInput {
   groupId?: string | null;
 }
 
-export const DEFAULT_CHAT_RUNTIME_IDENTITY = "identity-1";
+const DEFAULT_CHAT_RUNTIME_IDENTITY = "identity-1";
 
 export function createChatRuntimeContext(input: ChatRuntimeContextInput = {}): ChatRuntimeContext {
   return {
@@ -37,7 +37,3 @@ export function createChatRuntimeContext(input: ChatRuntimeContextInput = {}): C
 
 export const isDirectChatRuntimeContext = (context: ChatRuntimeContext) => !context.isGroup;
 export const isGroupChatRuntimeContext = (context: ChatRuntimeContext) => context.isGroup;
-export const readRuntimeCharacterId = (context: ChatRuntimeContext) => context.characterId;
-export const readRuntimeRelationId = (context: ChatRuntimeContext) => context.relationId;
-export const readRuntimeConversationId = (context: ChatRuntimeContext) => context.conversationId;
-export const readRuntimeIdentityId = (context: ChatRuntimeContext) => context.userIdentityId;

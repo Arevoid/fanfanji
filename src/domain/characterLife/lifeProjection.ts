@@ -25,7 +25,7 @@ const chronological = (left: CharacterEvent, right: CharacterEvent): number =>
   left.occurredAt - right.occurredAt || left.recordedAt - right.recordedAt || left.id.localeCompare(right.id);
 
 /** Folds explicit events into a lightweight life-state projection only. */
-export const projectCharacterLifeState = (input: {
+const projectCharacterLifeState = (input: {
   scope: CharacterLifeScope;
   previous?: CharacterLifeState;
   events?: readonly CharacterEvent[];

@@ -4,7 +4,7 @@ import { canWriteMemoryStorage } from "./memoryWriterCoordination";
 import { storageKeys } from "./storageKeys";
 
 export const MESSAGE_ENTRY_DB_NAME = "FanfanjiMessageEntryDB";
-export const MESSAGE_ENTRY_DB_VERSION = 3;
+const MESSAGE_ENTRY_DB_VERSION = 3;
 export const MESSAGE_ENTRY_STORE_NAME = "messages";
 
 interface MessageEntryRecord {

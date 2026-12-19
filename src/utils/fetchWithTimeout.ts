@@ -1,4 +1,4 @@
-export type ApiRequestErrorKind = "timeout" | "network" | "aborted";
+type ApiRequestErrorKind = "timeout" | "network" | "aborted";
 
 export class ApiRequestError extends Error {
   readonly kind: ApiRequestErrorKind;

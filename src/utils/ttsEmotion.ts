@@ -13,22 +13,21 @@ export type TtsEmotion =
   | "neutral";
 
 export type TtsEmotionIntensity = "natural" | "clear" | "strong";
-export type TtsDeliveryStyle = "warm" | "serious" | "restrained" | "cold" | "low" | "whisper";
 export type TtsProvider = "minimax" | "mossland" | "elevenlabs";
-export type TtsEmotionCapability = "native" | "interjection" | "approximate" | "none";
+type TtsEmotionCapability = "native" | "interjection" | "approximate" | "none";
 
-export const ELEVENLABS_AUDIO_TAG_MODELS = new Set([
+const ELEVENLABS_AUDIO_TAG_MODELS = new Set([
   "eleven_v3",
   "eleven_v4",
   "eleven_v4_turbo",
 ]);
 
-export const MINIMAX_INTERJECTION_MODELS = new Set([
+const MINIMAX_INTERJECTION_MODELS = new Set([
   "speech-2.8-hd",
   "speech-2.8-turbo",
 ]);
 
-export const MOSSLAND_APPROXIMATE_MODELS = new Set([
+const MOSSLAND_APPROXIMATE_MODELS = new Set([
   "moss-tts",
   "moss-tts-1.5-flash",
   "moss-tts-1.0-pro",
@@ -58,7 +57,7 @@ const EMOTION_PATTERNS: readonly { emotion: Exclude<TtsEmotion, "neutral">; patt
   { emotion: "happy", pattern: /(开心|高兴|笑死|乐死|快乐|太好了|恭喜|成功)/ },
 ];
 
-export function supportsElevenLabsAudioTags(model?: string): boolean {
+function supportsElevenLabsAudioTags(model?: string): boolean {
   return ELEVENLABS_AUDIO_TAG_MODELS.has((model || "").trim().toLowerCase());
 }
 
@@ -75,7 +74,7 @@ export function supportsTtsEmotion(provider?: string, model?: string): boolean {
   return getTtsEmotionCapability(provider, model) !== "none";
 }
 
-export function normalizeTtsEmotion(value: unknown): TtsEmotion {
+function normalizeTtsEmotion(value: unknown): TtsEmotion {
   return value === "happy" || value === "excited" || value === "playful" || value === "surprised"
     || value === "embarrassed" || value === "reassuring" || value === "sad" || value === "disappointed"
     || value === "angry" || value === "anxious" || value === "affectionate"
@@ -182,7 +181,7 @@ function removeLeadingAudioTags(text: string): string {
   return text.replace(LEADING_AUDIO_TAG_PATTERN, "").trim();
 }
 
-export interface TtsEmotionTextOptions {
+interface TtsEmotionTextOptions {
   provider?: string;
   model?: string;
   emotion?: TtsEmotion;

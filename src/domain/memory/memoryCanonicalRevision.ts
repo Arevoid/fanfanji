@@ -37,7 +37,7 @@ const fingerprint = (value: string): string => {
   return (hash >>> 0).toString(16).padStart(8, "0");
 };
 
-export interface CanonicalClaimSetSnapshot {
+interface CanonicalClaimSetSnapshot {
   scope: MemoryProcessingScope;
   claims: readonly KnowledgeClaim[];
 }

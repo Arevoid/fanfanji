@@ -3,7 +3,7 @@ import type { Message } from "../../types";
 interface TimelineIndex { relations: Map<string, Message[]>; characters: Map<string, Message[]>; selections: Map<string, Message[]> }
 const indexes = new WeakMap<readonly Message[], TimelineIndex>();
 /** One index per immutable root snapshot, shared by all chat switches. */
-export function getChatTimelineIndex(messages: readonly Message[]): TimelineIndex {
+function getChatTimelineIndex(messages: readonly Message[]): TimelineIndex {
   const cached = indexes.get(messages); if (cached) return cached;
   const index: TimelineIndex = { relations: new Map(), characters: new Map(), selections: new Map() };
   for (const message of messages) {
@@ -40,8 +40,8 @@ export function indexChatTurnEnds(messages: readonly Message[]): Map<string, Mes
 }
 
 /** Timestamp + stable message identity avoids offset drift after an append/delete. */
-export interface ChatTimelineCursor { timestamp: number; id: string }
-export const compareChatMessages = (left: Pick<Message, "timestamp" | "id">, right: Pick<Message, "timestamp" | "id">): number =>
+interface ChatTimelineCursor { timestamp: number; id: string }
+const compareChatMessages = (left: Pick<Message, "timestamp" | "id">, right: Pick<Message, "timestamp" | "id">): number =>
   left.timestamp - right.timestamp || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
 export function readChatTimelinePage(messages: readonly Message[], options: { before?: ChatTimelineCursor; limit: number }) {
   const sorted = [...messages].sort(compareChatMessages);

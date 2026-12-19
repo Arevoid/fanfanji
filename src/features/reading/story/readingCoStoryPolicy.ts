@@ -7,7 +7,7 @@ export class ReadingCoStoryPolicyError extends Error {
   }
 }
 
-export interface ReadingCoStoryActionDecision {
+interface ReadingCoStoryActionDecision {
   status: "accepted" | "approval_required";
   action: string;
   rationale: string;

@@ -8,7 +8,7 @@ import type { CharacterRelationship } from "../../../domain/relationship/charact
 import type { Message, Moment } from "../../../types";
 import type { RelationshipNetworkNpcAutomationState } from "../../../core/storage/repositories/relationshipNetworkNpcAutomationRepository";
 
-export const RELATIONSHIP_NETWORK_NPC_MOMENT_AUTO_INTERVALS: Record<RelationshipNetworkNpcMomentAutoFrequency, number> = {
+const RELATIONSHIP_NETWORK_NPC_MOMENT_AUTO_INTERVALS: Record<RelationshipNetworkNpcMomentAutoFrequency, number> = {
   low: 24 * 60 * 60 * 1000,
   normal: 12 * 60 * 60 * 1000,
   high: 4 * 60 * 60 * 1000,
@@ -18,14 +18,14 @@ export const RELATIONSHIP_NETWORK_NPC_CHAT_QUIET_MS = 2 * 60 * 1000;
 
 export type RelationshipNetworkNpcMomentAutomationTrigger = "schedule" | "chat-event" | "relationship-event";
 
-export interface RelationshipNetworkNpcMomentAutomationCandidate {
+interface RelationshipNetworkNpcMomentAutomationCandidate {
   trigger: RelationshipNetworkNpcMomentAutomationTrigger;
   key: string;
   reason: string;
   lastMomentAt: number;
 }
 
-export interface RelationshipNetworkNpcMomentAutomationInput {
+interface RelationshipNetworkNpcMomentAutomationInput {
   npc: RelationshipNetworkNpc;
   relationship: CharacterRelationship;
   messages: readonly Message[];
@@ -35,10 +35,10 @@ export interface RelationshipNetworkNpcMomentAutomationInput {
   now: number;
 }
 
-export const getRelationshipNetworkNpcMomentAutoMode = (npc: RelationshipNetworkNpc): RelationshipNetworkNpcMomentAutoMode =>
+const getRelationshipNetworkNpcMomentAutoMode = (npc: RelationshipNetworkNpc): RelationshipNetworkNpcMomentAutoMode =>
   npc.momentAutoMode || "manual";
 
-export const getRelationshipNetworkNpcMomentAutoInterval = (npc: RelationshipNetworkNpc): number =>
+const getRelationshipNetworkNpcMomentAutoInterval = (npc: RelationshipNetworkNpc): number =>
   RELATIONSHIP_NETWORK_NPC_MOMENT_AUTO_INTERVALS[npc.momentAutoFrequency || "normal"];
 
 const allowsSchedule = (mode: RelationshipNetworkNpcMomentAutoMode): boolean =>

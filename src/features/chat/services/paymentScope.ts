@@ -26,7 +26,7 @@ export const getPaymentStatusKey = (message: Pick<Message, "id" | "relationId" |
  * scope migration some legacy records can still be keyed by message ID.
  * Read all safe historical forms, preferring the current scoped key.
  */
-export const getPaymentClaimKeys = (message: Pick<Message, "id" | "relationId" | "characterId">): string[] => Array.from(new Set([
+const getPaymentClaimKeys = (message: Pick<Message, "id" | "relationId" | "characterId">): string[] => Array.from(new Set([
   getPaymentStatusKey(message),
   message.id,
   `group:${message.characterId}:${message.id}`,
@@ -81,7 +81,7 @@ export const loadIdentityWalletBalances = (raw: string | null, legacyRaw: string
   return Number.isFinite(legacy) && legacy !== 0 ? { "identity-1": legacy } : {};
 };
 
-export interface RedPacketExpirySettlement {
+interface RedPacketExpirySettlement {
   status: RedPacketStatus | "unclaimed";
   refundAmount: number;
   notify: boolean;

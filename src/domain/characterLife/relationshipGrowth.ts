@@ -11,7 +11,7 @@ export const RELATIONSHIP_DIMENSIONS = [
   "security",
 ] as const;
 
-export type RelationshipDimension = typeof RELATIONSHIP_DIMENSIONS[number];
+type RelationshipDimension = typeof RELATIONSHIP_DIMENSIONS[number];
 export type RelationshipDimensions = Record<RelationshipDimension, number>;
 
 const clamp = (value: number): number => Math.max(0, Math.min(1, value));

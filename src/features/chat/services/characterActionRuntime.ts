@@ -1,7 +1,7 @@
 import type { CharacterActionDirective } from "./characterActionProtocol";
 import { evaluateCharacterActionCapability, type CharacterActionExecutionMode } from "./characterActionCapabilities";
 
-export interface CharacterActionRuntimeResult {
+interface CharacterActionRuntimeResult {
   status: "success" | "rejected";
   code: string;
   messageMarkup?: string;

@@ -6,7 +6,7 @@ export interface LegacySummaryProjection {
   source: typeof LEGACY_SUMMARY_SOURCE;
 }
 
-export interface LegacySummaryPolicyInput {
+interface LegacySummaryPolicyInput {
   summary?: string;
   /** Scope recorded with the summary, when available. */
   summaryRelationId?: string;

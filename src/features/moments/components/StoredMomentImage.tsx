@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { imageAssetDb } from "../../../utils/imageAssetDb";
+import { imageAssetDb } from "../../../core/storage/imageAssetDb";
 
 interface StoredMomentImageProps {
   assetId: string;

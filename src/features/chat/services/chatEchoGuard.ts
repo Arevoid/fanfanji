@@ -10,7 +10,7 @@ type ChatHistoryEntry = {
   content?: string;
 };
 
-export function normalizeChatEchoText(value: string): string {
+function normalizeChatEchoText(value: string): string {
   return value
     .replace(/\[(?:发送时间|SENDER_NAME)[^\]]*\]/gi, "")
     .replace(/[\s\p{P}\p{S}]+/gu, "")

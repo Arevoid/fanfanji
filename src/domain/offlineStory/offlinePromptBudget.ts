@@ -13,7 +13,7 @@ export function estimatePromptTokens(text: string): number {
 }
 
 /** Keep both the beginning (rules/persona) and the end (latest instructions). */
-export function truncatePromptTextKeepingEdges(text: string, maxCharacters: number): string {
+function truncatePromptTextKeepingEdges(text: string, maxCharacters: number): string {
   const limit = Math.max(0, Math.floor(maxCharacters));
   if (text.length <= limit) return text;
   if (limit <= 2) return text.slice(0, limit);
@@ -41,7 +41,7 @@ export function truncatePromptTextToEstimatedTokens(text: string, maxTokens: num
   return best || text.slice(0, Math.max(1, Math.floor(tokenLimit * 0.8)));
 }
 
-export interface OfflinePromptBudgetOptions {
+interface OfflinePromptBudgetOptions {
   /** Total estimated input-token budget, excluding the provider output. */
   maxInputTokens?: number;
   /** Reserve this many tokens for the current user instruction. */
@@ -50,7 +50,7 @@ export interface OfflinePromptBudgetOptions {
   maxSystemTokens?: number;
 }
 
-export interface BoundedOfflinePrompt {
+interface BoundedOfflinePrompt {
   history: PromptHistoryEntry[];
   systemInstruction: string;
   message: string;

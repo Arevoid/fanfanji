@@ -101,10 +101,7 @@ export function normalizeCharacterEvent(value: unknown, now = Date.now()): Chara
   };
 }
 
-export const isCharacterEvent = (value: unknown): value is CharacterEvent =>
-  normalizeCharacterEvent(value) !== undefined;
-
-export const getCharacterEventIdempotencyKey = (event: Pick<CharacterEvent, keyof CharacterLifeEventKey>): string =>
+const getCharacterEventIdempotencyKey = (event: Pick<CharacterEvent, keyof CharacterLifeEventKey>): string =>
   createCharacterLifeEventKey({ relationId: event.relationId, source: event.source, kind: event.kind });
 
 /** Keeps the first event for a relation/source/kind key, making repeated writes safe. */

@@ -29,7 +29,7 @@ export interface MomentPublicHistoryCandidate {
   imageDescription?: string;
 }
 
-export interface MomentPublicHistoryItem {
+interface MomentPublicHistoryItem {
   authorName: string;
   content: string;
   timestamp: number;
@@ -45,7 +45,7 @@ export interface MomentPublicCommentCandidate {
   timestamp: number;
 }
 
-export interface MomentPublicCommentItem {
+interface MomentPublicCommentItem {
   authorName: string;
   content: string;
   timestamp: number;
@@ -65,7 +65,7 @@ export interface MomentPublicEventCandidate {
   shareAuthorization?: PublicShareAuthorization;
 }
 
-export interface MomentPublicEvent {
+interface MomentPublicEvent {
   kind: CharacterEvent["kind"];
   summary: CharacterEvent["summary"];
   occurredAt: CharacterEvent["occurredAt"];
@@ -86,7 +86,7 @@ export interface MomentPublicFactCandidate {
   sourceEventId?: string;
 }
 
-export interface MomentPublicFact {
+interface MomentPublicFact {
   content: string;
 }
 
@@ -95,7 +95,7 @@ export interface MomentPublicBehaviorConstraintCandidate {
   visibility?: MomentPublicVisibility;
 }
 
-export interface MomentPublicBehaviorConstraint {
+interface MomentPublicBehaviorConstraint {
   description: string;
 }
 
@@ -110,9 +110,9 @@ export interface MomentPublicTopicContext {
 }
 
 /** Prompt-safe routine signal; configuration and identity remain private. */
-export type MomentPublicRoutineContext = CharacterCognitiveRoutineContext;
+type MomentPublicRoutineContext = CharacterCognitiveRoutineContext;
 
-export interface MomentPublicTimeContextInput {
+interface MomentPublicTimeContextInput {
   now: number;
   date?: string;
   time?: string;

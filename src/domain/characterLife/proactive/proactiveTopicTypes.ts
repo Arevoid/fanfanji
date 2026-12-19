@@ -1,4 +1,4 @@
-export type ProactiveTopicCategory =
+type ProactiveTopicCategory =
   | "care"
   | "daily_share"
   | "hobby"

@@ -3,7 +3,7 @@ import type { NeteaseAccount, NeteaseLyrics, NeteasePlayableTrack, NeteasePlayli
 import { getNeteaseUpstreamPool, isNeteaseUpstreamRetryable, NeteaseUpstreamPool, parseNeteaseUpstreamUrls, type NeteaseUpstreamProbeResult, type NeteaseUpstreamTarget } from "./neteaseUpstreamPool";
 export type { NeteaseAccount, NeteaseLyrics, NeteasePlayableTrack, NeteasePlaylist, NeteasePlaylistTracksPage, NeteaseTrack } from "../features/music/neteaseTypes";
 export type NeteaseQrSession = PublicNeteaseQrSession & { /** Server-only upstream cookie captured after QR authorization. */ sessionCookie?: string };
-export type NeteaseServerQrSession = NeteaseQrSession & { /** Upstream that owns the QR key; QR checks must stay pinned to it. */ upstreamId?: string };
+type NeteaseServerQrSession = NeteaseQrSession & { /** Upstream that owns the QR key; QR checks must stay pinned to it. */ upstreamId?: string };
 
 export class NeteaseMusicApiError extends Error {
   readonly status?: number;
@@ -25,7 +25,7 @@ export const isNeteaseAuthenticationError = (error: unknown): boolean => {
   return error.status === 401 || error.code === 301;
 };
 
-export interface NeteaseMusicAdapterOptions {
+interface NeteaseMusicAdapterOptions {
   baseUrl?: string;
   baseUrls?: string[];
   preferredUpstreamId?: string;
@@ -36,7 +36,7 @@ export interface NeteaseMusicAdapterOptions {
   onUpstreamSelected?: (upstreamId: string) => void;
 }
 
-export interface NeteasePlayableResolution {
+interface NeteasePlayableResolution {
   track: NeteasePlayableTrack;
   upstreamId: string;
 }

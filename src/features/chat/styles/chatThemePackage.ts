@@ -1,10 +1,10 @@
 import { sanitizeChatIcons, type ChatIconOverrides } from "../../../types";
 
-export const CHAT_THEME_FORMAT = "fanfanji-chat-theme" as const;
-export const CHAT_THEME_SCHEMA_VERSION = 2 as const;
+const CHAT_THEME_FORMAT = "fanfanji-chat-theme" as const;
+const CHAT_THEME_SCHEMA_VERSION = 2 as const;
 export type ChatCssApiVersion = 1 | 2;
 
-export interface ChatThemePackageV2 {
+interface ChatThemePackageV2 {
   format: typeof CHAT_THEME_FORMAT;
   schemaVersion: typeof CHAT_THEME_SCHEMA_VERSION;
   cssApiVersion: ChatCssApiVersion;
@@ -13,14 +13,14 @@ export interface ChatThemePackageV2 {
   assets: { icons: ChatIconOverrides };
 }
 
-export interface ParsedChatTheme {
+interface ParsedChatTheme {
   cssApiVersion: ChatCssApiVersion;
   name?: string;
   css: string;
   icons: ChatIconOverrides;
 }
 
-export function sanitizeChatCssApiVersion(value: unknown): ChatCssApiVersion {
+function sanitizeChatCssApiVersion(value: unknown): ChatCssApiVersion {
   return value === 2 ? 2 : 1;
 }
 

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const files = [
-  "src/utils/imageAssetDb.ts",
-  "src/utils/stickerDb.ts",
-  "src/utils/audioDb.ts",
-  "src/utils/fontAssetDb.ts",
+  "src/core/storage/imageAssetDb.ts",
+  "src/core/storage/stickerDb.ts",
+  "src/core/storage/audioDb.ts",
+  "src/core/storage/fontAssetDb.ts",
 ];
 
 for (const file of files) {

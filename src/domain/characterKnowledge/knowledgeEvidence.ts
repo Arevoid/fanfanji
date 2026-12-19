@@ -1,5 +1,5 @@
 import type { KnowledgeClaim, KnowledgeSourceRef } from "./characterKnowledgeTypes";
-export interface KnowledgeEvidenceContext {
+interface KnowledgeEvidenceContext {
   channel: "user_statement" | "confirmed_participation" | "product_action" | "hearsay" | "inference" | "legacy_unknown";
   statementAt?: number;
   eventDate?: string;

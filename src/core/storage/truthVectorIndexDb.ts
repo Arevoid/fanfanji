@@ -1,8 +1,8 @@
 import { attachIndexedDbLifecycle } from "./idbLifecycle";
 
 export const TRUTH_VECTOR_INDEX_DB_NAME = "FanfanjiTruthVectorIndexDB";
-export const TRUTH_VECTOR_INDEX_DB_VERSION = 1;
-export const TRUTH_VECTOR_INDEX_STORE_NAME = "truth_vectors";
+const TRUTH_VECTOR_INDEX_DB_VERSION = 1;
+const TRUTH_VECTOR_INDEX_STORE_NAME = "truth_vectors";
 
 export interface TruthVectorIndexRecord {
   id: string;

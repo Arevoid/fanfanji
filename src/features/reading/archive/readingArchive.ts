@@ -5,8 +5,8 @@ import type { StorageResult, StorageWriteResult } from "../../../core/storage/st
 import { normalizeReadingStore } from "../../../domain/reading/normalization";
 import type { ReadingBookAsset, ReadingStore } from "../../../domain/reading/types";
 
-export const READING_ARCHIVE_KIND = "fanfanji-reading-archive" as const;
-export const READING_ARCHIVE_VERSION = 1 as const;
+const READING_ARCHIVE_KIND = "fanfanji-reading-archive" as const;
+const READING_ARCHIVE_VERSION = 1 as const;
 
 interface ReadingArchiveAsset {
   assetId: string;
@@ -17,7 +17,7 @@ interface ReadingArchiveAsset {
   base64: string;
 }
 
-export interface ReadingArchive {
+interface ReadingArchive {
   kind: typeof READING_ARCHIVE_KIND;
   version: typeof READING_ARCHIVE_VERSION;
   exportedAt: number;

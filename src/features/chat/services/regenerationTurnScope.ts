@@ -1,6 +1,6 @@
 import type { Message } from "../../../types";
 
-export interface RegenerationTurnScope {
+interface RegenerationTurnScope {
   messagesBeforeTarget: Message[];
   userMessage?: Message;
   targetMessages: Message[];

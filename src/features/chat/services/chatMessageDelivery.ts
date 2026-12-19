@@ -5,7 +5,7 @@ import { getCallTranslationParts } from "./callTranscriptTranslation";
 import { attachDirectScope, type DirectInteractionScope } from "../context/directInteractionScope";
 import { shouldQueueCallSpeech } from "../../voice/ttsConfig";
 
-export interface CallTranscriptEntry {
+interface CallTranscriptEntry {
   id: string;
   sender: Message["sender"];
   content: string;
@@ -14,7 +14,7 @@ export interface CallTranscriptEntry {
   timestamp: number;
 }
 
-export interface ChatMessageDeliveryOptions {
+interface ChatMessageDeliveryOptions {
   settings: UserSettings;
   activeCharacter?: Character;
   activeDirectScope: DirectInteractionScope | null | undefined;

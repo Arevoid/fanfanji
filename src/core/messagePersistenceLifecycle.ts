@@ -1,10 +1,10 @@
-export type MessagePersistenceDecision =
+type MessagePersistenceDecision =
   | "wait_for_hydration"
   | "already_persisted"
   | "hydration_snapshot"
   | "persist";
 
-export interface MessagePersistenceLifecycleState {
+interface MessagePersistenceLifecycleState {
   hydrationReady: boolean;
   skipHydrationSnapshot: boolean;
   explicitlyPersistedSnapshot: readonly unknown[] | null;

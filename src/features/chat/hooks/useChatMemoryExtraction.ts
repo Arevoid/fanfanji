@@ -70,9 +70,9 @@ registerDevModuleTrace({
 
 type DirectScope = { characterId: string; relationId: string; userIdentityId: string; conversationId: string };
 
-export type MemoryExtractionPersistenceMode = "production_equivalent_write" | "observation_only";
+type MemoryExtractionPersistenceMode = "production_equivalent_write" | "observation_only";
 
-export interface MemoryExtractionRunOptions {
+interface MemoryExtractionRunOptions {
   preserveArchiveCursor?:boolean;
   persistenceMode?: MemoryExtractionPersistenceMode;
   /** Dev-only characterization may opt into the additive V2 prompt. */
@@ -83,7 +83,7 @@ export interface MemoryExtractionRunOptions {
   retryHighValue?: boolean;
 }
 
-export interface MemoryExtractionRunDiagnostics {
+interface MemoryExtractionRunDiagnostics {
   status: "completed" | "ACTIVE_DIRECT_SCOPE_UNAVAILABLE" | "NO_MESSAGES" | "FAILED";
   scopeAvailable: boolean;
   messageCount: number;
@@ -129,7 +129,7 @@ export function getChatArchiveBatchSize(character:Pick<Character,"historyMemoryL
   return Math.min(200,Math.max(10,configured));
 }
 
-export interface ChatMemoryExtractionOptions {
+interface ChatMemoryExtractionOptions {
   activeChatCharId?: string | null;
   activeCharacter?: Character | null;
   activeDirectScope?: DirectScope | null;

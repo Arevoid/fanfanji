@@ -2,11 +2,11 @@ import { createMemoryProjectionJob, type MemoryProjectionJob, type MemoryProject
 import type { CanonicalClaimSetRevision } from "./memoryCanonicalRevision";
 import type { MemoryProcessingScope } from "./memorySourceProcessingCursor";
 
-export interface CanonicalProjectionSnapshot extends CanonicalClaimSetRevision {
+interface CanonicalProjectionSnapshot extends CanonicalClaimSetRevision {
   scope: MemoryProcessingScope;
 }
 
-export interface SummaryProjectionMetadata {
+interface SummaryProjectionMetadata {
   scope: MemoryProcessingScope;
   status: "active" | "stale" | "retracted";
   sourceClaimIds: readonly string[];
@@ -14,7 +14,7 @@ export interface SummaryProjectionMetadata {
   canonicalRevision?: string;
 }
 
-export interface MemoryProjectionReconciliationInput {
+interface MemoryProjectionReconciliationInput {
   canonical: CanonicalProjectionSnapshot;
   summary?: SummaryProjectionMetadata;
   existingJobs: readonly MemoryProjectionJob[];
@@ -22,7 +22,7 @@ export interface MemoryProjectionReconciliationInput {
   projectionKind?: MemoryProjectionKind;
 }
 
-export type MemoryProjectionReconciliationResult =
+type MemoryProjectionReconciliationResult =
   | { kind: "no_active_claims" }
   | { kind: "current"; revision: string }
   | { kind: "already_scheduled"; job: MemoryProjectionJob }

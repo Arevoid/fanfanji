@@ -2,14 +2,14 @@ import type { CharacterActionDirective, CharacterActionType } from "./characterA
 
 export type CharacterActionExecutionMode = "online_chat" | "offline_story";
 
-export type CharacterActionCapabilityReason =
+type CharacterActionCapabilityReason =
   | "allowed"
   | "unsupported_mode"
   | "actor_not_character"
   | "missing_payload"
   | "unsafe_payload";
 
-export interface CharacterActionCapabilityResult {
+interface CharacterActionCapabilityResult {
   allowed: boolean;
   reason: CharacterActionCapabilityReason;
   /** Stable diagnostic code for logs/tests; never shown as model content. */
@@ -21,7 +21,7 @@ export interface CharacterActionCapabilityResult {
  * These actions can therefore be materialized as local story events without
  * contacting a device, provider, or external service.
  */
-export const OFFLINE_STORY_LOCAL_ACTIONS: readonly CharacterActionType[] = [
+const OFFLINE_STORY_LOCAL_ACTIONS: readonly CharacterActionType[] = [
   "send_sticker",
   "send_voice",
   "send_red_packet",

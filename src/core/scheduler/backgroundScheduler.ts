@@ -2,7 +2,7 @@ import { acquireBackgroundTaskLease, releaseBackgroundTaskLease, renewBackground
 import { getSchedulerNow } from "./schedulerClock";
 import { createId } from "../id/createId";
 
-export type BackgroundTaskStatus = "pending" | "running" | "success" | "failed" | "cancelled" | "expired";
+type BackgroundTaskStatus = "pending" | "running" | "success" | "failed" | "cancelled" | "expired";
 
 export interface BackgroundTaskSnapshot {
   id: string;
@@ -39,7 +39,7 @@ export interface BackgroundTaskOptions {
   leaseMs?: number;
 }
 
-export interface BackgroundTaskDescriptorUpdate {
+interface BackgroundTaskDescriptorUpdate {
   reason?: string;
   cooldownUntil?: number;
   userRejected?: boolean;

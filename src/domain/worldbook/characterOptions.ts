@@ -1,9 +1,9 @@
 import type { Character } from "../../types";
 
-export interface CharacterOption { id: string; label: string; character: Character; }
+interface CharacterOption { id: string; label: string; character: Character; }
 
 /** Matches the archive's definition of an independently managed character. */
-export function getWorldBookSelectableCharacters(characters: readonly Character[]): Character[] {
+function getWorldBookSelectableCharacters(characters: readonly Character[]): Character[] {
   return characters.filter((character) => !character.isGroupChat && !character.isContactInstance);
 }
 

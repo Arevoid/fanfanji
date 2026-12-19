@@ -15,7 +15,7 @@ import {
  * history boundaries, and prompt formatting; this function only applies the
  * existing deterministic Truth retrieval semantics.
  */
-export interface DirectReplyMemoryShadowDiagnosticsInput {
+interface DirectReplyMemoryShadowDiagnosticsInput {
   /** Test/debug injected opt-in. Normal production callers omit this field. */
   enabled: boolean;
   memories?: readonly MemoryItem[];
@@ -30,7 +30,7 @@ export interface DirectReplyTruthContextInput extends TruthRetrievalInput {
   memoryShadowDiagnostics?: DirectReplyMemoryShadowDiagnosticsInput;
 }
 
-export interface DirectReplyTruthContextResult extends TruthRetrievalResult {
+interface DirectReplyTruthContextResult extends TruthRetrievalResult {
   memoryShadowDiagnostics?: DirectChatMemoryShadowComparison;
 }
 

@@ -2,7 +2,7 @@ import { readJson, remove, writeJson } from "./storageAdapter";
 import { storageKeys } from "./storageKeys";
 import { createId } from "../id/createId";
 
-export const DEFAULT_STORAGE_MIGRATION_LOCK_TTL_MS = 60_000;
+const DEFAULT_STORAGE_MIGRATION_LOCK_TTL_MS = 60_000;
 
 export interface StorageMigrationLock {
   id: string;
@@ -11,9 +11,9 @@ export interface StorageMigrationLock {
   expiresAt: number;
 }
 
-export type StorageMigrationLockFailure = "locked" | "expired" | "unavailable" | "write" | "invalid";
+type StorageMigrationLockFailure = "locked" | "expired" | "unavailable" | "write" | "invalid";
 
-export interface StorageMigrationLockResult {
+interface StorageMigrationLockResult {
   acquired: boolean;
   lock?: StorageMigrationLock;
   reason?: StorageMigrationLockFailure;
@@ -36,7 +36,7 @@ export const loadStorageMigrationLock = (): StorageMigrationLock | null => {
   return result.valid && isValidLock(result.value) ? result.value : null;
 };
 
-export const isStorageMigrationLockActive = (lock: StorageMigrationLock, now = Date.now()): boolean => lock.expiresAt > now;
+const isStorageMigrationLockActive = (lock: StorageMigrationLock, now = Date.now()): boolean => lock.expiresAt > now;
 
 export const createStorageMigrationOwnerId = (): string => createId("page");
 

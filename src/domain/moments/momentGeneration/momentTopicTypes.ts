@@ -1,8 +1,8 @@
 export const MOMENT_TOPIC_SCOPE = "character-public" as const;
 
-export type MomentTopicScope = typeof MOMENT_TOPIC_SCOPE;
+type MomentTopicScope = typeof MOMENT_TOPIC_SCOPE;
 
-export type MomentTopicCategory =
+type MomentTopicCategory =
   | "daily_life"
   | "hobby"
   | "work"
@@ -42,7 +42,7 @@ export interface MomentTopicPolicyOptions extends MomentTopicQueryOptions {
   similarThreshold?: number;
 }
 
-export type MomentTopicDecisionReason = "allowed" | "duplicate" | "similar" | "cooldown";
+type MomentTopicDecisionReason = "allowed" | "duplicate" | "similar" | "cooldown";
 
 export interface MomentTopicDecision {
   avoid: boolean;

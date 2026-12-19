@@ -6,7 +6,7 @@ import {
 } from "./memoryRecallPolicy";
 import { buildSemanticVector, cosineSimilarity, tokenizeMemoryText } from "./semanticVector";
 
-export interface MemoryRetrievalOptions extends Partial<MemoryRecallBudget> {
+interface MemoryRetrievalOptions extends Partial<MemoryRecallBudget> {
   relationId?: string;
   userIdentityId?: string;
   conversationId?: string;
@@ -15,7 +15,7 @@ export interface MemoryRetrievalOptions extends Partial<MemoryRecallBudget> {
   now?: number;
 }
 
-export interface RankedMemoryItem {
+interface RankedMemoryItem {
   memory: MemoryItem;
   score: number;
   matchedTerms: string[];

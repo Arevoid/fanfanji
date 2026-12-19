@@ -6,7 +6,7 @@ import {storageKeys} from "../../../core/storage/storageKeys";
 import {preserveUnreplacedLegacySources} from "../../../domain/characterKnowledge/knowledgeOrganization";
 import {readMemoryMigrationCoverage} from "./memoryMigrationCoverage";
 import {isMemoryOrganizationFailure,memoryOrganizationFailureText,type MemoryOrganizationFailure} from "./memoryOrganizationFailure";
-export const MEMORY_MIGRATION_FINISHED_NOTICE="旧记忆处理已结束，原有内容继续兼容调用。历史记录不足以证明模型整理成功，本次未重新请求模型。";
+const MEMORY_MIGRATION_FINISHED_NOTICE="旧记忆处理已结束，原有内容继续兼容调用。历史记录不足以证明模型整理成功，本次未重新请求模型。";
 export function memoryMigrationNoticeText(){
  const result=readMemorySystem().value.migrationResult;
  if(!result)return MEMORY_MIGRATION_FINISHED_NOTICE;

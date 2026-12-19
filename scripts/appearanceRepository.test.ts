@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { loadAppearanceSettings, saveAppearanceSettings } from "../src/features/theme/appearanceRepository";
+import { loadAppearanceSettings, saveAppearanceSettings } from "../src/core/storage/repositories/appearanceRepository";
 
 class MemoryStorage {
   private readonly values = new Map<string, string>();

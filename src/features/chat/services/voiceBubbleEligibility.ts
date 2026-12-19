@@ -2,7 +2,7 @@ import type { Character, Message } from "../../../types";
 import type { ChatRuntimeContext } from "../context/chatRuntimeContext";
 import { shouldAutomaticallyConvertTextToVoice } from "./voiceMessageEligibility";
 
-export interface VoiceBubbleEligibilityInput {
+interface VoiceBubbleEligibilityInput {
   enabled: boolean;
   character: Character;
   lastUserMessage: Message | null;

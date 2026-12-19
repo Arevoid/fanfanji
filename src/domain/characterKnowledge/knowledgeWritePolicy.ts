@@ -46,7 +46,7 @@ const cleanStringArray = (value: unknown): string[] | undefined => {
  * filler phrase. Those phrases are evidence-bearing chat messages, but they
  * are not durable knowledge and must not become one memory card each.
  */
-export function isLowInformationKnowledgeStatement(statement: string): boolean {
+function isLowInformationKnowledgeStatement(statement: string): boolean {
   const text = statement.trim().replace(/[\s\u200b]+/gu, "");
   if (!text) return true;
   const withoutPunctuation = text.replace(/[，。！？、,.!?~～…；;：“”‘’"'（）()【】\[\]{}]/gu, "");

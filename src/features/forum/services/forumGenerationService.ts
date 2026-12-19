@@ -89,7 +89,7 @@ export interface ForumRelationContext {
   publicCognitiveContext?: PublicForumCognitiveContext;
 }
 
-export interface ForumGenerationBundle {
+interface ForumGenerationBundle {
   threads: ForumThread[];
   replies: ForumReply[];
   fingerprints: string[];
@@ -986,7 +986,7 @@ export async function generateInitialRepliesForUserThread(input: {
   return generated.filter((reply) => reply.occurredAt >= input.thread.occurredAt);
 }
 
-export interface ForumThreadActivityResult {
+interface ForumThreadActivityResult {
   outcome: "no-update" | "author-update" | "replies";
   replies: ForumReply[];
 }

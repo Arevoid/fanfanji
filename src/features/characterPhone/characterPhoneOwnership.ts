@@ -5,14 +5,14 @@ import {
 } from "../../domain/relationship/characterRelationship";
 import type { CharacterPhoneRecord } from "../../domain/characterPhone/types";
 
-export interface CharacterPhoneOwnershipRepairInput {
+interface CharacterPhoneOwnershipRepairInput {
   characters: readonly Character[];
   relationships: readonly CharacterRelationship[];
   phones: readonly Pick<CharacterPhoneRecord, "characterId" | "ownerIdentityId">[];
   identities: readonly UserIdentity[];
 }
 
-export interface CharacterPhoneOwnershipRepairResult {
+interface CharacterPhoneOwnershipRepairResult {
   characters: Character[];
   changed: boolean;
   repairedCharacterIds: string[];

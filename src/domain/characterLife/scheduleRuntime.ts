@@ -1,12 +1,12 @@
 import type { CharacterLifeScope } from "./characterLifeTypes";
 
-export const CHARACTER_SCHEDULE_SCHEMA_VERSION = 1 as const;
+const CHARACTER_SCHEDULE_SCHEMA_VERSION = 1 as const;
 
-export type CharacterScheduleKind = "recurring_routine" | "one_off" | "flexible_block";
-export type CharacterScheduleStatus = "scheduled" | "completed" | "cancelled" | "missed" | "postponed";
-export type ScheduleRecurrence = "daily" | "weekly" | "weekdays";
-export type CharacterScheduleSource = "character" | "worldbook" | "chat" | "phone" | "ai_generated";
-export type CharacterScheduleReviewState = "confirmed" | "suggested";
+type CharacterScheduleKind = "recurring_routine" | "one_off" | "flexible_block";
+type CharacterScheduleStatus = "scheduled" | "completed" | "cancelled" | "missed" | "postponed";
+type ScheduleRecurrence = "daily" | "weekly" | "weekdays";
+type CharacterScheduleSource = "character" | "worldbook" | "chat" | "phone" | "ai_generated";
+type CharacterScheduleReviewState = "confirmed" | "suggested";
 
 export interface CharacterScheduleEntry extends CharacterLifeScope {
   id: string;
@@ -52,7 +52,7 @@ const boundedRefs = (value: unknown): string[] => Array.from(new Set(
   Array.isArray(value) ? value.filter(isText).map((item) => item.trim()) : [],
 )).slice(0, 24);
 
-export const normalizeCharacterScheduleEntry = (value: unknown): CharacterScheduleEntry | undefined => {
+const normalizeCharacterScheduleEntry = (value: unknown): CharacterScheduleEntry | undefined => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const candidate = value as Partial<CharacterScheduleEntry>;
   if (!isText(candidate.id) || !isText(candidate.relationId) || !isText(candidate.characterId)
@@ -133,20 +133,6 @@ export const listCharacterSchedule = (
   .filter((entry) => sameScope(entry, scope))
   .sort((left, right) => (left.startAt ?? Number.MAX_SAFE_INTEGER) - (right.startAt ?? Number.MAX_SAFE_INTEGER));
 
-export const upsertCharacterScheduleEntry = (
-  store: CharacterScheduleStore,
-  entry: CharacterScheduleEntry,
-): CharacterScheduleStore => {
-  const current = store.entries.find((candidate) => candidate.id === entry.id);
-  if (current && !sameScope(current, entry)) return store;
-  return {
-    schemaVersion: CHARACTER_SCHEDULE_SCHEMA_VERSION,
-    entries: current
-      ? store.entries.map((candidate) => candidate.id === entry.id ? entry : candidate)
-      : [...store.entries, entry],
-  };
-};
-
 export const transitionCharacterSchedule = (
   entry: CharacterScheduleEntry,
   status: CharacterScheduleStatus,
@@ -171,8 +157,5 @@ export const deriveScheduleStatus = (entry: CharacterScheduleEntry, now: number)
     || (entry.endAt === undefined && entry.startAt !== undefined && entry.startAt < now)) return "missed";
   return entry.status;
 };
-
-export const isCharacterScheduleEntry = (value: unknown): value is CharacterScheduleEntry =>
-  normalizeCharacterScheduleEntry(value) !== undefined;
 
 export const isSameCharacterLifeScope = sameScope;

@@ -1,13 +1,13 @@
 import { isLoopbackHostname } from "./devOrigin";
 
-export type DevDiagnosticModuleName =
+type DevDiagnosticModuleName =
   | "root"
   | "chat"
   | "memory_extraction"
   | "collector"
   | "trace";
 
-export type DevDiagnosticStage =
+type DevDiagnosticStage =
   | "root_module_evaluated"
   | "chat_module_evaluated"
   | "memory_extraction_module_evaluated"
@@ -17,9 +17,9 @@ export type DevDiagnosticStage =
   | "install_dev_api_completed"
   | "install_dev_api_skipped";
 
-export type DevDiagnosticMode = "development" | "test" | "production" | "unknown";
+type DevDiagnosticMode = "development" | "test" | "production" | "unknown";
 
-export type DevDiagnosticReason =
+type DevDiagnosticReason =
   | "current_bundle"
   | "module_loaded"
   | "api_installed"
@@ -29,7 +29,7 @@ export type DevDiagnosticReason =
   | "hmr_rebind"
   | "unknown";
 
-export interface DevDiagnosticModuleTraceEntry {
+interface DevDiagnosticModuleTraceEntry {
   stage: DevDiagnosticStage;
   timestamp: number;
   moduleName: DevDiagnosticModuleName;
@@ -39,14 +39,14 @@ export interface DevDiagnosticModuleTraceEntry {
   reason?: DevDiagnosticReason;
 }
 
-export interface DevDiagnosticModuleTraceApi {
+interface DevDiagnosticModuleTraceApi {
   clear: () => void;
   count: () => number;
   get: () => DevDiagnosticModuleTraceEntry[];
   exportJson: () => string;
 }
 
-export interface DevRuntimeProbe {
+interface DevRuntimeProbe {
   schemaVersion: "fanfanji-dev-runtime-probe-1";
   rootBundleLoaded: true;
   dev: boolean;

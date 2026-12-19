@@ -29,7 +29,7 @@ const save = (dependencies: ReadingToolDependencies, store: ReadingStore): void 
   if (!result.success) throw new Error(`阅读工具数据保存失败：${result.error || "unknown"}`);
 };
 
-export const DEFAULT_READING_PREFERENCES = {
+const DEFAULT_READING_PREFERENCES = {
   fontSize: 18,
   textColor: "#2f2b25",
   background: "#f6f1e7",
@@ -125,7 +125,7 @@ export function createReadingAnnotation(
 
 const READING_EDIT_PREFIX = "__reading_edit_v1__";
 
-export function getReadingParagraphEditText(annotation: ReadingAnnotation | undefined): string | undefined {
+function getReadingParagraphEditText(annotation: ReadingAnnotation | undefined): string | undefined {
   if (!annotation || annotation.kind !== "edit" || !annotation.note?.startsWith(READING_EDIT_PREFIX)) return undefined;
   return annotation.note.slice(READING_EDIT_PREFIX.length);
 }

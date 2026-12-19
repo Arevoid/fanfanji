@@ -8,7 +8,7 @@ export interface DialogueStrategyDecision {
   strategy: DialogueStrategy;
 }
 
-export interface DialogueStrategyInput {
+interface DialogueStrategyInput {
   flow: ConversationFlowAnalysis;
   emotions: ChatEmotionSnapshot;
   messages: readonly Message[];

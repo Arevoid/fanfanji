@@ -12,12 +12,12 @@ import type {
   DedicatedRelationInspectorResult,
 } from "./dedicatedRelationBootstrapDev";
 
-export const PORTABLE_DIRECT_CHAT_FIXTURE_GLOBAL = "__fanfanjiPortableDirectChatFixture" as const;
+const PORTABLE_DIRECT_CHAT_FIXTURE_GLOBAL = "__fanfanjiPortableDirectChatFixture" as const;
 export const PORTABLE_DIRECT_CHAT_FIXTURE_ID = "stage4d3-portable" as const;
 export const PORTABLE_DIRECT_CHAT_FIXTURE_LINEAGE = "Stage4D3Portable" as const;
 export const PORTABLE_SYNTHETIC_IDENTITY_NAME = "Stage4D3Portable User" as const;
 
-export interface PortableDirectChatFixtureManifest {
+interface PortableDirectChatFixtureManifest {
   schemaVersion: "fanfanji-portable-direct-chat-fixture-1";
   fixtureId: typeof PORTABLE_DIRECT_CHAT_FIXTURE_ID;
   lineage: typeof PORTABLE_DIRECT_CHAT_FIXTURE_LINEAGE;
@@ -35,14 +35,14 @@ export interface PortableDirectChatFixtureManifest {
   updatedAt: number;
 }
 
-export type PortableDirectChatFixtureStatus =
+type PortableDirectChatFixtureStatus =
   | "PORTABLE_FIXTURE_READY_VALIDATED"
   | "PORTABLE_FIXTURE_PRECONDITION_BLOCKED"
   | "PORTABLE_FIXTURE_PERSISTENCE_BLOCKED"
   | "PORTABLE_FIXTURE_CHARACTER_BLOCKED"
   | "PORTABLE_FIXTURE_RELATION_BLOCKED";
 
-export interface PortableDirectChatFixtureResult {
+interface PortableDirectChatFixtureResult {
   status: PortableDirectChatFixtureStatus;
   fixtureId: typeof PORTABLE_DIRECT_CHAT_FIXTURE_ID;
   lineage: typeof PORTABLE_DIRECT_CHAT_FIXTURE_LINEAGE;

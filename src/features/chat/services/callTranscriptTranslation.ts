@@ -2,7 +2,7 @@ import { getCallTranscriptText } from "./messageParser";
 import { getVideoCallDisplayText, parseVideoCallResponse } from "./videoCallProtocol";
 import { normalizeVoiceTranslation } from "./voiceMessageContent";
 
-export interface CallTranslationParts {
+interface CallTranslationParts {
   speech?: string;
   scene?: string;
 }

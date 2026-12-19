@@ -8,7 +8,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(v
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const categories = new Set(["daily_life", "hobby", "work", "emotion", "social", "reflection", "other"]);
 
-export function normalizeMomentTopicRecord(value: unknown): MomentTopicRecord | undefined {
+function normalizeMomentTopicRecord(value: unknown): MomentTopicRecord | undefined {
   if (!isRecord(value)
     || !isText(value.topic)
     || !categories.has(value.category as string)
@@ -27,7 +27,7 @@ export function normalizeMomentTopicRecord(value: unknown): MomentTopicRecord | 
   };
 }
 
-export const normalizeMomentTopicRecords = (values: readonly unknown[]): MomentTopicRecord[] => {
+const normalizeMomentTopicRecords = (values: readonly unknown[]): MomentTopicRecord[] => {
   const keys = new Set<string>();
   return values.map(normalizeMomentTopicRecord).filter((record): record is MomentTopicRecord => {
     if (!record) return false;
@@ -42,7 +42,7 @@ export const loadMomentTopicRecords = (): StorageResult<MomentTopicRecord[]> => 
   const result = readArray<unknown>(storageKeys.momentTopicHistory, []);
   return { ...result, value: normalizeMomentTopicRecords(result.value) };
 };
-export const saveMomentTopicRecords = (records: readonly MomentTopicRecord[]): StorageWriteResult =>
+const saveMomentTopicRecords = (records: readonly MomentTopicRecord[]): StorageWriteResult =>
   writeArray(storageKeys.momentTopicHistory, normalizeMomentTopicRecords(records));
 export const appendMomentTopicRecord = (record: MomentTopicRecord): StorageWriteResult =>
   saveMomentTopicRecords([...loadMomentTopicRecords().value, record]);

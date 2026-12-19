@@ -1,7 +1,7 @@
 import type { UserIdentity, UserSettings } from "../../types";
 import { findPrimaryIdentityForIdentity } from "../relationship/characterRelationship";
 
-export type IdentityProfilePatch = Partial<Pick<UserIdentity, "name" | "avatar" | "signature" | "bio">>;
+type IdentityProfilePatch = Partial<Pick<UserIdentity, "name" | "avatar" | "signature" | "bio">>;
 
 /**
  * Applies profile edits to the persisted identity record and keeps the

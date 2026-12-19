@@ -20,7 +20,3 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-src 'none'",
 ].join("; ");
 
-export const applyContentSecurityPolicy = (headers: Headers): Headers => {
-  headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
-  return headers;
-};

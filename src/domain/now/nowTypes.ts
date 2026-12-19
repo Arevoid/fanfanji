@@ -1,4 +1,4 @@
-export type NowSceneSource = "ai" | "local-fallback";
+type NowSceneSource = "ai" | "local-fallback";
 export type NowActionType = "moving" | "still" | "transition" | "out-of-view";
 export type NowContinuityMode = "continue" | "no-change" | "transition";
 
@@ -39,7 +39,7 @@ export interface NowObservationThread {
   scenes: NowScene[];
 }
 
-export const isNowScene = (value: unknown): value is NowScene => {
+const isNowScene = (value: unknown): value is NowScene => {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === "string"

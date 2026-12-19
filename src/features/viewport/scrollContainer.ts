@@ -1,4 +1,4 @@
-export interface ScrollContainerLike {
+interface ScrollContainerLike {
   scrollHeight: number;
   clientHeight: number;
   scrollTop: number;

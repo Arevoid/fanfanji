@@ -23,9 +23,9 @@ export const resolveForumPublicAuthor = (
   };
 };
 
-export const MAX_FORUM_VISITS = 200;
-export const MAX_FORUM_LIKES = 300;
-export const MAX_FORUM_NOTIFICATIONS = 300;
+const MAX_FORUM_VISITS = 200;
+const MAX_FORUM_LIKES = 300;
+const MAX_FORUM_NOTIFICATIONS = 300;
 
 export const createForumProfile = (identity: UserIdentity, now = Date.now()): ForumUserProfile => ({
   ownerIdentityId: identity.id,
@@ -36,7 +36,7 @@ export const createForumProfile = (identity: UserIdentity, now = Date.now()): Fo
   updatedAt: now,
 });
 
-export const toPublicReplySnapshot = (reply: ForumReply): ForumReplyPublicSnapshot => ({
+const toPublicReplySnapshot = (reply: ForumReply): ForumReplyPublicSnapshot => ({
   id: reply.id,
   floor: reply.floor,
   body: reply.body,
@@ -45,7 +45,7 @@ export const toPublicReplySnapshot = (reply: ForumReply): ForumReplyPublicSnapsh
   ...(reply.isDeleted ? { isDeleted: true } : {}),
 });
 
-export const toPublicThreadSnapshot = (thread: ForumThread, replies: readonly ForumReply[]): ForumThreadPublicSnapshot => ({
+const toPublicThreadSnapshot = (thread: ForumThread, replies: readonly ForumReply[]): ForumThreadPublicSnapshot => ({
   threadId: thread.id,
   title: thread.title,
   body: thread.body,

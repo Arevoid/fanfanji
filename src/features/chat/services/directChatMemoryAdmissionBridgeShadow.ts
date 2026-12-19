@@ -53,14 +53,14 @@ import {
   type DirectChatMemoryCandidateAdapterInput,
 } from "./directChatMemoryCandidateAdapter";
 
-export type DirectChatMemoryBridgeShadowMetadataSource =
+type DirectChatMemoryBridgeShadowMetadataSource =
   | "legacy_claim_semantics"
   | "legacy_policy_derived"
   | "v2_model_native"
   | "runtime_owned"
   | "unknown";
 
-export type DirectChatMemorySideLineageStatus = "present" | "missing";
+type DirectChatMemorySideLineageStatus = "present" | "missing";
 
 export interface DirectChatMemoryBridgeShadowObservation {
   bridgeCorrelation: DirectChatMemoryCorrelationState;
@@ -109,7 +109,7 @@ export interface DirectChatMemoryBridgeShadowObservation {
   v2Identity?: DirectChatMemoryIdentityDiagnostics;
 }
 
-export interface DirectChatMemoryConflictAnatomy {
+interface DirectChatMemoryConflictAnatomy {
   legacy: {
     semanticKind: MemoryAdmissionComparisonSemanticKind;
     claimKind?: KnowledgeKind;

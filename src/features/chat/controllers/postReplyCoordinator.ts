@@ -3,7 +3,7 @@ import type { CharacterRelationship } from "../../../domain/relationship/charact
 import type { DirectReplyMode, DirectReplyPostReplyPolicy } from "../contracts/directReplyLifecycle";
 import type { ChatReplySideEffectInput } from "./chatSideEffectController";
 
-export interface PostReplyDiaryRequest {
+interface PostReplyDiaryRequest {
   relation: CharacterRelationship;
   character: Character;
   ownerIdentityId: string;
@@ -12,22 +12,22 @@ export interface PostReplyDiaryRequest {
   settings: UserSettings;
 }
 
-export type PostReplyScheduledAction = "reply_side_effects" | "diary";
-export type PostReplyFailureStage = "reply_side_effects" | "diary";
+type PostReplyScheduledAction = "reply_side_effects" | "diary";
+type PostReplyFailureStage = "reply_side_effects" | "diary";
 
-export interface PostReplyCoordinatorInput {
+interface PostReplyCoordinatorInput {
   mode: DirectReplyMode;
   policy: DirectReplyPostReplyPolicy;
   sideEffects: ChatReplySideEffectInput;
   diary?: PostReplyDiaryRequest;
 }
 
-export interface PostReplyCoordinatorDependencies {
+interface PostReplyCoordinatorDependencies {
   runReplySideEffects: (input: ChatReplySideEffectInput) => void;
   scheduleDiary?: (input: PostReplyDiaryRequest) => void | Promise<void>;
 }
 
-export interface PostReplyCoordinatorOutcome {
+interface PostReplyCoordinatorOutcome {
   mode: DirectReplyMode;
   policy: DirectReplyPostReplyPolicy;
   scheduled: readonly PostReplyScheduledAction[];

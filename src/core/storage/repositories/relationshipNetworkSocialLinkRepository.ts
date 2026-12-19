@@ -29,7 +29,7 @@ function isSocialLink(value: unknown): value is RelationshipNetworkSocialLink {
     && typeof candidate.updatedAt === "number";
 }
 
-export const loadRelationshipNetworkSocialLinks = (): RelationshipNetworkSocialLink[] =>
+const loadRelationshipNetworkSocialLinks = (): RelationshipNetworkSocialLink[] =>
   readArray<unknown>(storageKeys.relationshipNetworkSocialLinks, []).value.filter(isSocialLink);
 
 export const listRelationshipNetworkSocialLinksForIdentity = (ownerIdentityId: string): RelationshipNetworkSocialLink[] =>

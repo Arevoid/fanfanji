@@ -18,7 +18,7 @@ export interface PromptBlock {
   sourceId?: string;
 }
 
-export interface PromptBlockDiagnostic {
+interface PromptBlockDiagnostic {
   id: string;
   kind: PromptBlockKind;
   sourceId?: string;
@@ -26,7 +26,7 @@ export interface PromptBlockDiagnostic {
   estimatedTokens: number;
 }
 
-export interface PromptAssemblyDiagnostics {
+interface PromptAssemblyDiagnostics {
   blocks: PromptBlockDiagnostic[];
   duplicateBlockIds: string[];
   duplicateSourceIds: string[];
@@ -34,7 +34,7 @@ export interface PromptAssemblyDiagnostics {
   estimatedTokens: number;
 }
 
-export interface PromptAssemblyResult {
+interface PromptAssemblyResult {
   systemInstruction: string;
   diagnostics: PromptAssemblyDiagnostics;
 }

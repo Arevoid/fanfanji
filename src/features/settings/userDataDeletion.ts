@@ -1,11 +1,11 @@
-import { remove } from "../../core/storage/storageAdapter";
+import { getLocalStorage, listLocalStorageKeys, remove } from "../../core/storage/storageAdapter";
 import { storageKeys } from "../../core/storage/storageKeys";
 import { messageEntryDb } from "../../core/storage/messageEntryDb";
 import { offlineStoryDb } from "../../core/storage/offlineStoryDb";
 import { readingAssetDb } from "../../core/storage/readingAssetDb";
 import { cinemaAssetDb } from "../../core/storage/cinemaAssetDb";
 import { characterPhoneDb } from "../../core/storage/characterPhoneDb";
-import { audioDb } from "../../utils/audioDb";
+import { audioDb } from "../../core/storage/audioDb";
 import { cleanupOrphanedStorageResources } from "../../core/storage/storageDiagnostics";
 
 /**
@@ -34,7 +34,7 @@ export type UserDataAppId =
   | "gallery"
   | "mcp";
 
-export interface UserDataAppOption {
+interface UserDataAppOption {
   id: UserDataAppId;
   label: string;
   description: string;
@@ -216,27 +216,16 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
   },
 };
 
-function getStorage(): Storage | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function collectKeys(manifest: DataManifest): string[] {
-  const storage = getStorage();
-  if (!storage) return [];
+  if (!getLocalStorage()) return [];
   const keys = new Set(manifest.keys || []);
-  for (let index = 0; index < storage.length; index += 1) {
-    const key = storage.key(index);
-    if (key && (manifest.prefixes || []).some((prefix) => key.startsWith(prefix))) keys.add(key);
+  for (const key of listLocalStorageKeys()) {
+    if ((manifest.prefixes || []).some((prefix) => key.startsWith(prefix))) keys.add(key);
   }
   return [...keys];
 }
 
-export interface UserDataDeletionResult {
+interface UserDataDeletionResult {
   apps: UserDataAppId[];
   removedKeys: string[];
   failedKeys: string[];
@@ -271,14 +260,14 @@ export async function deleteSelectedUserAppData(appIds: readonly UserDataAppId[]
   return { apps: selected, removedKeys, failedKeys };
 }
 
-export interface UserDataAppUsage {
+interface UserDataAppUsage {
   appId: UserDataAppId;
   bytes: number;
   keys: number;
 }
 
 export function getUserDataAppUsage(): UserDataAppUsage[] {
-  const storage = getStorage();
+  const storage = getLocalStorage();
   return USER_DATA_APP_OPTIONS.map((option) => {
     const manifest = USER_DATA_MANIFEST[option.id];
     if (!storage) return { appId: option.id, bytes: 0, keys: 0 };

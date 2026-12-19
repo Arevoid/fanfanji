@@ -1,4 +1,4 @@
-export interface MosslandTtsRequest {
+interface MosslandTtsRequest {
   apiEndpoint?: string;
   apiKey?: string;
   model?: string;

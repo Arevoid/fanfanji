@@ -8,7 +8,7 @@ export interface AliasIdentityResponseGuardContext {
   currentUserMessage?: string;
 }
 
-export type AliasIdentityBoundaryViolation =
+type AliasIdentityBoundaryViolation =
   | "unwarranted-familiarity"
   | "denied-known-primary"
   | "premature-identity-confirmation";

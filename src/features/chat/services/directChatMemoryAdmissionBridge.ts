@@ -110,7 +110,7 @@ export interface DirectChatMemoryV2Candidate {
   runtime: DirectChatMemoryBridgeRuntimeContext;
 }
 
-export interface DirectChatMemoryIdentityDimensions {
+interface DirectChatMemoryIdentityDimensions {
   scope: DirectChatMemoryBridgeScope;
   sourceRefs: readonly string[];
   semanticKind: MemoryAdmissionComparisonSemanticKind;
@@ -123,7 +123,7 @@ export interface DirectChatMemoryIdentityDimensions {
   runtimeLineageId?: string;
 }
 
-export type DirectChatMemoryIdentityKnown = boolean | "unknown";
+type DirectChatMemoryIdentityKnown = boolean | "unknown";
 export type DirectChatMemoryLineageStatus = "shared" | "partial" | "mismatch" | "absent";
 
 /** Metadata-only identity anatomy; values never contain source/scope IDs. */
@@ -162,12 +162,12 @@ export interface DirectChatMemoryPairCandidateMatrixEntry {
   lineageStatus: DirectChatMemoryLineageStatus;
 }
 
-export interface DirectChatMemoryPolicyConflict {
+interface DirectChatMemoryPolicyConflict {
   fields: readonly (keyof DirectChatMemoryBridgePolicyDimensions)[];
   unsafe: boolean;
 }
 
-export interface DirectChatMemoryMatch {
+interface DirectChatMemoryMatch {
   correlation: DirectChatMemoryCorrelationState;
   identityExact: boolean;
   sourceWindowKey?: string;
@@ -180,14 +180,14 @@ export interface DirectChatMemoryMatch {
   v2Identity?: DirectChatMemoryIdentityDiagnostics;
 }
 
-export interface DirectChatMemoryMatcherResult {
+interface DirectChatMemoryMatcherResult {
   matches: readonly DirectChatMemoryMatch[];
   unmatchedLegacy: readonly DirectChatMemoryLegacyCandidate[];
   unmatchedV2: readonly DirectChatMemoryV2Candidate[];
   pairCandidateMatrix: readonly DirectChatMemoryPairCandidateMatrixEntry[];
 }
 
-export interface DirectChatMemoryWriteProposal {
+interface DirectChatMemoryWriteProposal {
   legacyCandidateId: string;
   v2CandidateId: string;
   idempotencyKey: string;
@@ -196,7 +196,7 @@ export interface DirectChatMemoryWriteProposal {
   authority: "candidate_only";
 }
 
-export type DirectChatMemoryBridgeDecision =
+type DirectChatMemoryBridgeDecision =
   | { state: "legacy_passthrough"; reason: DirectChatMemoryBridgeReason; correlation: DirectChatMemoryCorrelationState }
   | { state: "write_proposal"; reason: "exact_objective_candidate"; correlation: "exact" | "duplicate"; proposal: DirectChatMemoryWriteProposal }
   | { state: "review"; reason: DirectChatMemoryBridgeReason; correlation: DirectChatMemoryCorrelationState }
@@ -866,7 +866,7 @@ function proposalFor(match: DirectChatMemoryMatch): DirectChatMemoryWriteProposa
   };
 }
 
-export function validateDirectChatMemoryWriteProposal(input: {
+function validateDirectChatMemoryWriteProposal(input: {
   match: DirectChatMemoryMatch;
   proposal: DirectChatMemoryWriteProposal;
   runtime: DirectChatMemoryBridgeRuntimeContext;

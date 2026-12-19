@@ -2,13 +2,13 @@ import React from "react";
 import type { MomentVisibility } from "../../../types";
 import { formatMomentVisibilityLabel } from "../services/momentVisibility";
 
-export interface MomentAudienceOption {
+interface MomentAudienceOption {
   id: string;
   label: string;
   avatar?: string;
 }
 
-export interface MomentAudiencePickerProps {
+interface MomentAudiencePickerProps {
   visibility: MomentVisibility;
   targetIds: string[];
   options: MomentAudienceOption[];

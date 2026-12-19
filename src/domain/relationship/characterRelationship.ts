@@ -206,6 +206,3 @@ export function createRelationship(input: {
 }
 
 /** Resolves a persisted reference without altering canonical identity behavior. */
-export function resolveRelationshipCharacterId(characterId: string, characters: readonly Character[]): string {
-  return resolveCanonicalCharacterId(characterId, characters);
-}

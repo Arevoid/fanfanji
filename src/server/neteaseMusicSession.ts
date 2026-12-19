@@ -1,5 +1,5 @@
 export const NETEASE_SESSION_COOKIE = "fanfanji_netease_session";
-export const NETEASE_UPSTREAM_COOKIE = "fanfanji_netease_upstream";
+const NETEASE_UPSTREAM_COOKIE = "fanfanji_netease_upstream";
 
 const cookiePair = (name: string, value: string, options: { maxAge?: number; secure?: boolean } = {}) => [
   `${name}=${encodeURIComponent(value)}`,

@@ -10,6 +10,3 @@ export function hasExplicitIdentityDisclosure(text: string, primaryName?: string
     || new RegExp(`(?:主号|大号|原来的我|同一个人)[：:，, ]*(?:就是)?\\s*[“「『]?${escapedName}[”」』]?`, "u").test(normalizedText);
 }
 
-export function isIdentityRecognitionState(value: unknown): value is IdentityRecognitionState {
-  return value === "unknown" || value === "suspected" || value === "recognized" || value === "confirmed";
-}

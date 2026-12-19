@@ -2,7 +2,7 @@ import type { PersonalReadingScope, ReadingRoomScope } from "./types";
 
 const nonEmpty = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 
-export function isValidPersonalReadingScope(scope: unknown): scope is PersonalReadingScope {
+function isValidPersonalReadingScope(scope: unknown): scope is PersonalReadingScope {
   if (!scope || typeof scope !== "object") return false;
   const candidate = scope as Partial<PersonalReadingScope>;
   return nonEmpty(candidate.userIdentityId) && nonEmpty(candidate.bookId);

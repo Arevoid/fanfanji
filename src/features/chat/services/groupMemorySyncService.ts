@@ -10,21 +10,21 @@ import { readJson, writeJson } from "../../../core/storage/storageAdapter";
 import { storageKeys } from "../../../core/storage/storageKeys";
 import { shouldArchiveGroupMessage } from "../../../domain/memory/groupMemoryValue";
 
-export interface GroupMemorySyncMemberCursor {
+interface GroupMemorySyncMemberCursor {
   relationId: string;
   messageHashes: Record<string, string>;
 }
 
-export interface GroupMemorySyncState {
+interface GroupMemorySyncState {
   groupId: string;
   enabled: boolean;
   members: Record<string, GroupMemorySyncMemberCursor>;
   updatedAt: number;
 }
 
-export type GroupMemorySyncStore = Record<string, GroupMemorySyncState>;
+type GroupMemorySyncStore = Record<string, GroupMemorySyncState>;
 
-export interface GroupMemorySyncResult {
+interface GroupMemorySyncResult {
   processed: number;
   skipped: number;
   total: number;
@@ -66,11 +66,11 @@ const normalizeStore = (value: unknown): GroupMemorySyncStore => {
   return result;
 };
 
-export function loadGroupMemorySyncStore(): GroupMemorySyncStore {
+function loadGroupMemorySyncStore(): GroupMemorySyncStore {
   return normalizeStore(readJson(storageKeys.groupMemorySync, EMPTY_STORE).value);
 }
 
-export function saveGroupMemorySyncStore(store: GroupMemorySyncStore): boolean {
+function saveGroupMemorySyncStore(store: GroupMemorySyncStore): boolean {
   return writeJson(storageKeys.groupMemorySync, store).success;
 }
 

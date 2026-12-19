@@ -14,7 +14,7 @@ import {
 } from "./directChatMemoryAdmissionPromotionPolicy";
 
 /** Hard kill switch name for the promoted Direct Chat safety brake. */
-export const DIRECT_CHAT_MEMORY_ADMISSION_SAFETY_VETO_CANARY =
+const DIRECT_CHAT_MEMORY_ADMISSION_SAFETY_VETO_CANARY =
   "DIRECT_CHAT_MEMORY_ADMISSION_SAFETY_VETO_CANARY" as const;
 
 /** V1 rollout policy: only the real-evidence-backed cancelled-plan reason. */
@@ -22,7 +22,7 @@ export const ENABLED_DIRECT_CHAT_MEMORY_SAFETY_VETO_CANARY_REASONS = [
   "SAFETY_VETO_CANCELLED_PLAN",
 ] as const satisfies readonly ApprovedDirectChatSafetyVetoReason[];
 
-export interface DirectChatMemorySafetyVetoCanaryRecord {
+interface DirectChatMemorySafetyVetoCanaryRecord {
   evaluated: boolean;
   canaryEligible: boolean;
   reasonEnabled: boolean;
@@ -38,7 +38,7 @@ export interface DirectChatMemorySafetyVetoCanaryRecord {
   acceptedAfterCount: number;
 }
 
-export interface DirectChatMemorySafetyVetoCanaryConfiguration {
+interface DirectChatMemorySafetyVetoCanaryConfiguration {
   enabled: boolean;
   /** Test/debug injection may opt in outside a Vite dev build. */
   explicitDebug?: boolean;
@@ -49,7 +49,7 @@ export interface DirectChatMemorySafetyVetoCanaryConfiguration {
   maxObservations?: number;
 }
 
-export interface DirectChatMemorySafetyVetoCanaryDebugApi {
+interface DirectChatMemorySafetyVetoCanaryDebugApi {
   enable: () => void;
   disable: () => void;
   clear: () => void;

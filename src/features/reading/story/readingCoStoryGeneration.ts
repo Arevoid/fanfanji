@@ -8,9 +8,9 @@ import { buildReadingCoStoryAiActionPrompt, buildReadingCoStoryTurnPrompt, proje
 import { commitReadingCoStoryAiAction, commitReadingCoStoryTurn, ReadingCoStoryError, validateReadingCoStoryTurnResult, type ReadingCoStoryTurnResult } from "./readingCoStory";
 import { ReadingCoStoryPolicyError, validateReadingStoryAiAction } from "./readingCoStoryPolicy";
 
-export interface ReadingCoStoryGenerationSettings { apiKey: string; selectedModel: string; apiEndpoint?: string; apiTemperature?: number; streamCompatible?: boolean; }
-export interface ReadingCoStoryAiRequest { characterId?:string; message: string; systemInstruction: string; apiKey: string; model: string; apiEndpoint?: string; apiTemperature?: number; streamCompatible?: boolean; }
-export type ReadingCoStoryAiCall = (request: ReadingCoStoryAiRequest) => Promise<{ text: string }>;
+interface ReadingCoStoryGenerationSettings { apiKey: string; selectedModel: string; apiEndpoint?: string; apiTemperature?: number; streamCompatible?: boolean; }
+interface ReadingCoStoryAiRequest { characterId?:string; message: string; systemInstruction: string; apiKey: string; model: string; apiEndpoint?: string; apiTemperature?: number; streamCompatible?: boolean; }
+type ReadingCoStoryAiCall = (request: ReadingCoStoryAiRequest) => Promise<{ text: string }>;
 const defaultAiCall: ReadingCoStoryAiCall = (request) => apiChat({ ...request, history: [], purpose: "reading_generate", singleAttempt: true, responseFormat: "json_object" });
 
 const parseJson = (raw: string): unknown => {

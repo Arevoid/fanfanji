@@ -1,4 +1,4 @@
-export type MusicPlaybackAction = "play" | "pause";
+type MusicPlaybackAction = "play" | "pause";
 
 export const getMusicPlaybackAction = (input: {
   currentTrackId?: string;

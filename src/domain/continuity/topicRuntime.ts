@@ -7,7 +7,7 @@ import {
 
 export type TopicBoundaryMode = "continue" | "shift" | "uncertain";
 
-export interface TopicHistoryEntry {
+interface TopicHistoryEntry {
   id: string;
   topic: string;
   startedAt: number;
@@ -28,7 +28,7 @@ export interface TopicRuntimeState {
   updatedAt: number;
 }
 
-export interface TopicRuntimeTransitionInput {
+interface TopicRuntimeTransitionInput {
   scope: ContinuityScope;
   mode: TopicBoundaryMode;
   at: number;
@@ -104,11 +104,3 @@ export function applyTopicRuntimeTransition(
   };
 }
 
-export function selectTopicRuntimeState(
-  states: readonly TopicRuntimeState[],
-  scope: ContinuityScope,
-): TopicRuntimeState | undefined {
-  return states
-    .filter((state) => sameContinuityScope(state.scope, scope))
-    .sort((left, right) => right.updatedAt - left.updatedAt)[0];
-}

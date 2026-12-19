@@ -3,7 +3,7 @@ import { getOfflineStorySummaryMarker, hasOfflineStorySummary, isOfflineStoryHan
 
 const UNINFORMATIVE_SUMMARY = "双方有过线下互动；具体动作、场景和演出对白不作为线上记忆";
 
-export interface OfflineStoryMemoryRepairNeeds {
+interface OfflineStoryMemoryRepairNeeds {
   legacyHandoff: boolean;
   missingSummary: boolean;
   uninformativeSummary: boolean;

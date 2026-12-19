@@ -21,7 +21,7 @@ export function loadMcpPolicy(): McpPolicy {
   };
 }
 
-export function saveMcpPolicy(policy: McpPolicy): void {
+function saveMcpPolicy(policy: McpPolicy): void {
   writeJson(storageKeys.mcpPolicy, {
     enabled: policy.enabled !== false,
     characterPolicies: Object.fromEntries(Object.entries(policy.characterPolicies || {}).map(([id, value]) => [id, normalizeCharacterPolicy(value)])),

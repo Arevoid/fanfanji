@@ -4,9 +4,9 @@ import type {
 } from "../../../domain/memory/memoryExtractionSchema";
 import type { MemoryExtractionSourceEnvelope } from "../../../domain/memory/memoryExtractionSourceEnvelope";
 
-export type MemorySourceBindingStatus = "valid" | "partial" | "invalid" | "missing" | "scope_mismatch";
+type MemorySourceBindingStatus = "valid" | "partial" | "invalid" | "missing" | "scope_mismatch";
 
-export interface DirectChatMemorySourceBindingScope {
+interface DirectChatMemorySourceBindingScope {
   characterId?: string;
   relationId?: string;
   userIdentityId?: string;
@@ -120,7 +120,7 @@ export function bindDirectChatMemorySourceHints(input: {
   };
 }
 
-export function resolveDirectChatMemoryRoleId(
+function resolveDirectChatMemoryRoleId(
   role: MemoryExtractionRole | undefined,
   envelope: MemoryExtractionSourceEnvelope,
 ): string | undefined {

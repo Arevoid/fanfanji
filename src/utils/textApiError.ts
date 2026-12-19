@@ -66,7 +66,7 @@ export function redactTextApiError(value: string): string {
     .trim();
 }
 
-export function classifyTextApiErrorCode(status?: number, message = "", reason = ""): TextApiErrorCode {
+function classifyTextApiErrorCode(status?: number, message = "", reason = ""): TextApiErrorCode {
   const source = `${reason} ${message}`;
   if (SAFETY_PATTERN.test(source)) return "provider_safety";
   if (CREDENTIAL_PATTERN.test(source)) return "provider_auth";

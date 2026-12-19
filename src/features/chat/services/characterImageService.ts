@@ -5,11 +5,11 @@ import { buildCharacterImagePrompt } from "../../../domain/prompt/characterImage
 import { assertImageGenerationTrigger, type ImageGenerationTrigger } from "./imageGenerationIntent";
 import { isProactiveImageGenerationEnabled } from "./proactiveImageGenerationPolicy";
 import { assertReferenceImageCapability, inferGeminiImageAuthMode, inferImageProtocol, supportsReferenceImageForModel } from "./imageProtocol";
-import { imageAssetDb } from "../../../utils/imageAssetDb";
+import { imageAssetDb } from "../../../core/storage/imageAssetDb";
 import { API_REQUEST_TIMEOUTS, fetchWithTimeout } from "../../../utils/fetchWithTimeout";
 import { withAiRequestLedger } from "../../../core/monitoring/aiRequestLedger";
 
-export type ImageScope =
+type ImageScope =
   | { kind: "direct"; relationId: string; conversationId: string }
   | { kind: "group"; groupId: string; conversationId: string };
 

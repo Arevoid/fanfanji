@@ -1,6 +1,6 @@
-export type DirectChatSummaryEnqueueKind = "inserted" | "exists" | "no_active_claims" | "unavailable" | "invalid";
+type DirectChatSummaryEnqueueKind = "inserted" | "exists" | "no_active_claims" | "unavailable" | "invalid";
 
-export type DirectChatSummaryLifecycleOutcome =
+type DirectChatSummaryLifecycleOutcome =
   | "DURABLE_PROJECTION_INSERTED"
   | "DURABLE_PROJECTION_EXISTS"
   | "NO_ACTIVE_CANONICAL_CLAIMS"

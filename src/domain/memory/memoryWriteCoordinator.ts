@@ -7,17 +7,17 @@ import type { ConversationSummaryRecord, KnowledgeClaim } from "../characterKnow
  * the memory UI share the same commit rules without importing repositories into
  * the domain model.
  */
-export interface MemoryWriteResultLike {
+interface MemoryWriteResultLike {
   success: boolean;
   error?: unknown;
   durable?: Promise<MemoryWriteResultLike>;
 }
 
-export type MemoryWriteCallback<T> = (
+type MemoryWriteCallback<T> = (
   value: readonly T[],
 ) => MemoryWriteResultLike | boolean | void | Promise<MemoryWriteResultLike | boolean | void>;
 
-export interface MemoryWriteBundleInput {
+interface MemoryWriteBundleInput {
   claims?: readonly KnowledgeClaim[];
   summary?: ConversationSummaryRecord;
   /** Build the existing synchronous projection after canonical claims commit. */
@@ -36,7 +36,7 @@ export interface MemoryWriteBundleInput {
   saveMemories?: MemoryWriteCallback<MemoryItem>;
 }
 
-export interface MemoryWriteBundleResult {
+interface MemoryWriteBundleResult {
   /** Canonical claims are the source of truth and are always committed first. */
   canonicalWritten: boolean;
   summaryWritten: boolean;

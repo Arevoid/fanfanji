@@ -6,7 +6,7 @@ import type {
   ScheduleEntryStatus,
 } from "../../domain/schedule/scheduleTypes";
 
-export type ScheduleFilter = "upcoming" | "active" | "history" | "all";
+type ScheduleFilter = "upcoming" | "active" | "history" | "all";
 
 export const SCHEDULE_FILTERS: ReadonlyArray<{ id: ScheduleFilter; label: string }> = [
   { id: "upcoming", label: "待见面" },

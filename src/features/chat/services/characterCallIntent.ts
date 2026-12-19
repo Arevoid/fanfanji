@@ -1,6 +1,6 @@
 import type { Message } from "../../../types";
 
-export type CharacterCallIntent = "voice" | "video";
+type CharacterCallIntent = "voice" | "video";
 
 // This is deliberately narrower than the user's call-request matcher. It
 // looks for a character claiming that the call is being placed or has already

@@ -1,4 +1,4 @@
-export interface CharacterDocumentWorldBookDraft {
+interface CharacterDocumentWorldBookDraft {
   comment: string;
   content: string;
   keys: string[];
@@ -8,7 +8,7 @@ export interface CharacterDocumentWorldBookDraft {
   enabled: boolean;
 }
 
-export interface StructuredCharacterDocument {
+interface StructuredCharacterDocument {
   detectedSections: boolean;
   name: string;
   age: number | "";

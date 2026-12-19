@@ -1,11 +1,11 @@
 import type { ChangeEvent } from "react";
 import type { OfflineStory } from "../../../types";
 import { notifyForumStateChanged } from "../../../core/storage/repositories/forumRepository";
-import { notifyAppearanceSettingsChanged } from "../../theme/appearanceRepository";
+import { notifyAppearanceSettingsChanged } from "../../../core/storage/repositories/appearanceRepository";
 import { offlineStoryDb } from "../../../core/storage/offlineStoryDb";
 import { mergeOfflineStoryCollections } from "../../../core/storage/repositories/offlineRepository";
 import { buildSystemBackup, checksumPayload, filterSystemBackupLocalStorageForRestore, inspectSystemBackup, parseSystemBackup, restoreSystemBackupIndexedDb, snapshotSystemBackupIndexedDb, iterateSystemBackupJson, memoryBackupSnapshot, isMemoryContentKey, restoreMemoryBackupEntries, applyLegacyMemoryJournal, prepareMemoryBackupEntries } from "../systemBackup";
-import { readString, remove as removeStoredValue, writeString } from "../../../core/storage/storageAdapter";
+import { getLocalStorage, listLocalStorageKeys, readString, remove as removeStoredValue, writeString } from "../../../core/storage/storageAdapter";
 import { storageKeys } from "../../../core/storage/storageKeys";
 import { missingMemoryBackupKeys } from "../../../core/storage/memoryBackupKeys";
 
@@ -19,12 +19,9 @@ interface UseSystemBackupActionsOptions {
 
 function snapshotLocalStorage(): Map<string, string> {
   const snapshot = new Map<string, string>(Object.entries(memoryBackupSnapshot()));
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (key !== null) {
-      const value = readString(key).value;
-      if (value !== null) snapshot.set(key, value);
-    }
+  for (const key of listLocalStorageKeys()) {
+    const value = readString(key).value;
+    if (value !== null) snapshot.set(key, value);
   }
   return snapshot;
 }
@@ -55,7 +52,7 @@ async function assertBackupStorageCapacity(entries: readonly [string, string | n
 
 export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackupKeys, sanitizeValue, onBackupCompleted }: UseSystemBackupActionsOptions) {
   const downloadBackup = async (keys: readonly string[]): Promise<void> => {
-    const backup = await buildSystemBackup(localStorage, keys);
+    const backup = await buildSystemBackup(getLocalStorage()!, keys);
     const backupData = {
       ...backup,
       localStorage: Object.fromEntries(Object.entries(backup.localStorage).map(([key, value]) => [

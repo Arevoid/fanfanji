@@ -2,7 +2,7 @@ import type { UserIdentity } from "../../types";
 
 export const LEGACY_PRIMARY_IDENTITY_ID = "identity-1";
 
-export type IdentityScopeMode = "identity" | "primary" | "shared";
+type IdentityScopeMode = "identity" | "primary" | "shared";
 
 /**
  * The single identity contract used by identity-aware applications.
@@ -12,7 +12,7 @@ export type IdentityScopeMode = "identity" | "primary" | "shared";
  * widens private data visibility. `primaryIdentityId` is kept for explicitly
  * primary-owned surfaces such as the character phone.
  */
-export interface IdentityScope {
+interface IdentityScope {
   selectedIdentityId: string;
   rootIdentityId: string;
   primaryIdentityId: string;

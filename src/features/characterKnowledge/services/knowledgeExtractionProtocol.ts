@@ -152,7 +152,7 @@ export function parseMemoryExtractionCandidateV2Output(
     .filter((value): value is MemoryExtractionCandidateV2 => value !== undefined);
 }
 
-export interface ParsedKnowledgeExtractionOutput {
+interface ParsedKnowledgeExtractionOutput {
   candidates: ExtractedKnowledgeCandidatePayload[];
   structuredCandidatesV2: MemoryExtractionCandidateV2[];
   /** A JSON candidate carried V2 metadata, even when that metadata was invalid. */
@@ -164,7 +164,7 @@ export interface ParsedKnowledgeExtractionOutput {
   runtimeLineageTransport: KnowledgeExtractionLineageTransport;
 }
 
-export interface KnowledgeExtractionLineageTransportEntry {
+interface KnowledgeExtractionLineageTransportEntry {
   ordinal: number;
   runtimeLineage: string;
 }
@@ -425,7 +425,7 @@ export function parseKnowledgeExtractionOutputWithV2WithTelemetry(
   };
 }
 
-export function buildKnowledgeExtractionRepairPrompt(input: {
+function buildKnowledgeExtractionRepairPrompt(input: {
   originalPrompt: string;
   invalidOutput: string;
 }): string {
@@ -517,7 +517,7 @@ export async function parseOrRepairKnowledgeExtractionOutputWithDiagnostics(inpu
 }
 
 import {buildMissingFactResolutionPrompt} from "../../../domain/characterKnowledge/missingFactResolution";
-export const normalizeKnowledgeRegistry = (value: unknown): string[] => Array.isArray(value)
+const normalizeKnowledgeRegistry = (value: unknown): string[] => Array.isArray(value)
   ? [...new Set(value.filter((item): item is string => typeof item === "string" && item.trim().length > 0 && item.length <= 120).map((item) => item.trim()))].slice(0, 64) : [];
 export function buildKnowledgeExtractionPrompt(input: {
   singlePass?:boolean;

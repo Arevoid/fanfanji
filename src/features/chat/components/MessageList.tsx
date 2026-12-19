@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode, RefObject } from "react";
 import type { Message } from "../../../types";
 import { MessageItem } from "./MessageItem";
 
-export const DEFAULT_MESSAGE_RENDER_WINDOW_SIZE = 50;
+const DEFAULT_MESSAGE_RENDER_WINDOW_SIZE = 50;
 interface ViewSnapshot { loadedId?: string; anchorId?: string; offset: number; atEnd: boolean; heights: Map<string, number> }
 const snapshots = new Map<string, ViewSnapshot>();
 export const hasChatViewportSnapshot = (key: string) => snapshots.has(key);

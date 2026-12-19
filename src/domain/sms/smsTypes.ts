@@ -1,7 +1,7 @@
 import type { Character } from "../../types";
 import type { KnowledgeClaim } from "../characterKnowledge/characterKnowledgeTypes";
 
-export type SmsTimelineMode = "unanchored" | "anchored";
+type SmsTimelineMode = "unanchored" | "anchored";
 export type SmsTimelineKind = "independent_future" | "continuation_future" | "past" | "present" | "custom";
 export type SmsAnchorChoice = "convert_current" | "keep_exploration";
 
@@ -83,5 +83,3 @@ export const isSmsPhoneNumber = (value: string): boolean => /^\d{13}$/.test(valu
 export const smsScopeKey = (ownerIdentityId: string, phoneNumber: string, characterId: string, timelineId: string): string =>
   [ownerIdentityId, phoneNumber, characterId, timelineId].join("\u0000");
 
-export const smsContactScopeKey = (ownerIdentityId: string, phoneNumber: string, characterId: string): string =>
-  [ownerIdentityId, phoneNumber, characterId].join("\u0000");

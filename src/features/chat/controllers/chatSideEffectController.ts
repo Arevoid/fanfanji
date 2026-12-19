@@ -14,19 +14,19 @@ export interface ChatReplySideEffectInput {
   activeOfflineStoryId?: string | null;
 }
 
-export interface AutomaticMemoryExtractionOptions {
+interface AutomaticMemoryExtractionOptions {
   automatic?: boolean;
   /** A second pass for a high-value batch whose first pass returned no facts. */
   retryHighValue?: boolean;
 }
 
-export interface ArchiveProgressInput {
+interface ArchiveProgressInput {
   activeCharacter: Character;
   activeRelationship?: CharacterRelationship;
   lastMessage: Message;
 }
 
-export interface ChatSideEffectControllerDependencies {
+interface ChatSideEffectControllerDependencies {
   offlineStories: OfflineStory[];
   onSaveOfflineStory?: (story: OfflineStory) => void;
   extractMemories: (messages: Message[], options?: AutomaticMemoryExtractionOptions) => Promise<number>;
@@ -41,7 +41,7 @@ export interface ChatSideEffectControllerDependencies {
   now?: () => number;
 }
 
-export type LastReadTimestamps = Record<string, number>;
+type LastReadTimestamps = Record<string, number>;
 
 const AUTO_SUMMARY_FAILURE_COOLDOWN_MS = 5 * 60 * 1000;
 const autoSummaryInFlight = new Set<string>();

@@ -1,13 +1,13 @@
 import type { ResolvedTheme } from "./theme";
 
-export type WallpaperSource = "user" | "preset" | "legacy-default";
+type WallpaperSource = "user" | "preset" | "legacy-default";
 
-export interface DesktopWallpaperSettings {
+interface DesktopWallpaperSettings {
   wallpaper?: string | null;
   wallpaperSource?: WallpaperSource;
 }
 
-export const LEGACY_DEFAULT_DESKTOP_WALLPAPERS = new Set([
+const LEGACY_DEFAULT_DESKTOP_WALLPAPERS = new Set([
   "linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)",
   "linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)",
 ]);

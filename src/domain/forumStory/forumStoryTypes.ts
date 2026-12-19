@@ -7,23 +7,23 @@
  * partition is not part of the story domain model.
  */
 
-export type ForumStoryId = string;
-export type StoryThreadId = string;
+type ForumStoryId = string;
+type StoryThreadId = string;
 export type StoryCharacterId = string;
-export type StoryForumUserId = string;
-export type StoryEventId = string;
-export type StoryUpdateId = string;
-export type ForumStoryExecutionLogId = string;
+type StoryForumUserId = string;
+type StoryEventId = string;
+type StoryUpdateId = string;
+type ForumStoryExecutionLogId = string;
 
 export type ForumStoryStatus = "draft" | "active" | "waiting_update" | "completed";
 
-export type ForumStoryExecutionAction = "generate_update" | "generate_comment_reaction" | "none";
-export type ForumStoryExecutionTrigger = "time" | "comment_activity" | "hot_discussion" | "manual";
-export type ForumStoryExecutionLogStatus = "pending" | "running" | "success" | "failed";
+type ForumStoryExecutionAction = "generate_update" | "generate_comment_reaction" | "none";
+type ForumStoryExecutionTrigger = "time" | "comment_activity" | "hot_discussion" | "manual";
+type ForumStoryExecutionLogStatus = "pending" | "running" | "success" | "failed";
 
-export type StoryCreationSource = "user" | "system" | "template";
+type StoryCreationSource = "user" | "system" | "template";
 /** Planned entirely inside story scope; it never represents a real-life fact. */
-export type ForumStoryNarrativeOutcome = "complete" | "abandoned" | "open";
+type ForumStoryNarrativeOutcome = "complete" | "abandoned" | "open";
 
 export interface ForumStory {
   readonly id: ForumStoryId;
@@ -44,7 +44,7 @@ export interface ForumStory {
   readonly version: number;
 }
 
-export type StoryThreadStatus = "open" | "closed";
+type StoryThreadStatus = "open" | "closed";
 
 export interface StoryThread {
   readonly id: StoryThreadId;
@@ -69,7 +69,7 @@ export interface StoryThread {
   readonly closedAt?: number;
 }
 
-export interface StoryCharacterIdentity {
+interface StoryCharacterIdentity {
   readonly name: string;
   readonly avatar?: string;
   /** Stable only inside this story scope; never a real character ID. */
@@ -94,7 +94,7 @@ export interface StoryCharacter {
  * An anonymous identity that exists only inside one ForumStory. It is not a
  * real app user, Character, relationship participant, or memory owner.
  */
-export type StoryForumUserType =
+type StoryForumUserType =
   | "anonymous"
   | "observer"
   | "insider"
@@ -114,15 +114,15 @@ export interface StoryForumUser {
   readonly updatedAt?: number;
 }
 
-export type StoryEventType =
+type StoryEventType =
   | "post_created"
   | "comment_added"
   | "update_published"
   | "story_progressed"
   | "story_completed";
 
-export type StoryEventSource = "user" | "npc" | "system";
-export type StoryEventStatus = "candidate" | "confirmed" | "rejected";
+type StoryEventSource = "user" | "npc" | "system";
+type StoryEventStatus = "candidate" | "confirmed" | "rejected";
 
 export interface StoryEvent {
   readonly id: StoryEventId;
@@ -149,7 +149,7 @@ export interface StoryEvent {
 export type StoryEventInput = Omit<StoryEvent, "sequence"> & Partial<Pick<StoryEvent, "sequence">>;
 
 export type StoryUpdateTriggerReason = "manual" | "comment_added" | "story_progressed" | "scheduled";
-export type StoryUpdateStatus = "candidate" | "published" | "cancelled";
+type StoryUpdateStatus = "candidate" | "published" | "cancelled";
 
 export interface StoryUpdate {
   readonly id: StoryUpdateId;

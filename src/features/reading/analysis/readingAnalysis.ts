@@ -182,7 +182,7 @@ export function markReadingAnalysisFailed(input: {
   return persist(saveReadingAnalysisTask(next), next);
 }
 
-export interface ReadingChapterAnalysisRequest {
+interface ReadingChapterAnalysisRequest {
   scope: ReadingAnalysisScope;
   chapterId: string;
   chapterTitle: string;
@@ -213,26 +213,6 @@ export function prepareChapterAnalysisRequest(input: {
       : undefined,
     nextSummary: input.nextSummary ? trim(input.nextSummary, 2000) : undefined,
   };
-}
-
-export function saveChapterSummary(
-  summary: ReadingChapterSummary,
-): ReadingChapterSummary {
-  requireChapter(summary, summary.chapterId);
-  if (!summary.summary.trim() || !summary.sourceHash.trim())
-    throw new ReadingAnalysisError(
-      "章节摘要缺少正文或来源哈希",
-      "invalid-input",
-    );
-  return persist(
-    saveReadingChapterSummary({
-      ...summary,
-      summary: trim(summary.summary, 8000),
-      keyPoints: summary.keyPoints.slice(0, 30).map((item) => trim(item, 500)),
-      updatedAt: Date.now(),
-    }),
-    summary,
-  );
 }
 
 export function saveAnalysisEntity(

@@ -9,7 +9,7 @@ import {createId} from "../../../core/id/createId";
 import {MEMORY_MENTION_KEY,loadMemoryMentions} from "../../../core/storage/repositories/memoryMentionRepository";
 import {invalidateMemoryCaches} from "../../../core/storage/memoryCacheInvalidation";
 
-export interface CharacterTruthCleanupResult {
+interface CharacterTruthCleanupResult {
   durable?: Promise<{success:boolean}>;
   claimsRemoved: boolean;
   summariesRemoved: boolean;

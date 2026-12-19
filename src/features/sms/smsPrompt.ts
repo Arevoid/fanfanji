@@ -4,7 +4,7 @@ import type { SmsMessage, SmsTimeline, SmsTimelineMemory } from "../../domain/sm
 
 const compact = (value: string, max: number): string => value.trim().slice(0, max);
 
-export const SMS_TIME_SPACE_CONNECTOR_PROMPT = `
+const SMS_TIME_SPACE_CONNECTOR_PROMPT = `
 你正在米饭机的“短信”应用中与用户对话。短信不是普通聊天的镜像，而是一个独立的时空连接器：你要从角色人设和世界书中推断一个合理的过去、现在或未来版本，并以那个版本生活、说话和做决定。
 
 硬规则：

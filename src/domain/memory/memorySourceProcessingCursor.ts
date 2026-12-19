@@ -9,15 +9,15 @@ export interface MemoryProcessingScope {
   conversationId: string;
 }
 
-export type MemorySourceType = "direct_chat" | "group_chat" | "offline_story";
+type MemorySourceType = "direct_chat" | "group_chat" | "offline_story";
 
-export type MemorySourceProcessingOutcome =
+type MemorySourceProcessingOutcome =
   | "skipped_low_value"
   | "extracted_zero_candidates"
   | "canonical_committed"
   | "canonical_and_projection_committed";
 
-export interface MemorySourceProcessingCursor {
+interface MemorySourceProcessingCursor {
   sourceType: MemorySourceType;
   scope: MemoryProcessingScope;
   processedThroughMessageId: string;

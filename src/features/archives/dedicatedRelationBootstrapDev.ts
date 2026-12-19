@@ -11,10 +11,10 @@ import {
 } from "./characterOwnershipBootstrapDev";
 import { readString } from "../../core/storage/storageAdapter";
 
-export const DEDICATED_RELATION_BOOTSTRAP_GLOBAL = "__fanfanjiDedicatedRelationBootstrap" as const;
+const DEDICATED_RELATION_BOOTSTRAP_GLOBAL = "__fanfanjiDedicatedRelationBootstrap" as const;
 const FIXTURE_ID = "stage4d11o-dedicated-direct";
 
-export type DedicatedRelationBootstrapStatus =
+type DedicatedRelationBootstrapStatus =
   | "DEDICATED_DIRECT_FIXTURE_READY_VALIDATED"
   | "DEDICATED_RELATION_FIXTURE_PRECONDITION_BLOCKED"
   | "DEDICATED_RELATION_CREATION_SIDE_EFFECT_BLOCKED"
@@ -45,7 +45,7 @@ export interface DedicatedRelationInspectorResult {
   conversationFingerprint: string | null;
 }
 
-export interface DedicatedRelationBootstrapApi {
+interface DedicatedRelationBootstrapApi {
   bootstrap: (options?: DedicatedRelationBootstrapOptions) => Promise<DedicatedRelationInspectorResult>;
   inspectDedicatedEvidenceFixture: (options?: DedicatedRelationBootstrapOptions) => Promise<DedicatedRelationInspectorResult>;
 }

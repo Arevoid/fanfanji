@@ -10,19 +10,19 @@ import {
 import { isExactTruthScope } from "../../../domain/characterKnowledge/knowledgeConflictPolicy";
 import { projectLegacyMemoryToKnowledgeClaim } from "../../../domain/characterKnowledge/legacyKnowledgeCompatibility";
 
-export type LegacyTruthMigrationDiagnostic =
+type LegacyTruthMigrationDiagnostic =
   | "missing_relation"
   | "ambiguous_default_relation"
   | "scope_mismatch"
   | "missing_default_relation_for_character_summary";
 
-export interface LegacyTruthMigrationDiagnosticRecord {
+interface LegacyTruthMigrationDiagnosticRecord {
   recordId: string;
   kind: "memory" | "character_summary";
   diagnostic: LegacyTruthMigrationDiagnostic;
 }
 
-export interface LegacyTruthMigrationInput {
+interface LegacyTruthMigrationInput {
   characters: readonly Character[];
   relationships: readonly CharacterRelationship[];
   memories: readonly MemoryItem[];

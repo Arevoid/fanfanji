@@ -124,18 +124,6 @@ export async function loadMessageWindow(query: MessageEntryQuery): Promise<Messa
 
 /** Scoped stable-cursor API. Existing snapshot installations keep their storage
  * mode; opening history must never start a content migration. */
-export async function loadMessagePage(query: MessageEntryPageQuery): Promise<MessageEntryPage> {
-  if (isMessageEntryStoreEnabled() && typeof indexedDB !== "undefined") return messageEntryDb.loadPage(query);
-  await initializeMessages([]);
-  const limit = Math.max(1, Math.min(100, Math.floor(query.limit) || 50));
-  const compare = (a: Pick<Message, "timestamp" | "id">, b: Pick<Message, "timestamp" | "id">) => a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  const rows = (cachedMessages || loadMessages([]).value).filter(message => message.characterId === query.characterId
-    && (!query.relationId || message.relationId === query.relationId) && (!query.conversationId || message.conversationId === query.conversationId)
-    && (!query.before || compare(message, query.before) < 0)).sort(compare);
-  const items = cloneMessages(rows.slice(-limit)), first = items[0];
-  return { items, hasEarlier: rows.length > limit, cursor: first ? { timestamp: first.timestamp, id: first.id } : undefined };
-}
-
 export async function flushMessages(): Promise<StorageWriteResult> {
   if (typeof indexedDB === "undefined") return { success: true };
   try {

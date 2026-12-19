@@ -9,16 +9,16 @@ import type {
   MemoryCandidateSemanticFacet,
 } from "./memoryCandidate";
 
-export const MEMORY_EXTRACTION_SCHEMA_V2 = 2 as const;
+const MEMORY_EXTRACTION_SCHEMA_V2 = 2 as const;
 
-export type MemoryExtractionSemanticFacet = MemoryCandidateSemanticFacet;
-export type MemoryExtractionDurability = MemoryCandidateDurability;
-export type MemoryExtractionEpistemicStatus = MemoryCandidateEpistemicStatus;
-export type MemoryExtractionPlanLifecycle = MemoryCandidatePlanLifecycle;
-export type MemoryExtractionAuthorityRole = MemoryCandidateAuthorityRole;
+type MemoryExtractionSemanticFacet = MemoryCandidateSemanticFacet;
+type MemoryExtractionDurability = MemoryCandidateDurability;
+type MemoryExtractionEpistemicStatus = MemoryCandidateEpistemicStatus;
+type MemoryExtractionPlanLifecycle = MemoryCandidatePlanLifecycle;
+type MemoryExtractionAuthorityRole = MemoryCandidateAuthorityRole;
 export type MemoryExtractionRole = "user" | "character" | "relationship" | "other";
-export type MemoryRelationshipSignalKind = MemoryCandidateRelationshipSignalKind;
-export type MemoryExtractionRejectionStage = "parser" | "knowledge_gate" | "admission";
+type MemoryRelationshipSignalKind = MemoryCandidateRelationshipSignalKind;
+type MemoryExtractionRejectionStage = "parser" | "knowledge_gate" | "admission";
 export type MemoryExtractionCandidateDecision = "accepted" | "rejected" | "incomparable";
 
 /** Diagnostics carry classification only; candidate bodies and quotes stay out. */
@@ -35,7 +35,7 @@ export interface MemoryExtractionRejectionDiagnostic {
 }
 
 /** AI-facing roles are descriptive only; the adapter resolves canonical IDs. */
-export interface MemoryExtractionCandidateV2Metadata {
+interface MemoryExtractionCandidateV2Metadata {
   schemaVersion: typeof MEMORY_EXTRACTION_SCHEMA_V2;
   kind: MemoryCandidateKind;
   semanticFacet?: MemoryExtractionSemanticFacet;

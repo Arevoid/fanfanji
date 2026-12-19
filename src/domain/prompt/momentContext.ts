@@ -1,6 +1,6 @@
 import type { Moment } from "../../types";
 
-export interface KnownMomentsContextInput {
+interface KnownMomentsContextInput {
   moments: Moment[];
   activeCharacterId: string;
   activeIdentityId: string;

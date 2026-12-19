@@ -46,7 +46,7 @@ export interface PublicForumKnowledgeBoundary {
   forbidden: readonly string[];
 }
 
-export interface PublicForumTimeContextInput {
+interface PublicForumTimeContextInput {
   now: number;
   date?: string;
   time?: string;

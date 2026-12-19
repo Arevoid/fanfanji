@@ -27,7 +27,7 @@ export function getOfflineStorySummaryId(story: OfflineStory, participantCharact
   return `offline-story-summary:${story.id}:${participantCharacterId}`;
 }
 
-export function getOfflineStoryMarkerPrefix(story: OfflineStory): string {
+function getOfflineStoryMarkerPrefix(story: OfflineStory): string {
   return `offline-story:${story.id}:`;
 }
 
@@ -114,7 +114,7 @@ export function hasOfflineStoryCanonicalSummary(
 }
 
 /** Builds an ephemeral prompt adapter from a canonical summary; never persists a MemoryItem. */
-export function createOfflineStorySummaryMemory(
+function createOfflineStorySummaryMemory(
   story: OfflineStory,
   summary: ConversationSummaryRecord,
 ): MemoryItem {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { StickerGroup } from "../../../types";
-import { stickerDb } from "../../../utils/stickerDb";
+import { stickerDb } from "../../../core/storage/stickerDb";
 
 export function useChatStickerState() {
   const [stickerGroups, setStickerGroups] = useState<StickerGroup[]>([]);

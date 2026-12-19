@@ -5,7 +5,7 @@ import type {
   DirectChatMemoryShadowComparison,
 } from "./directChatMemoryShadowComparison";
 
-export interface DirectChatMemoryShadowRealReport {
+interface DirectChatMemoryShadowRealReport {
   capturedAt: number;
   scope: CharacterTruthScope;
   production: {
@@ -21,14 +21,14 @@ export interface DirectChatMemoryShadowRealReport {
   comparison: DirectChatMemoryShadowComparison;
 }
 
-export interface DirectChatMemoryShadowDebugConfiguration {
+interface DirectChatMemoryShadowDebugConfiguration {
   enabled: boolean;
   /** Explicit test/debug injection may enable collection outside a dev build. */
   explicitDebug?: boolean;
   maxReports?: number;
 }
 
-export interface DirectChatMemoryShadowInput {
+interface DirectChatMemoryShadowInput {
   memories?: readonly MemoryItem[];
   events?: readonly CharacterEvent[];
   maxItems?: number;
@@ -73,12 +73,6 @@ export function clearDirectChatMemoryShadowReports(): void {
 
 export function getRecentDirectChatMemoryShadowReports(): DirectChatMemoryShadowRealReport[] {
   return recentReports.slice();
-}
-
-export function drainDirectChatMemoryShadowReports(): DirectChatMemoryShadowRealReport[] {
-  const reports = recentReports.slice();
-  recentReports = [];
-  return reports;
 }
 
 const appendReport = (scope: CharacterTruthScope, comparison: DirectChatMemoryShadowComparison): void => {

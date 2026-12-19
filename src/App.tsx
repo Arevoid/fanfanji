@@ -19,7 +19,7 @@ import { prepareMemoryIdentityRegistry } from "./features/characterKnowledge/ser
 import { createMemorySettingReviewer } from "./features/characterKnowledge/services/memorySettingReviewService";
 import { audioDb, getTrackAudioAssetId } from "./utils/audioDb";
 import { hydrateSettingsOverlays, loadSettings, resolveSettingsUpdate, saveSettings, saveSettingsAsync } from "./core/storage/repositories/settingsRepository";
-import { readString, remove as removeStoredValue, STORAGE_WRITE_FAILURE_EVENT, writeJson, writeString } from "./core/storage/storageAdapter";
+import { getLocalStorage, readString, remove as removeStoredValue, STORAGE_WRITE_FAILURE_EVENT, writeJson, writeString } from "./core/storage/storageAdapter";
 import { readArray } from "./core/storage/repositories/repositoryUtils";
 import { flushCharacters, initializeCharacterRepository, loadCharacters, saveCharacters } from "./core/storage/repositories/characterRepository";
 import { flushMessages, initializeMessages, loadMessages, saveMessages } from "./core/storage/repositories/messageRepository";
@@ -42,7 +42,7 @@ import { loadWorldBookEntries, saveWorldBookEntries } from "./core/storage/repos
 import { loadMemories, loadMemorySettings, saveMemories, saveMemorySettings, confirmMemoryPersistence } from "./core/storage/repositories/memoryRepository";
 import { loadOfflineStories, mergeOfflineStoryCollections, installOfflineSourceReader } from "./core/storage/repositories/offlineRepository";
 import { offlineStoryDb } from "./core/storage/offlineStoryDb";
-import { isMessageEntryStoreEnabled, isOfflineStoryEntryStoreEnabled } from "./core/storage/contentStorageFlags";
+import { isIndexedDbAvailable, isMessageEntryStoreEnabled, isOfflineStoryEntryStoreEnabled } from "./core/storage/contentStorageFlags";
 import { isContentStorageMigrationActive } from "./core/storage/contentStorageRuntimeLock";
 import { loadRelationships, saveRelationships } from "./core/storage/repositories/relationshipRepository";
 import { startCharacterContinuityRuntime } from "./features/characterKnowledge/services/characterContinuityRuntime";
@@ -765,7 +765,7 @@ export default function App() {
   }, [settingsOverlaysReady]);
 
   const seedFreshDesktopDefaults = useRef(
-    typeof window !== "undefined" && shouldSeedFreshDesktopDefaults(window.localStorage),
+    (() => { const storage = getLocalStorage(); return storage !== null && shouldSeedFreshDesktopDefaults(storage); })(),
   ).current;
   const isCharacterPhoneTest = typeof window !== "undefined"
     && new URLSearchParams(window.location.search).get("characterPhoneTest") === "1";
@@ -968,7 +968,7 @@ export default function App() {
   };
 
   const [messages, setMessages] = useState<Message[]>(() => {
-    const initial = isMessageEntryStoreEnabled() && typeof indexedDB !== "undefined"
+    const initial = isMessageEntryStoreEnabled() && isIndexedDbAvailable()
       ? []
       : loadMessages(DEFAULT_MESSAGES).value;
     return normalizeCharacterPhoneProactiveMessages(initial.filter((message) => !(message.sender === "character" && isInternalDeliveryMarkerOnly(message.content))));
@@ -1329,7 +1329,7 @@ export default function App() {
 
   // Offline Stories State & Handlers
   const [offlineStories, setOfflineStories] = useState<OfflineStory[]>(() => (
-    isOfflineStoryEntryStoreEnabled() && typeof indexedDB !== "undefined"
+    isOfflineStoryEntryStoreEnabled() && isIndexedDbAvailable()
       ? []
       : loadOfflineStories([]).value
   ));

@@ -5,8 +5,8 @@ import {
   type ContinuityScope,
 } from "./continuityTypes";
 
-export type OpenLoopType = "promise" | "pending_question" | "unfinished_action" | "future_intention" | "unresolved_conflict";
-export type OpenLoopStatus = "open" | "pending" | "fulfilled" | "completed" | "cancelled" | "expired" | "superseded";
+type OpenLoopType = "promise" | "pending_question" | "unfinished_action" | "future_intention" | "unresolved_conflict";
+type OpenLoopStatus = "open" | "pending" | "fulfilled" | "completed" | "cancelled" | "expired" | "superseded";
 
 export interface OpenLoopRecord {
   version: typeof CONTINUITY_RUNTIME_SCHEMA_VERSION;
@@ -21,7 +21,7 @@ export interface OpenLoopRecord {
   sourceRefs: readonly string[];
 }
 
-export interface CreateOpenLoopInput {
+interface CreateOpenLoopInput {
   id: string;
   scope: ContinuityScope;
   type: OpenLoopType;
@@ -79,7 +79,7 @@ export function listOpenLoops(records: readonly OpenLoopRecord[], scope: Continu
     .sort((left, right) => right.updatedAt - left.updatedAt);
 }
 
-export const isOpenLoopPending = (record: Pick<OpenLoopRecord, "status">): boolean =>
+const isOpenLoopPending = (record: Pick<OpenLoopRecord, "status">): boolean =>
   record.status === "open" || record.status === "pending";
 
 /** Explicit lifecycle transition; reloads cannot reopen a fulfilled loop. */

@@ -22,7 +22,7 @@ export interface ReadingSourceContinuity {
   changes: Array<{ nodeId: string; eventLabel: string; reason: string }>;
 }
 const text = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
-export function normalizeReadingSourceCursor(value: unknown): ReadingSourceCursor | undefined {
+function normalizeReadingSourceCursor(value: unknown): ReadingSourceCursor | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
   const item = value as Record<string, unknown>;
   const bookId = text(item.bookId, 200), contentHash = text(item.contentHash, 200), chapterId = text(item.chapterId, 200), paragraphAnchorId = text(item.paragraphAnchorId, 200);
