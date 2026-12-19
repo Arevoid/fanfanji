@@ -35,9 +35,17 @@ export function buildSmsSystemPrompt(input: {
   longTermMemory?: string;
 }): string {
   const { character, timeline, worldBookEntries, memory } = input;
-  const worldBook = worldBookEntries.length > 0
-    ? worldBookEntries.map((entry) => `【${compact(entry.title || "设定", 80)}】\n${compact(entry.content, 1800)}`).join("\n\n")
-    : "无可用世界书条目";
+  // Per-entry caps alone still allow 24 x 1800 characters; bound the total
+  // world-book block injected into the SMS prompt as well.
+  const worldBookBlocks: string[] = [];
+  let worldBookCharacters = 0;
+  for (const entry of worldBookEntries) {
+    const block = `【${compact(entry.title || "设定", 80)}】\n${compact(entry.content, 1800)}`;
+    if (worldBookBlocks.length > 0 && worldBookCharacters + block.length > 12_000) break;
+    worldBookBlocks.push(block);
+    worldBookCharacters += block.length + 2;
+  }
+  const worldBook = worldBookBlocks.length > 0 ? worldBookBlocks.join("\n\n") : "无可用世界书条目";
   const relationshipRule = timeline.relationshipHint
     ? `用户选择的关系方向：${compact(timeline.relationshipHint, 120)}。这只是方向，不代表你已经无条件接受。`
     : "当前没有预设关系方向。保持陌生，等用户通过互动建立信任。";
@@ -68,7 +76,7 @@ ${worldBook}
 
 【短信专属状态】
 ${memory?.relationshipSummary ? `关系摘要：${compact(memory.relationshipSummary, 800)}` : "尚未形成关系摘要。"}
-${input.longTermMemory ? `本短信时间线中有来源的相关长期记忆：\n${input.longTermMemory}` : "当前没有需补充的短信长期记忆。"}
+${input.longTermMemory ? `本短信时间线中有来源的相关长期记忆：\n${compact(input.longTermMemory, 4000)}` : "当前没有需补充的短信长期记忆。"}
 
 【用户可见身份】
 用户身份：未知。不要从应用设置、手机号或任何隐藏上下文推断用户姓名；只有用户在短信中主动说明，才可以把自报身份当作一个需要核验的线索。
@@ -76,9 +84,11 @@ ${input.longTermMemory ? `本短信时间线中有来源的相关长期记忆：
 }
 
 export function buildSmsHistory(messages: readonly SmsMessage[]): Array<{ role: "user" | "assistant"; text: string }> {
+  // Count cap plus per-message cap: one pasted mega-message must not blow
+  // up every subsequent SMS prompt.
   return messages.slice(-40).map((message) => ({
     role: message.sender === "user" ? "user" : "assistant",
-    text: message.content,
+    text: message.content.slice(0, 800),
   }));
 }
 

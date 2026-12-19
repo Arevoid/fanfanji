@@ -86,4 +86,10 @@ assert.match(appDiarySource, /if \(!writeResult\.success\) throw new Error/);
 assert.ok(appDiarySource.indexOf("saveDiaryShares([") < appDiarySource.indexOf("onSendMessage(message)"), "the frozen snapshot must persist before its chat message is sent");
 assert.match(appDiarySource, /onOpenChat\(target\.relation\.characterId, target\.relation\.id, message\.id\)/);
 
+assert.match(appDiarySource, /自动写日记/, "automatic diary generation can be turned off");
+assert.match(appDiarySource, /generateLockRef/, "manual diary generation is de-duplicated while running");
+const diaryServiceSource = readFileSync(new URL("../src/features/diary/services/diaryGenerationService.ts", import.meta.url), "utf8");
+assert.match(diaryServiceSource, /enableAutoDiary === false/, "auto diary switch is honoured");
+assert.match(diaryServiceSource, /AUTO_DIARY_FAILURE_COOLDOWN_MS/, "auto diary failures cool down");
+
 console.log("diary share context tests passed");

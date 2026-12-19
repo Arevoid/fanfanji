@@ -18,6 +18,11 @@ import { listByRelation as listCharacterEventsByRelation } from "../../../core/s
 import {sourceRevision} from "../../../domain/characterKnowledge/knowledgeEvolution";
 
 const autoDiaryInFlight = new Set<string>();
+// Failed automatic diary generation cools down instead of retrying after
+// every chat reply. The persisted failed task covers reloads; the in-memory
+// map covers persistence failures.
+const AUTO_DIARY_FAILURE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const autoDiaryFailureUntil = new Map<string, number>();
 
 export const maybeGenerateDiaryAfterChat = async (input: {
   relation: CharacterRelationship;
@@ -28,7 +33,12 @@ export const maybeGenerateDiaryAfterChat = async (input: {
   settings: UserSettings;
 }): Promise<void> => {
   input = { ...input, settings: resolveCharacterTextSettings(input.settings, input.character) };
-  if (input.character.isGroupChat || autoDiaryInFlight.has(input.relation.id)) return;
+  if (input.character.isGroupChat || input.character.enableAutoDiary === false || autoDiaryInFlight.has(input.relation.id)) return;
+  if (Date.now() < (autoDiaryFailureUntil.get(input.relation.id) || 0)) return;
+  const lastFailedAutoTask = loadDiaryGenerationTasks().value
+    .filter((task) => task.relationId === input.relation.id && task.trigger === "lazy" && task.status === "failed")
+    .sort((left, right) => right.updatedAt - left.updatedAt)[0];
+  if (lastFailedAutoTask && Date.now() - lastFailedAutoTask.updatedAt < AUTO_DIARY_FAILURE_COOLDOWN_MS) return;
   const relationMessages = input.messages.filter((message) => message.relationId === input.relation.id);
   if (relationMessages.length < 20) return;
 
@@ -56,6 +66,11 @@ export const maybeGenerateDiaryAfterChat = async (input: {
       occurredAt: now,
       cognitiveContext,
     });
+    if (result.task.status === "failed" || !result.entry) {
+      autoDiaryFailureUntil.set(input.relation.id, Date.now() + AUTO_DIARY_FAILURE_COOLDOWN_MS);
+    } else {
+      autoDiaryFailureUntil.delete(input.relation.id);
+    }
     const taskWrite = saveDiaryGenerationTasks([
       result.task,
       ...loadDiaryGenerationTasks().value.filter((task) => task.taskKey !== result.task.taskKey),
@@ -63,6 +78,7 @@ export const maybeGenerateDiaryAfterChat = async (input: {
     const entryWrite = result.entry ? saveDiaryEntries([result.entry, ...loadDiaryEntries().value]) : { success: true };
     if (!taskWrite.success || !(await confirmMemoryPersistence(entryWrite)).success) throw new Error("日记生成结果未能持久保存，原数据保留");
   } catch (error) {
+    autoDiaryFailureUntil.set(input.relation.id, Date.now() + AUTO_DIARY_FAILURE_COOLDOWN_MS);
     console.warn("Automatic diary generation skipped:", error);
   } finally {
     autoDiaryInFlight.delete(input.relation.id);

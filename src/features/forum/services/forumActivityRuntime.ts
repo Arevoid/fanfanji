@@ -20,6 +20,39 @@ export interface ForumActivityRuntimeContext {
   random?: () => number;
 }
 
+// Failed reply generation cools down per thread+trigger (persisted as a
+// failed activity task with retryAfter) instead of burning a new paid call
+// on every following user reply / refresh click.
+const FORUM_REPLY_FAILURE_COOLDOWN_MS = 5 * 60 * 1000;
+
+const forumReplyFailureCooldownUntil = (
+  tasks: readonly ForumActivityTask[],
+  threadId: string,
+  trigger: ForumActivityTask["trigger"],
+  now: number,
+): number => {
+  const until = tasks
+    .filter((task) => task.threadId === threadId && task.trigger === trigger && task.status === "failed")
+    .reduce((latest, task) => Math.max(latest, task.retryAfter || 0), 0);
+  return until > now ? until : 0;
+};
+
+const recordForumReplyFailure = (
+  context: ForumActivityRuntimeContext,
+  threadId: string,
+  trigger: ForumActivityTask["trigger"],
+  now: number,
+): void => {
+  const snapshot = getForumSnapshotForIdentity(context.ownerIdentityId);
+  const task: ForumActivityTask = {
+    id: id("forum-activity-task"), ownerIdentityId: context.ownerIdentityId, threadId,
+    trigger, status: "failed", startedAt: now, completedAt: now,
+    retryAfter: now + FORUM_REPLY_FAILURE_COOLDOWN_MS,
+    pendingEvents: [], createdAt: now, updatedAt: now,
+  };
+  commitForumMutation({ activityTasks: [...snapshot.activityTasks, task] });
+};
+
 const updateThreadsForReplies = (threads: readonly ForumThread[], replies: readonly ForumReply[], now = Date.now()): ForumThread[] => threads.map((thread) => {
   const latest = replies.filter((reply) => reply.threadId === thread.id && reply.ownerIdentityId === thread.ownerIdentityId)
     .reduce((value, reply) => Math.max(value, reply.updatedAt, reply.occurredAt), thread.updatedAt);
@@ -69,16 +102,26 @@ export const forceForumThreadActivity = async (context: ForumActivityRuntimeCont
   if (!thread) throw new Error("帖子不存在或不属于当前身份。");
   if (snapshot.activityTasks.some((task) => task.threadId === threadId
     && task.trigger === "manual-thread-refresh"
-    && now - task.startedAt < 60_000)) {
+    && now - task.startedAt < 60_000)
+    || forumReplyFailureCooldownUntil(snapshot.activityTasks, threadId, "manual-thread-refresh", now) > now) {
     throw new Error("请稍候再刷新帖子动态。");
   }
-  const events = await planForumActivity({
-    trigger: "manual-thread-refresh", ownerIdentityId: context.ownerIdentityId, thread,
-    replies: snapshot.replies, actorStates: snapshot.actorStates, relationships: context.relationships,
-    characters: context.characters, messages: context.messages, memories: context.memories,
-    worldBookEntries: context.worldBookEntries, settings: context.settings, now, random: context.random,
-  });
-  if (!events.length) return { outcome: "no-update", released: [] };
+  let events;
+  try {
+    events = await planForumActivity({
+      trigger: "manual-thread-refresh", ownerIdentityId: context.ownerIdentityId, thread,
+      replies: snapshot.replies, actorStates: snapshot.actorStates, relationships: context.relationships,
+      characters: context.characters, messages: context.messages, memories: context.memories,
+      worldBookEntries: context.worldBookEntries, settings: context.settings, now, random: context.random,
+    });
+  } catch (error) {
+    recordForumReplyFailure(context, threadId, "manual-thread-refresh", now);
+    throw error;
+  }
+  if (!events.length) {
+    recordForumReplyFailure(context, threadId, "manual-thread-refresh", now);
+    return { outcome: "no-update", released: [] };
+  }
   const task: ForumActivityTask = {
     id: id("forum-activity-task"), ownerIdentityId: context.ownerIdentityId, threadId,
     trigger: "manual-thread-refresh", status: "succeeded", startedAt: now,
@@ -102,13 +145,20 @@ export const scheduleInitialForumReplies = async (context: ForumActivityRuntimeC
   const snapshot = getForumSnapshotForIdentity(context.ownerIdentityId);
   const thread = snapshot.threads.find((item) => item.id === threadId);
   if (!thread || thread.ownerIdentityId !== context.ownerIdentityId) return [];
-  if (snapshot.activityTasks.some((task) => task.threadId === threadId && task.trigger === "initial-replies")) return [];
-  let events = await planForumActivity({
-    trigger: "initial-replies", ownerIdentityId: context.ownerIdentityId, thread,
-    replies: snapshot.replies, actorStates: snapshot.actorStates, relationships: context.relationships,
-    characters: context.characters, messages: context.messages, memories: context.memories,
-    worldBookEntries: context.worldBookEntries, settings: context.settings, now, random: context.random,
-  });
+  if (snapshot.activityTasks.some((task) => task.threadId === threadId && task.trigger === "initial-replies" && task.status !== "failed")) return [];
+  if (forumReplyFailureCooldownUntil(snapshot.activityTasks, threadId, "initial-replies", now) > now) return [];
+  let events;
+  try {
+    events = await planForumActivity({
+      trigger: "initial-replies", ownerIdentityId: context.ownerIdentityId, thread,
+      replies: snapshot.replies, actorStates: snapshot.actorStates, relationships: context.relationships,
+      characters: context.characters, messages: context.messages, memories: context.memories,
+      worldBookEntries: context.worldBookEntries, settings: context.settings, now, random: context.random,
+    });
+  } catch (error) {
+    recordForumReplyFailure(context, threadId, "initial-replies", now);
+    throw error;
+  }
   // A user-created thread always deserves at least one visible forum response.
   // This is a safe local fallback only when the model returns no valid event.
   if (!events.length) {
@@ -158,7 +208,10 @@ export const scheduleForumUserInteraction = async (
     && task.trigger === "user-interaction"
     && task.startedAt >= now - 45_000);
   if (recentInteraction) return [];
-  const events = await planForumActivity({
+  if (forumReplyFailureCooldownUntil(snapshot.activityTasks, threadId, "user-interaction", now) > now) return [];
+  let events;
+  try {
+    events = await planForumActivity({
     trigger: "user-interaction",
     ownerIdentityId: context.ownerIdentityId,
     thread,
@@ -172,10 +225,17 @@ export const scheduleForumUserInteraction = async (
     settings: context.settings,
     now,
     random: context.random,
-    requiredReplyFloor: replyFloor,
-    ignoreActorCooldown: true,
-  });
-  if (!events.length) return [];
+      requiredReplyFloor: replyFloor,
+      ignoreActorCooldown: true,
+    });
+  } catch {
+    recordForumReplyFailure(context, threadId, "user-interaction", now);
+    return [];
+  }
+  if (!events.length) {
+    recordForumReplyFailure(context, threadId, "user-interaction", now);
+    return [];
+  }
   const first = events[0];
   const task: ForumActivityTask = {
     id: id("forum-activity-task"),

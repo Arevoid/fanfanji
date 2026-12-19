@@ -4,7 +4,7 @@ import { notifyForumStateChanged } from "../../../core/storage/repositories/foru
 import { notifyAppearanceSettingsChanged } from "../../../core/storage/repositories/appearanceRepository";
 import { offlineStoryDb } from "../../../core/storage/offlineStoryDb";
 import { mergeOfflineStoryCollections } from "../../../core/storage/repositories/offlineRepository";
-import { buildSystemBackup, checksumPayload, filterSystemBackupLocalStorageForRestore, inspectSystemBackup, parseSystemBackup, restoreSystemBackupIndexedDb, snapshotSystemBackupIndexedDb, iterateSystemBackupJson, memoryBackupSnapshot, isMemoryContentKey, restoreMemoryBackupEntries, applyLegacyMemoryJournal, prepareMemoryBackupEntries } from "../systemBackup";
+import { buildSystemBackup, checksumPayload, filterSystemBackupLocalStorageForRestore, inspectSystemBackup, parseSystemBackup, restoreSystemBackupIndexedDb, snapshotSystemBackupIndexedDb, iterateSystemBackupJson, memoryBackupSnapshot, isMemoryContentKey, restoreMemoryBackupEntries, applyLegacyMemoryJournal, prepareMemoryBackupEntries, isSystemBackupDynamicKey } from "../systemBackup";
 import { getLocalStorage, listLocalStorageKeys, readString, remove as removeStoredValue, writeString } from "../../../core/storage/storageAdapter";
 import { storageKeys } from "../../../core/storage/storageKeys";
 import { missingMemoryBackupKeys } from "../../../core/storage/memoryBackupKeys";
@@ -51,8 +51,8 @@ async function assertBackupStorageCapacity(entries: readonly [string, string | n
 }
 
 export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackupKeys, sanitizeValue, onBackupCompleted }: UseSystemBackupActionsOptions) {
-  const downloadBackup = async (keys: readonly string[]): Promise<void> => {
-    const backup = await buildSystemBackup(getLocalStorage()!, keys);
+  const downloadBackup = async (keys: readonly string[], includeDynamicKeys = false): Promise<void> => {
+    const backup = await buildSystemBackup(getLocalStorage()!, keys, undefined, includeDynamicKeys);
     const backupData = {
       ...backup,
       localStorage: Object.fromEntries(Object.entries(backup.localStorage).map(([key, value]) => [
@@ -91,7 +91,7 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
     URL.revokeObjectURL(url);
   };
 
-  const handleExportFull = () => downloadBackup(fullBackupKeys);
+  const handleExportFull = () => downloadBackup(fullBackupKeys, true);
   const handleExportLight = () => downloadBackup(lightBackupKeys);
 
   const handleSystemBackupImport = (event: ChangeEvent<HTMLInputElement>) => {
@@ -103,7 +103,8 @@ export function useSystemBackupActions({ backupKeys, fullBackupKeys, lightBackup
         const parsedBackup = parseSystemBackup(JSON.parse(reader.result as string));
         const entries = Object.entries(parsedBackup.localStorage);
         const isAllowedLocalStorageKey = (key: string) => backupKeys.has(key)
-          || key.startsWith("phone_character_phone_v2_");
+          || isSystemBackupDynamicKey(key)
+          || isMemoryContentKey(key);
         if (entries.length === 0 || entries.some(([key, value]) => !isAllowedLocalStorageKey(key) || (value !== null && typeof value !== "string"))) {
           throw new Error("非有效的小手机备份文件！");
         }

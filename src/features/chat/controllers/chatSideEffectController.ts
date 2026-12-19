@@ -44,8 +44,26 @@ interface ChatSideEffectControllerDependencies {
 type LastReadTimestamps = Record<string, number>;
 
 const AUTO_SUMMARY_FAILURE_COOLDOWN_MS = 5 * 60 * 1000;
+const AUTO_SUMMARY_MAX_FAILURE_COOLDOWN_MS = 60 * 60 * 1000;
 const autoSummaryInFlight = new Set<string>();
 const autoSummaryCooldownUntil = new Map<string, number>();
+const autoSummaryFailureCounts = new Map<string, number>();
+
+/** Consecutive automatic-summary failures back off exponentially (5m → 60m cap) instead of retrying at a fixed cadence forever. */
+function noteAutoSummaryFailure(scopeKey: string, at: number): void {
+  const failures = (autoSummaryFailureCounts.get(scopeKey) || 0) + 1;
+  autoSummaryFailureCounts.set(scopeKey, failures);
+  const cooldown = Math.min(
+    AUTO_SUMMARY_MAX_FAILURE_COOLDOWN_MS,
+    AUTO_SUMMARY_FAILURE_COOLDOWN_MS * 2 ** (failures - 1),
+  );
+  autoSummaryCooldownUntil.set(scopeKey, at + cooldown);
+}
+
+function clearAutoSummaryFailure(scopeKey: string): void {
+  autoSummaryCooldownUntil.delete(scopeKey);
+  autoSummaryFailureCounts.delete(scopeKey);
+}
 
 /**
  * Reply-completion side effects. The controller deliberately receives the
@@ -105,7 +123,11 @@ export function createChatSideEffectController(dependencies: ChatSideEffectContr
         const completedTurns = splitCompletedChatTurns(eligibleMessages);
         const priorityRequested = !input.activeCharacter.isGroupChat && Boolean(input.activeRelationship)
           && requestsPriorityMemory(input.userMsg) && input.createdMessages.some(message => message.sender === "character");
-        if (completedTurns.length >= extractIntervalRounds || priorityRequested) {
+        // enableAutoSummary === false is a real off switch: no automatic
+        // extraction (including priority "remember this" triggers). Manual
+        // immediate summary does not go through this controller.
+        if (input.activeCharacter.enableAutoSummary !== false
+          && (completedTurns.length >= extractIntervalRounds || priorityRequested)) {
           const summaryScopeKey = input.activeRelationship?.id || input.activeCharacter.id;
           // Normal Direct Chat is the only production consumer in this stage.
           // Group, Offline, and relationship-less paths keep their existing
@@ -121,7 +143,7 @@ export function createChatSideEffectController(dependencies: ChatSideEffectContr
             }
             if (cheapFilter.decision === "skip") {
               const lastMessage = eligibleMessages[eligibleMessages.length - 1];
-              autoSummaryCooldownUntil.delete(summaryScopeKey);
+              clearAutoSummaryFailure(summaryScopeKey);
               if (lastMessage) {
                 const persistResult = dependencies.persistArchiveProgress?.({
                   activeCharacter: input.activeCharacter,
@@ -157,14 +179,14 @@ export function createChatSideEffectController(dependencies: ChatSideEffectContr
                 // second time here: doing so could hide a failed cursor write
                 // behind a successful React state update.
                 if (count >= 0) {
-                  autoSummaryCooldownUntil.delete(summaryScopeKey);
+                  clearAutoSummaryFailure(summaryScopeKey);
                 } else {
                   // A failed background request must not be replayed on every
                   // following chat turn. Manual extraction is unaffected.
-                  autoSummaryCooldownUntil.set(summaryScopeKey, now() + AUTO_SUMMARY_FAILURE_COOLDOWN_MS);
+                  noteAutoSummaryFailure(summaryScopeKey, now());
                 }
               } catch (error) {
-                autoSummaryCooldownUntil.set(summaryScopeKey, now() + AUTO_SUMMARY_FAILURE_COOLDOWN_MS);
+                noteAutoSummaryFailure(summaryScopeKey, now());
                 console.warn("Automatic memory extraction skipped after an API failure:", error instanceof Error ? error.message : error);
               } finally {
                 autoSummaryInFlight.delete(summaryScopeKey);

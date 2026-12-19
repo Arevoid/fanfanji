@@ -620,6 +620,16 @@ export default function AppChat({
   const [momentImageGenerationIds, setMomentImageGenerationIds] = useState<Record<string, boolean>>({});
   const latestMomentsRef = useRef(moments);
   latestMomentsRef.current = moments;
+  // Latest relationship/character snapshots for async send-time re-checks
+  // (proactive generation closes over render-time props).
+  const latestRelationshipsRef = useRef(relationships);
+  latestRelationshipsRef.current = relationships;
+  const latestCharactersRef = useRef(characters);
+  latestCharactersRef.current = characters;
+  // Async Moment generation must re-check existence before writing back:
+  // the user may have deleted the post while generation was in flight.
+  const momentStillExists = (momentId: string) =>
+    latestMomentsRef.current.some((moment) => moment.id === momentId);
 
   // MiniMax Real-time TTS Playback States
   const {
@@ -3444,7 +3454,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
           const allStickers = stickerGroups.flatMap((group) => group.stickers);
           if (allStickers.length === 0) return undefined;
           const stickerList = allStickers.map((sticker) =>
-            "- " + sticker.name + "｜语义：" + (sticker.semanticDescription || ("按名称“" + sticker.name + "”谨慎理解"))
+            "- " + sticker.name + "｜语义：" + (sticker.semanticDescription?.slice(0, 120) || ("按名称“" + sticker.name + "”谨慎理解"))
             + "｜发送格式：[表情]|" + sticker.name + "|sticker://" + sticker.id,
           ).join("\n");
           return buildStickerResponsePrompt(stickerList, /^\[表情\]\|/.test(userMsg?.content || ""));
@@ -5731,7 +5741,16 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
         },
       });
 
-      if (proactiveResult.data && proactiveResult.data.text) {
+      // Re-check at send time: the friend may have been deleted, blocked,
+      // or had proactive chat turned off while generation was in flight.
+      const currentRelationship = latestRelationshipsRef.current.find((relation) => relation.id === relationId);
+      const currentFriend = latestCharactersRef.current.find((character) => character.id === friend.id);
+      const proactiveStillAllowed = Boolean(currentRelationship && currentFriend && !currentFriend.isGroupChat)
+        && currentRelationship!.characterId === relationship.characterId
+        && currentRelationship!.userIdentityId === relationship.userIdentityId
+        && currentRelationship!.blockedBy !== "user"
+        && !(friend.enableProactiveChat && !currentFriend!.enableProactiveChat);
+      if (proactiveResult.data && proactiveResult.data.text && proactiveStillAllowed) {
         const scopedMessages = proactiveResult.messages.map((message) => ({
           ...message,
           relationId,
@@ -6219,7 +6238,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
           cleanText: (text) => cleanOnlineMessage(text, true),
           characterExpressionPrompt: MOMENT_CHARACTER_EXPRESSION_PROMPT,
         });
-        if (comment) onAddCommentToMoment(newMo.id, {
+        if (comment && momentStillExists(newMo.id)) onAddCommentToMoment(newMo.id, {
           ...comment,
           characterId: friend.id,
           relationId: relationship.id,
@@ -6304,7 +6323,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
           cleanText: (text) => cleanOnlineMessage(text, true),
           characterExpressionPrompt: MOMENT_CHARACTER_EXPRESSION_PROMPT,
         });
-        if (reply) onAddCommentToMoment(momentId, {
+        if (reply && momentStillExists(momentId)) onAddCommentToMoment(momentId, {
           ...reply,
           characterId: friend.id,
           relationId: relationship.id,
@@ -6384,6 +6403,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
       };
       if (isDuplicateRelationshipNetworkContent(targetMoment, characterReply.content)) return;
       rememberRelationshipNetworkContent(targetMoment.id, characterReply.content);
+      if (!momentStillExists(targetMoment.id)) return;
       onAddCommentToMoment(targetMoment.id, characterReply);
       const momentWithReply: Moment = {
         ...targetMoment,
@@ -6448,7 +6468,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
         };
         if (isDuplicateRelationshipNetworkContent(newMo, characterComment.content)) continue;
         rememberRelationshipNetworkContent(newMo.id, characterComment.content);
-        onAddCommentToMoment(newMo.id, characterComment);
+        if (momentStillExists(newMo.id)) onAddCommentToMoment(newMo.id, characterComment);
         const momentWithComment: Moment = {
           ...newMo,
           comments: [...newMo.comments, characterComment],
@@ -6535,7 +6555,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
         replyToCommentId: replyingTo.id,
       };
       rememberRelationshipNetworkContent(targetMoment.id, characterReply.content);
-      onAddCommentToMoment(targetMoment.id, characterReply);
+      if (momentStillExists(targetMoment.id)) onAddCommentToMoment(targetMoment.id, characterReply);
       persistCharacterMomentInteractionMemories({
         moment: targetMoment,
         comment: characterReply,
@@ -6639,7 +6659,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
           queueCharacterRelationshipNetworkInteraction(candidate, newMo, requestKey, characterComment.content);
           recordInteraction("pending", { content: characterComment.content });
         } else {
-          onAddCommentToMoment(newMo.id, characterComment);
+          if (momentStillExists(newMo.id)) onAddCommentToMoment(newMo.id, characterComment);
           persistCharacterMomentInteractionMemories({
             moment: newMo,
             comment: characterComment,
@@ -6755,7 +6775,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
               sourceNpcId: candidate.npc.id,
               relationId: candidate.sourceRelationship.id,
             };
-            onAddCommentToMoment(newMo.id, npcComment);
+            if (momentStillExists(newMo.id)) onAddCommentToMoment(newMo.id, npcComment);
             const targetRelationship = candidate.targetCharacter
               ? relationForCharacter(candidate.targetCharacter.id)
               : undefined;
@@ -6820,7 +6840,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
       if (relationshipNetworkCommentInFlightRef.current.has(requestKey)) continue;
       relationshipNetworkCommentInFlightRef.current.add(requestKey);
       try {
-        onLikeMoment(newMo.id, candidate.npc.name);
+        if (momentStillExists(newMo.id)) onLikeMoment(newMo.id, candidate.npc.name);
         const result = appendRelationshipNetworkInteractionRecord({
           id: `${requestKey}:completed`,
           ownerIdentityId,
@@ -6947,7 +6967,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
               relationId: candidate.sourceRelationship.id,
               replyToCommentId: replyingTo.id,
             };
-            onAddCommentToMoment(newMo.id, npcReply);
+            if (momentStillExists(newMo.id)) onAddCommentToMoment(newMo.id, npcReply);
             const targetRelationship = candidate.targetCharacter
               ? relationForCharacter(candidate.targetCharacter.id)
               : undefined;
@@ -7124,13 +7144,16 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
         imageWidth: imageSize?.width,
         imageHeight: imageSize?.height,
       };
+      if (!momentStillExists(moment.id)) return;
       if (description || imageSize) onAddMoment(enriched);
       // A pure-photo post must not receive a blind, hallucinated comment. If
       // visual analysis is unavailable, leave it published and let the user
       // retry later rather than asking "what is this photo?".
       if (!description && !renderMomentContent(moment.content)) return;
     }
+    if (!momentStillExists(moment.id)) return;
     await handleAutoCommentOnUserMoment(enriched);
+    if (!momentStillExists(moment.id)) return;
     await handleRelationshipNetworkInteractionsOnMoment(enriched);
   };
 
@@ -7188,6 +7211,10 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
         } catch (error) {
           console.warn("Failed to save generated Moment image to character phone gallery:", error);
         }
+      }
+      if (!momentStillExists(moment.id)) {
+        showToast("这条朋友圈已不存在，已放弃更新图片。");
+        return;
       }
       onAddMoment({
         ...moment,

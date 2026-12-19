@@ -60,6 +60,7 @@ import type { CalendarViewItem, PeriodRecord, UserScheduleEntry } from "./domain
 import { loadPresets, savePresets } from "./core/storage/repositories/presetRepository";
 import { commitForumMutation, loadForumActivityTasks, loadForumActorStates, loadForumGenerationTasks, loadForumReplies, loadForumShares, loadForumThreads } from "./core/storage/repositories/forumRepository";
 import { MemoryService, formatDelicateMemoryDiary, formatExtractedMemorySummary } from "./domain/memory/MemoryService";
+import { resolveArchiveCursorAfterRemoval, selectImmediateSummarySegment } from "./domain/memory/chatArchiveTurns";
 import { commitMemoryWriteBundle } from "./domain/memory/memoryWriteCoordinator";
 import { reconcileMemoryProjectionJobsOnStartup } from "./core/memory/memoryProjectionStartupReconciliation";
 import { runPendingConversationSummaryProjections } from "./core/memory/memoryProjectionRunner";
@@ -913,6 +914,10 @@ export default function App() {
   const [moments, setMoments] = useState<Moment[]>(() => normalizeLoadedMoments(loadMoments([]).value));
   const momentsRef = useRef<Moment[]>(moments);
   momentsRef.current = moments;
+  // Tombstones for Moments deleted this session. Async generation
+  // (photo analysis, comments, likes, image generation) may finish after
+  // the user deletes a post; its write-back must not resurrect it.
+  const deletedMomentIdsRef = useRef<Set<string>>(new Set());
   const pendingMomentIdentityMigrationRef = useRef<PendingMomentIdentityMigration | null>(null);
 
   const setSettings = (update: UserSettingsUpdate): boolean => {
@@ -1176,15 +1181,18 @@ export default function App() {
     const character = characters.find((candidate) => candidate.id === characterId);
     if (!character) throw new Error("角色不存在。");
 
+    // Bound every block that enters the schedule prompt: entry/message
+    // counts alone do not cap characters.
     const relevantWorldBook = worldBookEntries
       .filter((entry) => entry.isActive !== false && (!entry.characterId || entry.characterId === "global" || entry.characterId === characterId || entry.characterIds?.includes(characterId)))
       .slice(0, 18)
-      .map((entry) => `【${entry.title}】${entry.content}`)
-      .join("\n");
+      .map((entry) => `【${entry.title.slice(0, 80)}】${entry.content.slice(0, 1200)}`)
+      .join("\n")
+      .slice(0, 12_000);
     const recentContext = messages
       .filter((message) => message.characterId === characterId && (!message.relationId || message.relationId === relationship.id))
       .slice(-20)
-      .map((message) => `${message.sender === "user" ? "用户" : character.name}：${message.content}`)
+      .map((message) => `${message.sender === "user" ? "用户" : character.name}：${message.content.slice(0, 500)}`)
       .join("\n");
     const today = new Date();
     const todayKey = scheduleDateKey(today);
@@ -1197,7 +1205,7 @@ export default function App() {
     const response = await apiChat({
       message: `请根据角色资料、可见世界书和最近对话，${rangeHint}。${schedulePlanningRules}只返回 JSON，不要 Markdown。格式：{"items":[{"title":"课程或事项","detail":"简短说明","dateKey":"YYYY-MM-DD","startTime":"HH:mm","endTime":"HH:mm","kind":"one_off或recurring_routine"}]}。没有证据的内容不要编造，时间不确定就省略时间。`,
       history: [],
-      systemInstruction: `你是角色日程生成器。角色：${character.name}\n人设：${character.personality}\n背景：${character.backstory}\n世界书：${relevantWorldBook || "暂无"}\n最近对话：${recentContext || "暂无"}\n只生成角色本人日程，不生成用户日程、见面约定或隐私内容。${schedulePlanningRules}`,
+      systemInstruction: `你是角色日程生成器。角色：${character.name}\n人设：${(character.personality || "").slice(0, 1600)}\n背景：${(character.backstory || "").slice(0, 2400)}\n世界书：${relevantWorldBook || "暂无"}\n最近对话：${recentContext || "暂无"}\n只生成角色本人日程，不生成用户日程、见面约定或隐私内容。${schedulePlanningRules}`,
       apiKey: settingsRef.current.apiKey,
       model: settingsRef.current.selectedModel || "gemini-3.5-flash",
       apiEndpoint: settingsRef.current.apiEndpoint,
@@ -2298,7 +2306,6 @@ export default function App() {
       }
 
       const settings = resolveCharacterTextSettings(settingsRef.current, char);
-      const retrievalLimit = char.historyMemoryLimit || 100;
       const relation = relationships.find((item) =>
         item.id === relationId
         && item.characterId === characterId
@@ -2309,17 +2316,24 @@ export default function App() {
         setImmediateSummaryTask(prev => ({ ...prev, status: "error", error: "当前关系作用域无效，无法写入长期认知" }));
         return;
       }
-      const charMsgs = messages.filter((message) => message.relationId === relationId).slice(-retrievalLimit);
+      const charMsgs = messages.filter((message) => message.relationId === relationId);
       if (charMsgs.length === 0) {
         setImmediateSummaryTask(prev => ({ ...prev, status: "error", error: "暂无与该角色的聊天记录，无法进行总结" }));
         return;
       }
 
-      const msgsToSummarize = charMsgs.slice(-rounds * 2);
+      // Summarize forward from the archive cursor: taking the most recent
+      // turns re-burned archived content and jumped the cursor past any
+      // unarchived middle segment.
+      const msgsToSummarize = selectImmediateSummarySegment(charMsgs, relation.lastImmediateSummaryMsgId, rounds);
+      if (msgsToSummarize.length === 0) {
+        setImmediateSummaryTask(prev => ({ ...prev, status: "error", error: "暂无未总结的新对话" }));
+        return;
+      }
 
       // Preserve the original one-item summary format and save it only once.
       const isDelicate = char.archiveTemplateType === "delicate";
-      const headerLabel = isDelicate ? `【心境日记一键归档 (细腻版 - 最近 ${rounds} 轮)】` : `【精炼事件日志一键归档 (精炼版 - 最近 ${rounds} 轮)】`;
+      const headerLabel = isDelicate ? `【心境日记一键归档 (细腻版 - 未总结段 ${rounds} 轮内)】` : `【精炼事件日志一键归档 (精炼版 - 未总结段 ${rounds} 轮内)】`;
       const settingReviewer = createMemorySettingReviewer(char, {characterId, relationId, userIdentityId: relation.userIdentityId, conversationId: relation.conversationId}, "chat", settings);
       const result = await MemoryService.extractMemories({
         singlePass: true,
@@ -3427,6 +3441,8 @@ export default function App() {
       moments
         .filter((moment) => moment.imageAssetId && characterIds.has(moment.characterId))
         .forEach((moment) => imageAssetDb.deleteImage(moment.imageAssetId!).catch((error) => console.warn("Failed to delete Moment image asset:", error)));
+      moments.filter((moment) => characterIds.has(moment.characterId))
+        .forEach((moment) => deletedMomentIdsRef.current.add(moment.id));
       setMoments((prev) => prev.filter((moment) => !characterIds.has(moment.characterId)));
       // Inner voices are private chat-experience records and must not survive
       // deletion of their canonical character.
@@ -3545,7 +3561,8 @@ export default function App() {
     if(content===original.content)return true;
     if(!await mutateSourceMessages([original],[{...original,content:content.trim(),translation:undefined}])) return false;
     messagesRef.current=loadMessages([]).value;setMessages(messagesRef.current);setMemories(loadMemories([]).value);
-    if(original.relationId)setRelationships(previous=>previous.map(relation=>relation.id===original.relationId?{...relation,lastImmediateSummaryMsgId:undefined,updatedAt:Date.now()}:relation));
+    // Editing keeps the archive cursor: clearing it re-summarized the whole
+    // history on the next automatic/manual run.
     return true;
   });
 
@@ -3555,19 +3572,42 @@ export default function App() {
     );
   };
 
+  // If a removed message was an archive cursor, move that cursor to the
+  // nearest surviving earlier message so the next summary continues there
+  // instead of restarting from the beginning of the history.
+  const repairArchiveCursorsAfterRemoval = (messagesBefore: Message[], removedIds: ReadonlySet<string>) => {
+    setRelationships((previous) => previous.map((relation) => {
+      const nextCursor = resolveArchiveCursorAfterRemoval(messagesBefore, removedIds, relation.lastImmediateSummaryMsgId);
+      return nextCursor === relation.lastImmediateSummaryMsgId
+        ? relation
+        : { ...relation, lastImmediateSummaryMsgId: nextCursor, updatedAt: Date.now() };
+    }));
+    setCharacters((previous) => previous.map((character) => {
+      const nextCursor = resolveArchiveCursorAfterRemoval(messagesBefore, removedIds, character.lastImmediateSummaryMsgId);
+      return nextCursor === character.lastImmediateSummaryMsgId
+        ? character
+        : { ...character, lastImmediateSummaryMsgId: nextCursor };
+    }));
+  };
+
   const handleDeleteMessage = async (id: string, scope?: MessageMutationScope) => {
-    const deletedMessage = messagesRef.current.find((message) => message.id === id && messageMatchesMutationScope(message, scope));
+    const messagesBefore = messagesRef.current;
+    const deletedMessage = messagesBefore.find((message) => message.id === id && messageMatchesMutationScope(message, scope));
     if (!deletedMessage) return false;
     if(!await mutateSourceMessages([deletedMessage])){alert("删除尚未完成，请检查存储空间后重试；如仍有恢复任务，请重新打开应用。");return false;}
     messagesRef.current=loadMessages([]).value;
     setMessages(messagesRef.current);setMemories(loadMemories([]).value);
+    repairArchiveCursorsAfterRemoval(messagesBefore, new Set([deletedMessage.id]));
     return true;
 
   };
 
   const handleReplaceMessages = async (targets: Message[], replacements: Message[]) => {
+    const messagesBefore = messagesRef.current;
     if(!await mutateSourceMessages(targets,replacements))return false;
     messagesRef.current=loadMessages([]).value;setMessages(messagesRef.current);setMemories(loadMemories([]).value);
+    const survivingIds = new Set(messagesRef.current.map((message) => message.id));
+    repairArchiveCursorsAfterRemoval(messagesBefore, new Set(targets.map((target) => target.id).filter((targetId) => !survivingIds.has(targetId))));
     return true;
   };
 
@@ -3579,7 +3619,7 @@ export default function App() {
     if(changesEvidence){
       if(!await mutateSourceMessages([original],[{...original,...updatedFields}])){alert("修改尚未完成，原始资料已保留。请检查存储空间后重试；如仍有恢复任务，请重新打开应用。");return;}
       messagesRef.current=loadMessages([]).value;setMessages(messagesRef.current);setMemories(loadMemories([]).value);
-      if(original.relationId)setRelationships(previous=>previous.map(relation=>relation.id===original.relationId?{...relation,lastImmediateSummaryMsgId:undefined,updatedAt:Date.now()}:relation));
+      // Editing keeps the archive cursor (see pending-message edit above).
       return;
     }
     setMessages((prev) =>
@@ -3589,6 +3629,7 @@ export default function App() {
 
   // Moments Handlers
   const handleAddMoment = (newMo: Moment) => {
+    if (deletedMomentIdsRef.current.has(newMo.id)) return;
     const content = sanitizeMomentPublishText(newMo.content);
     if (!content && !newMo.image && !newMo.imageDescription) return;
     const normalized = {
@@ -3658,6 +3699,7 @@ export default function App() {
       sourceCharacterPhonePostId: post.id,
     };
     if (!normalized.content) return;
+    if (deletedMomentIdsRef.current.has(normalized.id)) return;
     setMoments((previous) => upsertMomentPreservingOrder(previous, normalized));
   };
 
@@ -3669,6 +3711,7 @@ export default function App() {
   };
 
   const handleLikeMoment = (id: string, userName: string, identityId?: string) => {
+    if (deletedMomentIdsRef.current.has(id)) return;
     setMoments((prev) =>
       prev.map((mom) => {
         return mom.id === id ? toggleMomentLike(mom, { identityId, name: userName }) : mom;
@@ -3677,6 +3720,7 @@ export default function App() {
   };
 
   const handleDeleteMoment = (momentId: string) => {
+    deletedMomentIdsRef.current.add(momentId);
     const deletedMoment = moments.find((moment) => moment.id === momentId);
     if (deletedMoment) {
       if (!recordDeletedCharacterMoment(deletedMoment)) {
@@ -3694,6 +3738,7 @@ export default function App() {
   const handleDeleteMomentsByRelation = (relationId: string) => {
     const removedMoments = moments.filter((moment) => moment.relationId === relationId);
     const removedMomentIds = removedMoments.map((moment) => moment.id);
+    removedMomentIds.forEach((momentId) => deletedMomentIdsRef.current.add(momentId));
     removeMomentTopicsForMoments(removedMomentIds);
     removedMoments
       .filter((moment) => Boolean(moment.imageAssetId))
@@ -3711,6 +3756,7 @@ export default function App() {
   };
 
   const handleAddCommentToMoment = (momentId: string, comment: MomentComment) => {
+    if (deletedMomentIdsRef.current.has(momentId)) return;
     const content = sanitizeMomentPublishText(comment.content);
     if (!content) return;
     setMoments((prev) =>
@@ -5742,6 +5788,7 @@ export default function App() {
                 {isAppMounted("relationship-network") && (
                   <LazyAppBoundary visible={activeApp === "relationship-network"}>
                     <AppRelationshipNetwork
+                      identities={settings.identities}
                       settings={settings}
                       worldBookEntries={worldBookEntries}
                       key={`relationship-network-${activeIdentityId}`}
@@ -5839,6 +5886,7 @@ export default function App() {
                     messages={messages}
                     worldBookEntries={worldBookEntries}
                     settings={settings}
+                    onUpdateCharacter={handleUpdateCharacter}
                     onSendMessage={handleSendMessage}
                     onOpenChat={(characterId, relationId, sourceMessageId) => {
                       if (!openChatForCurrentIdentity(characterId, relationId)) {

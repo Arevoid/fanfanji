@@ -60,10 +60,12 @@ export interface Character {
   momentsCover?: string; // Personal moments background cover
   album?: string[]; // Personal photo gallery / album
   references?: CharacterReference[];
-  /** Legacy persisted field; automatic summary is now always enabled. */
+  /** Automatic chat summary switch; absent means enabled, false disables automatic extraction (manual summary still works). */
   enableAutoSummary?: boolean;
+  /** Automatic diary generation switch; absent means enabled, false disables auto diary (manual generation still works). */
+  enableAutoDiary?: boolean;
   enableAutoTranslate?: boolean;
-  summaryTriggerRound?: number; // 10~100, default 10 rounds
+  summaryTriggerRound?: number; // 10~100, default 50 rounds
   compressedMemory?: string;
   /** Optional character-level routine configuration; it is a prompt hint only. */
   routine?: CharacterRoutine;

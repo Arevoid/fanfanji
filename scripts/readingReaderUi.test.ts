@@ -65,4 +65,6 @@ assert.match(appReading, /getReadingRoomProgress\(room\)\?\.percent/);
 assert.match(appReading, /setReadingInitialAnchorId\(targetAnchorId\)/);
 assert.match(appReading, /openCommentAtSource/);
 
+assert.match(reader, /aiCommentFailureRef/, "autonomous paragraph comments back off after failure");
+assert.match(reader, /好友自动段评/, "autonomous paragraph comment frequency can be turned off");
 console.log("reading reader modes and selection toolbar tests passed");

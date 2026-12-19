@@ -27,4 +27,6 @@ assert.match(appSource, /imageDataUrl/);
 assert.match(appShell, /id: "cinema"/);
 assert.match(appShell.slice(appShell.indexOf("const DEFAULT_HOME_SCREEN_ITEMS"), appShell.indexOf("const DEFAULT_WORLDBOOK_ENTRIES")), /id: "cinema"/);
 
+assert.match(appSource, /PLOT_SUMMARY_MAX_FAILURES = 3/, "plot summary failures are capped");
+assert.match(appSource, /plotSummaryFailuresRef/, "plot summary failures back off instead of retrying every 15s");
 console.log("PASS cinemaApp.test.ts");

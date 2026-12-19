@@ -467,6 +467,19 @@ try {
   assert.equal(multiNpcRepair.phone.threadMessages.filter((message) => message.contactId === "repair-npc-mom-a" && message.sender === "contact").length, 1, "repair only adds the missing side of an existing one-sided conversation");
   assert.match(String(requestBodies.at(-1)?.message || ""), /repair-npc-mom-a/);
 
+  const requestsBeforeEmptyRepair = requestBodies.length;
+  const emptyRepair = await advanceCharacterPhoneWithResult({
+    phone: { ...phone, contacts: phone.contacts.filter((contact) => contact.source === "user" || contact.kind === "user") },
+    character,
+    activeIdentity: identity,
+    relationships: [relation],
+    settings,
+    contactThreadRepair: true,
+    now: 1_190,
+  });
+  assert.equal(emptyRepair.status, "no_change", "repair with zero targets is a no-op");
+  assert.equal(requestBodies.length, requestsBeforeEmptyRepair, "repair with zero targets must not call the API");
+
   const missingApiConfig = await advanceCharacterPhoneWithResult({
     phone,
     character,

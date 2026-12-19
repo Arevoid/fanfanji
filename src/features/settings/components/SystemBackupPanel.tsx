@@ -33,7 +33,7 @@ export function SystemBackupPanel({
             <div className="space-y-2">
               <button type="button" onClick={onExportFull} className="w-full rounded-[12px] border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-left transition-colors hover:bg-[var(--surface-raised)]">
                 <span className="block text-sm font-semibold text-[var(--text-primary)]">完整导出</span>
-                <span className="mt-1 block text-xs leading-5 text-[var(--text-tertiary)]">导出系统配置与结构化数据；阅读小说请在“阅读”应用导出含正文的阅读归档</span>
+                <span className="mt-1 block text-xs leading-5 text-[var(--text-tertiary)]">导出系统配置与结构化数据，包含明文 API Key 等凭据，请勿分享给他人或上传到不可信位置；阅读小说请在“阅读”应用导出含正文的阅读归档</span>
               </button>
               <button type="button" onClick={onExportLight} className="w-full rounded-[12px] border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-left transition-colors hover:bg-[var(--surface-raised)]">
                 <span className="block text-sm font-semibold text-[var(--text-primary)]">轻量导出</span>
@@ -46,7 +46,7 @@ export function SystemBackupPanel({
       <div className="bg-white p-5 rounded-[24px] border border-slate-100 shadow-sm space-y-4">
         <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">数据备份与还原</h3>
         <p className="text-[10px] text-slate-400 leading-relaxed">
-          可以将本机配置和结构化数据打包导出，包含角色与朋友圈等 IndexedDB 数据。音频和本地封面不会写入 JSON，小说正文也不会写入系统 JSON；小说请在“阅读”应用使用独立阅读归档，才能连同正文、进度和标注一起恢复。
+          可以将本机配置和结构化数据打包导出，包含角色与朋友圈等 IndexedDB 数据。完整备份包含明文 API Key 等凭据，请妥善保管、不要分享。表情包、聊天与相册图片、语音与音频、上传的字体、影视本地视频文件不会写入备份 JSON，恢复后需要重新上传；小说正文也不会写入系统 JSON，小说请在“阅读”应用使用独立阅读归档，才能连同正文、进度和标注一起恢复。
         </p>
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={onOpenExportOptions} className="flex flex-col items-center justify-center p-4 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-[16px] transition-all group">

@@ -16,7 +16,16 @@ async function extractWithCapacityRecovery(context: MemoryExtractionContext, ext
     : (++calls, await extractApi(params));
   const run = async (messages: MemoryExtractionContext["recentMessages"]): Promise<MemoryExtractionResult> => {
     const result = await extractMemories({ ...context, recentMessages: messages }, boundedApi);
-    if (context.singlePass || result.apiError !== MEMORY_EXTRACTION_CAPACITY_ERROR || messages.length < 2) return result;
+    // Exactly-at-capacity (24) cannot prove the tail was covered, so the
+    // batch must split rather than accept or fail whole. Private-chat and
+    // immediate-summary single-pass runs split too (bounded by the call
+    // budget above); offline single-pass keeps its one-request contract and
+    // stays pending instead of silently retrying.
+    const capacitySplitAllowed = !context.singlePass
+      || context.scenario === "chat"
+      || context.scenario === "immediate-summary"
+      || context.scenario === "manual-summary";
+    if (!capacitySplitAllowed || result.apiError !== MEMORY_EXTRACTION_CAPACITY_ERROR || messages.length < 2) return result;
     const middle = Math.ceil(messages.length / 2);
     const left = await run(messages.slice(0, middle)); if (left.apiError) return left;
     const right = await run(messages.slice(middle)); if (right.apiError) return right;

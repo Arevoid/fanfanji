@@ -801,7 +801,7 @@ export function useChatMemoryExtraction({
 
   const callExtractionInFlight=useRef(false);
   useEffect(()=>{
-    if(typeof document==="undefined"||!activeDirectScope||activeCharacter?.isGroupChat||(!settings.apiKey&&!activeCharacter?.characterApi?.enabled))return;
+    if(typeof document==="undefined"||!activeDirectScope||activeCharacter?.isGroupChat||activeCharacter?.enableAutoSummary===false||(!settings.apiKey&&!activeCharacter?.characterApi?.enabled))return;
     let stopped=false;
     const resume=async()=>{
       if(stopped||document.visibilityState!=="visible"||callExtractionInFlight.current)return;

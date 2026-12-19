@@ -84,7 +84,7 @@ interface AppMemoryProps {
   openDiagnosticsRequestId?: number;
 }
 
-const DEFAULT_AUTO_SUMMARY_ROUNDS = 10;
+const DEFAULT_AUTO_SUMMARY_ROUNDS = 50;
 const normalizeAutoSummaryRounds = (value: number | undefined): number =>
   Number.isFinite(value)
     ? Math.min(100, Math.max(10, Math.round(value as number)))
@@ -189,6 +189,7 @@ export default function AppMemory({
   // States for automatic summary settings
   const [selectedCharForAutoSummary, setSelectedCharForAutoSummary] = useState<string>("");
   const [modalSummaryTriggerRound, setModalSummaryTriggerRound] = useState<number>(DEFAULT_AUTO_SUMMARY_ROUNDS);
+  const [modalEnableAutoSummary, setModalEnableAutoSummary] = useState(true);
   const [modalArchiveTemplateType, setModalArchiveTemplateType] = useState<"refined" | "delicate">("refined");
 
   const handleSelectCharForAutoSummary = (charId: string) => {
@@ -197,6 +198,7 @@ export default function AppMemory({
     const char = displayCharacters.find(c => c.id === canonicalCharacterId);
     if (char) {
       setModalSummaryTriggerRound(normalizeAutoSummaryRounds(char.summaryTriggerRound));
+      setModalEnableAutoSummary(char.enableAutoSummary !== false);
       setModalArchiveTemplateType(char.archiveTemplateType || "refined");
     }
   };
@@ -206,10 +208,12 @@ export default function AppMemory({
     if (firstChar) {
       setSelectedCharForAutoSummary(firstChar.id);
       setModalSummaryTriggerRound(normalizeAutoSummaryRounds(firstChar.summaryTriggerRound));
+      setModalEnableAutoSummary(firstChar.enableAutoSummary !== false);
       setModalArchiveTemplateType(firstChar.archiveTemplateType || "refined");
     } else {
       setSelectedCharForAutoSummary("");
       setModalSummaryTriggerRound(DEFAULT_AUTO_SUMMARY_ROUNDS);
+      setModalEnableAutoSummary(true);
       setModalArchiveTemplateType("refined");
     }
     setShowRecallModal(true);
@@ -1570,6 +1574,21 @@ export default function AppMemory({
                     </select>
                   </div>
 
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-3.5">
+                    <span className="text-xs font-bold text-slate-800">开启自动总结</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={modalEnableAutoSummary}
+                      aria-label="开启自动总结"
+                      onClick={() => setModalEnableAutoSummary((value) => !value)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-bold ${modalEnableAutoSummary ? "bg-neutral-950 text-white" : "bg-slate-100 text-slate-500"}`}
+                    >
+                      {modalEnableAutoSummary ? "开" : "关"}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-400 leading-snug">关闭后不再自动总结；手动「立即总结」仍可使用。</p>
+
                   {/* Trigger Interval Slider */}
                   <div className="space-y-1.5 border-t border-slate-100 pt-3.5">
                       <div className="flex justify-between">
@@ -1590,7 +1609,7 @@ export default function AppMemory({
                         className="w-full h-1 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-neutral-950"
                       />
                       <p className="text-[10px] text-slate-400 leading-snug">
-                        自动整理始终开启。范围为 10 至 100 轮，默认 50 轮；达到轮数后检查这段交流，只保留有意义的内容。
+                        范围为 10 至 100 轮，默认 50 轮；达到轮数后检查这段交流，只保留有意义的内容。
                       </p>
                   </div>
 
@@ -1637,7 +1656,7 @@ export default function AppMemory({
                       if (char && onUpdateCharacter) {
                         onUpdateCharacter({
                           ...char,
-                          enableAutoSummary: true,
+                          enableAutoSummary: modalEnableAutoSummary,
                           summaryTriggerRound: modalSummaryTriggerRound,
                           archiveTemplateType: modalArchiveTemplateType,
                         });
@@ -1780,7 +1799,7 @@ export default function AppMemory({
                             设定总结对话轮数
                           </label>
                           <span className="text-[11px] text-neutral-800 font-black font-mono">
-                            最近 {immediateRounds} 轮对话
+                            上次总结后 {immediateRounds} 轮内
                           </span>
                         </div>
                         <input
@@ -1792,7 +1811,7 @@ export default function AppMemory({
                           className="w-full h-1 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-neutral-950"
                         />
                         <p className="text-[10px] text-slate-400 leading-snug">
-                          可设定 5 到 50 轮。系统将立刻回顾并精简这段聊天，提取出的记忆会自动加入到上面的记忆库中。
+                          可设定 5 到 50 轮。系统从上次总结的位置往后回顾未总结的对话，不重复已总结内容；提取出的记忆会自动加入到上面的记忆库中。
                         </p>
                       </div>
 

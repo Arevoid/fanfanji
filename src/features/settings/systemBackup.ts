@@ -284,11 +284,37 @@ function mergeMomentBackupCopies(localStorage: SystemBackupLocalStorage, indexed
   }
 }
 
-function includeCharacterPhoneLocalStorageKeys(storage: Storage, requestedKeys: readonly string[]): string[] {
+/**
+ * Per-instance user-data keys (desktop widgets, welcome card, offline-session
+ * pointers) whose full names embed an id, so they cannot be listed in the
+ * static backup allowlist. Full exports scan for these prefixes and restore
+ * accepts them; rebuildable caches and transient markers are not listed.
+ */
+export const SYSTEM_BACKUP_DYNAMIC_KEY_PREFIXES = [
+  "phone_character_phone_v2_",
+  "album_widget_photos_",
+  "calendar_album_",
+  "anniversary_",
+  "time_widget_",
+  "welcome_widget_",
+  "offline_mode_active_",
+  "offline_story_id_",
+  "offline_group_mode_active_",
+  "offline_group_story_id_",
+] as const;
+
+export function isSystemBackupDynamicKey(key: string): boolean {
+  return SYSTEM_BACKUP_DYNAMIC_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+function includeDynamicLocalStorageKeys(storage: Storage, requestedKeys: readonly string[], includeDynamicKeys: boolean): string[] {
   const keys = new Set(requestedKeys);
   for (let index = 0; index < storage.length; index += 1) {
     const key = storage.key(index);
-    if (key?.startsWith("phone_character_phone_v2_")) keys.add(key);
+    if (!key) continue;
+    // Character-phone records have always travelled with every export;
+    // the remaining dynamic prefixes are full-backup only.
+    if (key.startsWith("phone_character_phone_v2_") || (includeDynamicKeys && isSystemBackupDynamicKey(key))) keys.add(key);
   }
   return [...keys];
 }
@@ -362,10 +388,11 @@ export async function buildSystemBackup(
   storage: Storage,
   localStorageKeys: readonly string[],
   flushers: SystemBackupFlushers = DEFAULT_SYSTEM_BACKUP_FLUSHERS,
+  includeDynamicKeys = false,
 ): Promise<SystemBackupEnvelope> {
   if (memoryContentStore.active && !(await memoryContentStore.flush()).success) throw new Error("记忆尚未保存，不能导出成功备份。请保留页面并检查存储诊断。");
   const memoryKeys = localStorageKeys.includes(storageKeys.characterKnowledgeClaims) || localStorageKeys.includes(storageKeys.memoryVaultItems) ? Object.keys(memoryBackupSnapshot()) : [];
-  const backupLocalStorageKeys = includeCharacterPhoneLocalStorageKeys(storage, [...new Set([...localStorageKeys, ...memoryKeys])]);
+  const backupLocalStorageKeys = includeDynamicLocalStorageKeys(storage, [...new Set([...localStorageKeys, ...memoryKeys])], includeDynamicKeys);
   const localStorageBeforeFlush = readLocalStorage(storage, backupLocalStorageKeys);
   await flushSystemBackupRepositories(flushers);
   const indexedDbEntries = await Promise.all(SYSTEM_BACKUP_INDEXED_DB_KEYS.map(async (key) => [

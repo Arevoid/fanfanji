@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { createServiceWorkerCacheName, replaceServiceWorkerCacheName } from "./generateServiceWorkerCache";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { collectFingerprintFiles, createServiceWorkerCacheName, fingerprintFiles, replaceServiceWorkerCacheName } from "./generateServiceWorkerCache";
 
 const name = createServiceWorkerCacheName("1.2.3", "source-a");
 assert.match(name, /^fanfan-phone-1\.2\.3-[a-f0-9]{12}$/);
@@ -7,4 +10,17 @@ assert.notEqual(name, createServiceWorkerCacheName("1.2.3", "source-b"));
 const updated = replaceServiceWorkerCacheName('const CACHE_NAME = "old";\nself.addEventListener("fetch", () => {});', name);
 assert.match(updated, new RegExp(`CACHE_NAME = "${name}"`));
 assert.throws(() => replaceServiceWorkerCacheName("self.addEventListener(\"fetch\", () => {});", name), /CACHE_NAME/);
-console.log("PASS Service Worker cache names are derived from the release source fingerprint");
+const fixtureRoot = mkdtempSync(path.join(tmpdir(), "fanfan-sw-"));
+mkdirSync(path.join(fixtureRoot, "dist/assets"), { recursive: true });
+mkdirSync(path.join(fixtureRoot, "server-dist"), { recursive: true });
+writeFileSync(path.join(fixtureRoot, "dist/index.html"), "<html></html>");
+writeFileSync(path.join(fixtureRoot, "dist/assets/app.js"), "console.log(1)");
+writeFileSync(path.join(fixtureRoot, "dist/sw.js"), 'const CACHE_NAME = "old";');
+writeFileSync(path.join(fixtureRoot, "dist/release-manifest.json"), "{}");
+writeFileSync(path.join(fixtureRoot, "server-dist/server.cjs"), "module.exports = {};");
+const artifactFiles = collectFingerprintFiles(fixtureRoot, ["dist", "server-dist"]);
+assert.deepEqual(artifactFiles, ["dist/assets/app.js", "dist/index.html", "server-dist/server.cjs"]);
+const before = fingerprintFiles(fixtureRoot, artifactFiles);
+writeFileSync(path.join(fixtureRoot, "dist/assets/app.js"), "console.log(2)");
+assert.notEqual(fingerprintFiles(fixtureRoot, artifactFiles), before, "any artifact change must flip the fingerprint");
+console.log("PASS Service Worker cache names are derived from the full build-artifact fingerprint");

@@ -316,7 +316,25 @@ export function buildVoiceCallPrompts(callTopicShiftDetected: boolean, callMode:
   ];
 }
 
+/** Caps for the sticker catalogue injected into every chat prompt. */
+const MAX_STICKER_PROMPT_ENTRIES = 80;
+const MAX_STICKER_PROMPT_CHARACTERS = 8_000;
+
+function capStickerList(stickerList: string): string {
+  const lines = stickerList.split("\n").filter((line) => line.trim());
+  const kept: string[] = [];
+  let characters = 0;
+  for (const line of lines) {
+    if (kept.length >= MAX_STICKER_PROMPT_ENTRIES) break;
+    if (kept.length > 0 && characters + line.length > MAX_STICKER_PROMPT_CHARACTERS) break;
+    kept.push(line);
+    characters += line.length + 1;
+  }
+  return kept.join("\n");
+}
+
 export function buildStickerResponsePrompt(stickerList: string, userSentSticker = false): string {
+  stickerList = capStickerList(stickerList);
   return `[🚨 特别表情包使用指示（Sticker Response Integration） 🚨]
 ${userSentSticker ? "用户刚刚发送了表情包；应先按提供的图片语义理解它，而不是声称看不见、加载失败或把它当普通照片。" : "以下是角色当前可以使用的表情包目录。"}
 是否使用表情包、如何回应以及使用频率，服从角色自己的媒体习惯、关系和当前语境；不要每轮都使用。只有决定发送时才复制目录中的客户端格式。

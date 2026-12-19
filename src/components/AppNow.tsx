@@ -23,6 +23,7 @@ import {
 import type { Character, Message, OfflineStory, UserIdentity, UserSettings, WorldBookEntry } from "../types";
 import type { CharacterRelationship } from "../domain/relationship/characterRelationship";
 import { resolveCanonicalCharacterId } from "../domain/character/characterIdentity";
+import { isWorldBookEntryVisible } from "../domain/worldbook/worldBookVisibility";
 import { createId } from "../core/id/createId";
 import { apiChat } from "../utils/apiHelper";
 import { API_REQUEST_TIMEOUTS } from "../utils/fetchWithTimeout";
@@ -211,9 +212,15 @@ const parseGeneratedScene = (raw: string, character: Character, previous?: NowSc
 const getRelevantWorldBook = (
   entries: readonly WorldBookEntry[],
   characterId: string,
+  userIdentityId: string,
+  relationId?: string,
 ): string => entries
-  .filter((entry) => entry.isActive !== false)
-  .filter((entry) => !entry.characterId || entry.characterId === "global" || entry.characterId === characterId || entry.characterIds?.includes(characterId))
+  .filter((entry) => isWorldBookEntryVisible(entry, {
+    scenario: "chat",
+    characterId,
+    userIdentityId,
+    relationId,
+  }))
   .slice(-12)
   .map((entry) => `${entry.title}: ${entry.content}`)
   .join("\n");
@@ -234,6 +241,7 @@ export default function AppNow({
   const threadsRef = useRef(threads);
   const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const generatingLockRef = useRef(false);
   const [autoObserve, setAutoObserve] = useState(false);
   const [autoIntervalSeconds, setAutoIntervalSeconds] = useState<AutoIntervalSeconds>(30);
   const [lengthPreset, setLengthPreset] = useState<LengthPreset>("standard");
@@ -298,8 +306,12 @@ export default function AppNow({
 
   const getLatestChatMessage = (characterId: string): Message | undefined => {
     const canonicalId = resolveCanonicalCharacterId(characterId, characters);
+    const relation = relationships.find((candidate) => candidate.userIdentityId === activeIdentity.id
+      && resolveCanonicalCharacterId(candidate.characterId, characters) === canonicalId);
+    if (!relation) return undefined;
     return messages
-      .filter((message) => resolveCanonicalCharacterId(message.characterId, characters) === canonicalId)
+      .filter((message) => message.relationId === relation.id
+        && resolveCanonicalCharacterId(message.characterId, characters) === canonicalId)
       .sort((left, right) => right.timestamp - left.timestamp)[0];
   };
 
@@ -365,7 +377,8 @@ export default function AppNow({
     suppliedThread?: NowObservationThread,
     options: { storyAdvanceMinutes?: number; background?: boolean } = {},
   ) => {
-    if (isGenerating) return;
+    if (generatingLockRef.current || isGenerating) return;
+    generatingLockRef.current = true;
     const currentThread = suppliedThread || threadsRef.current.find((thread) => thread.ownerIdentityId === activeIdentity.id && thread.characterId === character.id) || ensureThread(character.id);
     const previous = currentThread.scenes[currentThread.scenes.length - 1];
     const latestChat = getLatestChatMessage(character.id);
@@ -379,12 +392,13 @@ export default function AppNow({
       if (settings.apiKey?.trim()) {
         const recentScenes = currentThread.scenes.slice(-4).map((scene) => `观察片段（${formatSceneDate(scene.storyAt)}，${getNowActionLabel(scene)}）：${scene.content}`).join("\n\n");
         const recentChat = messages
-          .filter((message) => resolveCanonicalCharacterId(message.characterId, characters) === resolveCanonicalCharacterId(character.id, characters))
+          .filter((message) => Boolean(relation) && message.relationId === relation!.id
+            && resolveCanonicalCharacterId(message.characterId, characters) === resolveCanonicalCharacterId(character.id, characters))
           .sort((left, right) => left.timestamp - right.timestamp)
           .slice(-8)
           .map((message) => `${message.sender === "user" ? activeIdentity.name : character.name}：${message.content}`)
           .join("\n");
-        const worldBook = getRelevantWorldBook(worldBookEntries, character.id);
+        const worldBook = getRelevantWorldBook(worldBookEntries, character.id, activeIdentity.id, relation?.id);
         const offlineStory = getOfflineStoryForCharacter(character.id);
         const offlineContext = offlineStory
           ? `当前线下剧情：${offlineStory.title}\n最近线下记录：${offlineStory.messages.slice(-3).map((message) => message.content).join("\n")}`
@@ -484,6 +498,7 @@ export default function AppNow({
       if (shouldStick) window.setTimeout(() => scrollToBottom(), 40);
       else setShowNewSceneHint(true);
     } finally {
+      generatingLockRef.current = false;
       setIsGenerating(false);
       if (options.background && autoCharacterIdRef.current === character.id) {
         backgroundAutoRunsRef.current += 1;
@@ -622,7 +637,7 @@ export default function AppNow({
               {renderAvatar(selectedCharacter, "now-empty-avatar")}
               <h2>还没有被看见的片段</h2>
               <p>从聊天结束之后开始。你看到的只会是这一刻偶然露出的部分。</p>
-              <button type="button" className="now-primary-action" onClick={() => void generateScene(selectedCharacter)}><Sparkles size={17} />开始观察</button>
+              <button type="button" disabled={isGenerating} className="now-primary-action" onClick={() => void generateScene(selectedCharacter)}><Sparkles size={17} />开始观察</button>
             </div>
           )}
           <section className="now-timeline" aria-label="观察时间线">

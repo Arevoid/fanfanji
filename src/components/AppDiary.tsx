@@ -56,6 +56,7 @@ interface AppDiaryProps {
     relationId: string,
     sourceMessageId: string,
   ) => void;
+  onUpdateCharacter?: (characterId: string, patch: Partial<Character>) => void | Promise<boolean>;
 }
 
 type Tab = "counterpart" | "mine" | "calendar";
@@ -79,6 +80,7 @@ export default function AppDiary({
   onClose,
   onSendMessage,
   onOpenChat,
+  onUpdateCharacter,
 }: AppDiaryProps) {
   const [entries, setEntries] = useState<DiaryEntry[]>(
     () => loadDiaryEntries().value,
@@ -94,6 +96,7 @@ export default function AppDiary({
     tags: "",
   });
   const [busyRelationId, setBusyRelationId] = useState<string | null>(null);
+  const generateLockRef = useRef(false);
   const [sharingRelationId, setSharingRelationId] = useState<string | null>(null);
   const [relationFilterId, setRelationFilterId] = useState<string | null>(null);
   const previousIdentityIdRef = useRef(activeIdentity.id);
@@ -281,6 +284,7 @@ export default function AppDiary({
     relation: CharacterRelationship,
     character: Character,
   ) => {
+    if (generateLockRef.current || busyRelationId) return;
     if (!canGenerateDiary(ownEntries, relation.id)) {
       window.alert("该角色的日记生成已达频率上限，请稍后再试。");
       return;
@@ -291,7 +295,9 @@ export default function AppDiary({
       )
     )
       return;
+    generateLockRef.current = true;
     setBusyRelationId(relation.id);
+    try {
     const now = Date.now();
     const cognitiveContext = (() => {
       try {
@@ -324,7 +330,10 @@ export default function AppDiary({
     ]);
     if (result.entry) await persist([result.entry, ...entries]);
     else window.alert("生成失败，请检查模型设置后重试。");
-    setBusyRelationId(null);
+    } finally {
+      generateLockRef.current = false;
+      setBusyRelationId(null);
+    }
   };
   const generateFromHeader = () => {
     const target = directRelations.find(
@@ -537,8 +546,9 @@ export default function AppDiary({
         {tab === "counterpart" ? (
           <button
             onClick={generateFromHeader}
+            disabled={Boolean(busyRelationId)}
             title="让 TA 写一篇日记"
-            className="app-nav-icon-button grid h-9 w-9 place-items-center text-[var(--text-primary)]"
+            className="app-nav-icon-button grid h-9 w-9 place-items-center text-[var(--text-primary)] disabled:opacity-40"
           >
             <BookHeart size={18} />
           </button>
@@ -611,6 +621,26 @@ export default function AppDiary({
                 </div>
               </section>
             )}
+            {tab === "counterpart" && onUpdateCharacter && (() => {
+              const target = directRelations.find(({ relation }) => relation.id === relationFilterId) || directRelations[0];
+              if (!target) return null;
+              const enabled = target.character.enableAutoDiary !== false;
+              return (
+                <div className="mt-2 flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+                  <span className="text-xs font-bold">{target.character.remark || target.character.name} 自动写日记</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    aria-label="自动写日记"
+                    onClick={() => void onUpdateCharacter(target.character.id, { enableAutoDiary: !enabled })}
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold ${enabled ? "bg-[var(--text-primary)] text-[var(--surface)]" : "bg-[var(--surface-muted)] text-[var(--text-secondary)]"}`}
+                  >
+                    {enabled ? "开" : "关"}
+                  </button>
+                </div>
+              );
+            })()}
             <section className="mt-3 space-y-3">
               {list.map((entry) => (
                 <button

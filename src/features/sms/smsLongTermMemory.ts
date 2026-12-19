@@ -39,7 +39,7 @@ const running=new Set<string>();
 export async function archiveSmsLongTermMemory(input:{timeline:SmsTimeline;character:Character;settings:UserSettings;read:()=>SmsStore;write:(store:SmsStore)=>boolean;extractApi?:MemoryExtractionApi;reviewAuthorizedSettings?:MemoryExtractionContext["reviewAuthorizedSettings"];now?:number}) {
   input = { ...input, settings: resolveCharacterTextSettings(input.settings, input.character) };
   const scope=smsMemoryScope(input.timeline),key=JSON.stringify(scope),now=input.now??Date.now();
-  if(running.has(key)||!input.settings.apiKey||input.character.id!==scope.characterId||!canWriteSmsMemory())return "ineligible";
+  if(running.has(key)||input.character.enableAutoSummary===false||!input.settings.apiKey||input.character.id!==scope.characterId||!canWriteSmsMemory())return "ineligible";
   const before=input.read(),memory=scopedMemory(before,input.timeline);
   if(memory?.extractionFailureAt&&now-memory.extractionFailureAt<300000)return "limited";
   const messages=before.messages.filter(m=>belongs(m,input.timeline)&&m.sender!=="system");
@@ -48,6 +48,7 @@ export async function archiveSmsLongTermMemory(input:{timeline:SmsTimeline;chara
   const rounds=getChatArchiveRoundLimit(input.character.summaryTriggerRound);
   if(splitCompletedChatTurns(converted).length<rounds&&!converted.some(requestsPriorityMemory))return "limited";
   const batch=splitChatArchiveTurnBatches(converted,rounds)[0];if(!batch?.length)return "limited";
+  const sources=messages.filter(m=>batch.some(b=>b.id===m.id));
   running.add(key);
   try {
     const claims=currentSmsClaims(before,input.timeline);
@@ -59,7 +60,6 @@ export async function archiveSmsLongTermMemory(input:{timeline:SmsTimeline;chara
     if(!latest.timelines.some(t=>t.id===input.timeline.id && t.characterId===input.timeline.characterId
       && t.ownerIdentityId===input.timeline.ownerIdentityId && t.phoneNumber===input.timeline.phoneNumber
       && t.kind===input.timeline.kind && t.timelineTime===input.timeline.timelineTime))return "stale";
-    const sources=messages.filter(m=>batch.some(b=>b.id===m.id));
     if(sources.some(m=>!latest.messages.some(current=>belongs(current,input.timeline)&&current.id===m.id&&revision(current)===revision(m))))return "stale";
     const previous=scopedMemory(latest,input.timeline);
     const next:SmsTimelineMemory={...previous,timelineId:input.timeline.id,characterId:scope.characterId,ownerIdentityId:scope.userIdentityId,phoneNumber:input.timeline.phoneNumber,notes:previous?.notes||[],
@@ -67,7 +67,15 @@ export async function archiveSmsLongTermMemory(input:{timeline:SmsTimeline;chara
       processedRevisions:{...previous?.processedRevisions,...Object.fromEntries(sources.map(m=>[m.id,revision(m)]))},extractionFailureAt:undefined,updatedAt:now};
     return input.write({...latest,memories:[...latest.memories.filter(m=>m!==previous),next]})?"completed":"failed";
   } catch {
-    const latest=input.read(),previous=scopedMemory(latest,input.timeline);
+    const latest=input.read();
+    // Same staleness re-check as the success path: recording the failure
+    // must not resurrect memory after the timeline was converted/deleted
+    // or its history was cleared while extraction was in flight.
+    if(!latest.timelines.some(t=>t.id===input.timeline.id && t.characterId===input.timeline.characterId
+      && t.ownerIdentityId===input.timeline.ownerIdentityId && t.phoneNumber===input.timeline.phoneNumber
+      && t.kind===input.timeline.kind && t.timelineTime===input.timeline.timelineTime))return "stale";
+    if(sources.some(m=>!latest.messages.some(current=>belongs(current,input.timeline)&&current.id===m.id&&revision(current)===revision(m))))return "stale";
+    const previous=scopedMemory(latest,input.timeline);
     const failed:SmsTimelineMemory={...previous,timelineId:input.timeline.id,characterId:scope.characterId,ownerIdentityId:scope.userIdentityId,phoneNumber:input.timeline.phoneNumber,notes:previous?.notes||[],updatedAt:now,extractionFailureAt:now};
     input.write({...latest,memories:[...latest.memories.filter(m=>m!==previous),failed]});return "failed";
   } finally {running.delete(key);}

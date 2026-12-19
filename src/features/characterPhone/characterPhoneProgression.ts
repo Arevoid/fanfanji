@@ -982,6 +982,11 @@ export async function advanceCharacterPhoneWithResult(
       && !hasCompleteCharacterPhoneContactThread(base, contact.id)
       && getValidatedContactEvidenceRefs(contact, input, lifeContext, allowedSources).length > 0)
     : [];
+  // Nothing to repair (e.g. missing threads have no validated evidence):
+  // never spend an API call on an empty target list.
+  if (isContactThreadRepair && repairTargets.length === 0) {
+    return { phone: base, status: "no_change", reason: "duplicate_content", createdCount: 0 };
+  }
   const repairSourceRefsByContactId = new Map(repairTargets.map((contact) => [
     contact.id,
     getValidatedContactEvidenceRefs(contact, input, lifeContext, allowedSources),

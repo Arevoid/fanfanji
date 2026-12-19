@@ -145,8 +145,9 @@ export default function AppSms({ activeIdentity, identities = [], characters, re
         .filter((relationship) => relationship.userIdentityId === selectedIdentityId && relationship.communicationStatus !== "blocked")
         .map((relationship) => relationship.characterId),
     );
-    const related = characters.filter((character) => friendIds.has(character.id));
-    return related.length > 0 ? related : characters.filter((character) => !character.isGroupChat);
+    // No fallback to every character: with no friends under this identity
+    // the list shows its empty state instead of other identities' contacts.
+    return characters.filter((character) => friendIds.has(character.id));
   }, [characters, relationships, selectedIdentityId]);
 
   const selectedCharacter = selectedCharacterId ? characters.find((character) => character.id === selectedCharacterId) : undefined;

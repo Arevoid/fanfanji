@@ -62,7 +62,7 @@ import type {
   RelationshipNetworkNpcMomentAutoMode,
 } from "../domain/relationshipNetwork/relationshipNetworkTypes";
 import type { Character, UserIdentity, UserSettings, WorldBookEntry } from "../types";
-import type { CharacterRelationship } from "../domain/relationship/characterRelationship";
+import { getRootIdentityId, type CharacterRelationship } from "../domain/relationship/characterRelationship";
 
 const WORLD_WIDTH = 1200;
 const WORLD_HEIGHT = 760;
@@ -75,6 +75,7 @@ interface AppRelationshipNetworkProps {
   settings?: UserSettings;
   worldBookEntries?: WorldBookEntry[];
   activeIdentity: UserIdentity;
+  identities?: UserIdentity[];
   characters?: Character[];
   relationships?: CharacterRelationship[];
   onOpenChat?: (characterId: string, relationId: string) => void;
@@ -242,6 +243,7 @@ export default function AppRelationshipNetwork({
   settings,
   worldBookEntries = [],
   activeIdentity,
+  identities = [],
   characters = [],
   relationships = [],
   onOpenChat,
@@ -291,6 +293,7 @@ export default function AppRelationshipNetwork({
   const [npcMomentAutoFrequencyDraft, setNpcMomentAutoFrequencyDraft] = useState<RelationshipNetworkNpcMomentAutoFrequency>("normal");
   const [linkingNpc, setLinkingNpc] = useState(false);
   const [generatingNpcMomentId, setGeneratingNpcMomentId] = useState<string | null>(null);
+  const npcActionLockRef = useRef(false);
   const [checkingNpcAutomationId, setCheckingNpcAutomationId] = useState<string | null>(null);
   const [npcLinkConfirmOpen, setNpcLinkConfirmOpen] = useState(false);
   const [edgeDraft, setEdgeDraft] = useState<EdgeDraft | null>(null);
@@ -330,13 +333,25 @@ export default function AppRelationshipNetwork({
   }, [notice, error]);
 
   const availableCharacters = useMemo(() => {
+    // Only characters belonging to the current identity workspace: owned
+    // by this identity (legacy ownerless records belong to identity-1) or
+    // explicitly related to it. Other identities' characters must not
+    // appear in this identity's network list.
+    const activeRootId = getRootIdentityId(activeIdentity.id, identities);
+    const relatedCharacterIds = new Set(
+      relationships
+        .filter((relation) => getRootIdentityId(relation.userIdentityId, identities) === activeRootId)
+        .map((relation) => relation.characterId),
+    );
     const seen = new Set<string>();
     return characters.filter((character) => {
       if (character.isContactInstance || character.isGroupChat || seen.has(character.id)) return false;
+      const ownedByActiveIdentity = getRootIdentityId(character.ownerIdentityId || "identity-1", identities) === activeRootId;
+      if (!ownedByActiveIdentity && !relatedCharacterIds.has(character.id)) return false;
       seen.add(character.id);
       return true;
     });
-  }, [characters]);
+  }, [activeIdentity.id, characters, identities, relationships]);
 
   const nodeModels = useMemo<NodeViewModel[]>(() => network.nodes.map((node) => {
     if (node.entityType === "identity") {
@@ -793,7 +808,8 @@ export default function AppRelationshipNetwork({
   };
 
   const generateSelectedNpcMoment = async () => {
-    if (!selectedNpc || !onGenerateNpcMoment || generatingNpcMomentId) return;
+    if (!selectedNpc || !onGenerateNpcMoment || generatingNpcMomentId || npcActionLockRef.current) return;
+    npcActionLockRef.current = true;
     setGeneratingNpcMomentId(selectedNpc.id);
     setNotice(null);
     setError(null);
@@ -804,12 +820,14 @@ export default function AppRelationshipNetwork({
     } catch (generationError) {
       setError(generationError instanceof Error ? generationError.message : "NPC 动态生成失败，请稍后重试。");
     } finally {
+      npcActionLockRef.current = false;
       setGeneratingNpcMomentId(null);
     }
   };
 
   const checkSelectedNpcAutomation = async () => {
-    if (!selectedNpc || !onCheckNpcAutomation || checkingNpcAutomationId) return;
+    if (!selectedNpc || !onCheckNpcAutomation || checkingNpcAutomationId || npcActionLockRef.current) return;
+    npcActionLockRef.current = true;
     setCheckingNpcAutomationId(selectedNpc.id);
     setNotice(null);
     setError(null);
@@ -820,6 +838,7 @@ export default function AppRelationshipNetwork({
     } catch (checkError) {
       setError(checkError instanceof Error ? checkError.message : "NPC 自动行为检查失败，请稍后重试。");
     } finally {
+      npcActionLockRef.current = false;
       setCheckingNpcAutomationId(null);
     }
   };

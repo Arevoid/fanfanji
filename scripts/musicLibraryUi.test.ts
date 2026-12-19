@@ -25,4 +25,7 @@ assert.match(library, /onOpenImport/);
 assert.match(library, /IndexedDB/);
 assert.doesNotMatch(library, /localStorage/);
 
+assert.match(library, /consecutiveFailures >= 5/, "QR polling stops after repeated failures");
+assert.match(library, /5 \* 60_000/, "QR polling is time-bounded");
+
 console.log("musicLibraryUi tests passed");

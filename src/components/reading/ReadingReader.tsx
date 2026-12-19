@@ -30,7 +30,8 @@ import type { Character, UserSettings } from "../../types";
 import type { CharacterRelationship } from "../../domain/relationship/characterRelationship";
 import { appendReadingDiscussionMessage, createAiReadingComment, createUserReadingComment, listDiscussionMessages, listReadingComments, listReadingDiscussions, startReadingDiscussion } from "../../features/reading/coReading/readingCoReadingContent";
 import { advanceAiReadingToParagraph } from "../../features/reading/coReading/aiReadingBoundary";
-import { getAiReadingState } from "../../core/storage/repositories/readingCoReadingRepository";
+import { getAiReadingState, saveAiReadingState } from "../../core/storage/repositories/readingCoReadingRepository";
+import type { AutonomousCommentFrequency } from "../../domain/reading/coReadingTypes";
 import { requestReadingCompanionResponse } from "../../features/reading/coReading/readingCompanionService";
 import { saveCharacterExperience } from "../../features/characterKnowledge/services/characterExperienceService";
 import { archiveReadingExperience } from "../../features/reading/coReading/readingMemoryArchiveService";
@@ -64,6 +65,10 @@ export default function ReadingReader({ userIdentityId, bookId, room, settings, 
   const selectionSyncTimerRef = useRef<number | null>(null);
   const aiSyncTimerRef = useRef<number | null>(null);
   const aiRequestInFlightRef = useRef(false);
+  // Autonomous paragraph-comment failures back off instead of retrying on
+  // every following paragraph the user scrolls to.
+  const aiCommentFailureRef = useRef<{ failures: number; nextRetryAt: number }>({ failures: 0, nextRetryAt: 0 });
+  const [commentFrequency, setCommentFrequency] = useState<AutonomousCommentFrequency>(() => (room ? getAiReadingState(room)?.autonomousCommentFrequency : undefined) || "moderate");
   const lastAiSyncAnchorRef = useRef<string | null>(null);
   const currentPositionRef = useRef<VisiblePosition | null>(null);
   const modeSwitchPositionRef = useRef<VisiblePosition | null>(null);
@@ -173,6 +178,7 @@ export default function ReadingReader({ userIdentityId, bookId, room, settings, 
       return;
     }
     if (!settings || !character || !relationship || aiRequestInFlightRef.current || lastAiSyncAnchorRef.current === position.paragraph.anchor.id) return;
+    if (Date.now() < aiCommentFailureRef.current.nextRetryAt) return;
     const state = getAiReadingState(room);
     if (!state || state.autonomousCommentFrequency === "off") return;
     const currentIndex = flatParagraphs.findIndex((item) => item.paragraph.anchor.id === position.paragraph.anchor.id);
@@ -184,12 +190,18 @@ export default function ReadingReader({ userIdentityId, bookId, room, settings, 
     aiRequestInFlightRef.current = true;
     void requestReadingCompanionResponse({ room, character, relationship, settings, paragraph: position.paragraph, kind: "comment", autonomous: true, worldBookContext })
       .then((response) => {
+        aiCommentFailureRef.current = { failures: 0, nextRetryAt: 0 };
         if (!response) return;
         const saved = createAiReadingComment({ scope: room, authorName: room.characterSnapshot.name, targetChapterId: position.chapterId, targetParagraphAnchorId: position.paragraph.anchor.id, textSnapshot: position.paragraph.text, body: response.body, isSpoiler: response.isSpoiler });
         saveCharacterExperience({ scope: room, app: "reading", sourceId: saved.id, body: saved.body, experience: response.experience });
         refreshRoomComments();
       })
-      .catch(() => undefined)
+      .catch(() => {
+        const failures = aiCommentFailureRef.current.failures + 1;
+        const backoffMs = Math.min(15 * 60_000, 60_000 * 2 ** (failures - 1));
+        aiCommentFailureRef.current = { failures, nextRetryAt: Date.now() + backoffMs };
+        setToolMessage("好友段评暂时生成失败，已暂停自动段评，稍后会再试；可在阅读设置中关闭自动段评。");
+      })
       .finally(() => { aiRequestInFlightRef.current = false; });
   }, [character, flatParagraphs, refreshRoomComments, relationship, room, settings, worldBookContext]);
 
@@ -925,6 +937,15 @@ export default function ReadingReader({ userIdentityId, bookId, room, settings, 
             ].map(([background, textColor]) => <button key={background} type="button" aria-label={`背景 ${background}`} onClick={() => updatePreferences({ background, textColor })} className="h-10 rounded-xl border-2" style={{ background, borderColor: preferences.background === background ? "var(--text-primary)" : "transparent" }} />)}</div></div>
             <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => updatePreferences({ textAlign: preferences.textAlign === "justify" ? "left" : "justify" })} className="h-10 rounded-xl border border-[var(--border)] text-xs font-bold">{preferences.textAlign === "justify" ? "两端对齐" : "左对齐"}</button><button type="button" onClick={() => updatePreferences({ firstLineIndent: preferences.firstLineIndent ? 0 : 2 })} className="h-10 rounded-xl border border-[var(--border)] text-xs font-bold">首行缩进 {preferences.firstLineIndent ? "开" : "关"}</button></div>
             <div className="mt-3 grid grid-cols-2 gap-2" aria-label="翻页方式"><button type="button" onClick={() => updatePreferences({ pageMode: "scroll" })} className={`h-10 rounded-xl border text-xs font-bold ${preferences.pageMode !== "horizontal" ? "border-[var(--text-primary)] bg-[var(--surface-raised)]" : "border-[var(--border)]"}`}>上下滚动</button><button type="button" onClick={() => updatePreferences({ pageMode: "horizontal" })} className={`h-10 rounded-xl border text-xs font-bold ${preferences.pageMode === "horizontal" ? "border-[var(--text-primary)] bg-[var(--surface-raised)]" : "border-[var(--border)]"}`}>左右翻页</button></div>
+            {room && <div className="mt-5"><p className="text-xs font-bold">好友自动段评</p><div className="mt-2 grid grid-cols-4 gap-2">{([
+              ["off", "关闭"], ["rare", "少"], ["moderate", "适中"], ["active", "频繁"],
+            ] as Array<[AutonomousCommentFrequency, string]>).map(([value, label]) => <button key={value} type="button" aria-pressed={commentFrequency === value} onClick={() => {
+              const state = getAiReadingState(room);
+              if (state && saveAiReadingState({ ...state, autonomousCommentFrequency: value, updatedAt: Date.now() }).success) {
+                setCommentFrequency(value);
+                aiCommentFailureRef.current = { failures: 0, nextRetryAt: 0 };
+              } else setToolMessage("自动段评设置保存失败");
+            }} className={`h-10 rounded-xl border text-xs font-bold ${commentFrequency === value ? "border-[var(--text-primary)] bg-[var(--surface-raised)]" : "border-[var(--border)]"}`}>{label}</button>)}</div></div>}
             <label className="mt-4 flex items-center justify-between rounded-2xl border border-[var(--border)] p-3 text-xs font-bold"><span>引用全局上传字体</span><input type="checkbox" checked={preferences.fontAssetId === GLOBAL_FONT_ASSET_ID} onChange={(event) => updatePreferences({ fontAssetId: event.target.checked ? GLOBAL_FONT_ASSET_ID : undefined })} /></label>
           </div>
         </div>

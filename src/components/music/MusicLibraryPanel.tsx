@@ -179,10 +179,20 @@ export default function MusicLibraryPanel({
     if (!qrSession || qrSession.status === "authorized" || qrSession.status === "expired") return;
     let cancelled = false;
     let timer: number | undefined;
+    // Bound polling: give up after 5 minutes or 5 consecutive query
+    // failures instead of polling forever on a stale QR session.
+    const startedAt = Date.now();
+    let consecutiveFailures = 0;
+    const expire = (message: string) => {
+      setError(message);
+      setQrSession((current) => current && current.key === qrSession.key ? { ...current, status: "expired" } : current);
+    };
     const poll = async () => {
+      if (Date.now() - startedAt > 5 * 60_000) { expire("二维码已过期，请重新生成。"); return; }
       try {
         const next = await checkNeteaseQrSession(qrSession.key);
         if (cancelled) return;
+        consecutiveFailures = 0;
         setQrSession({ ...next, qrUrl: next.qrUrl || qrSession.qrUrl, qrImage: next.qrImage || qrSession.qrImage });
         if (next.status === "authorized") {
           void loadAccount();
@@ -191,6 +201,8 @@ export default function MusicLibraryPanel({
         timer = window.setTimeout(() => void poll(), 2200);
       } catch (nextError) {
         if (cancelled) return;
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= 5) { expire("二维码状态查询多次失败，已停止轮询，请重新生成二维码。"); return; }
         setError(nextError instanceof Error ? nextError.message : "二维码状态查询失败。");
         const retryAfterSeconds = nextError instanceof NeteaseMusicClientError ? nextError.retryAfterSeconds : undefined;
         timer = window.setTimeout(() => void poll(), Math.max(5000, (retryAfterSeconds || 0) * 1000));

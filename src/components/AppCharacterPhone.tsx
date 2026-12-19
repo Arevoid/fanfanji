@@ -371,6 +371,10 @@ const LEGACY_CHARACTER_PHONE_WALLPAPERS = new Set([
 // deadline; this UI boundary protects the generate button from any remaining
 // adapter or browser-fetch edge case.
 const CHARACTER_PHONE_GENERATION_TIMEOUT_MS = 120_000;
+// Failed contact-thread repair cools down per phone instead of retrying a
+// paid call on every unlock while threads are still missing.
+const CONTACT_THREAD_REPAIR_FAILURE_COOLDOWN_MS = 30 * 60_000;
+const contactThreadRepairFailureUntil = new Map<string, number>();
 function characterPhoneGenerationNoChangeNotice(
   reason?: CharacterPhoneGenerationNoChangeReason,
 ): string {
@@ -1300,7 +1304,8 @@ export default function AppCharacterPhone({
       (item) => item.userIdentityId === userIdentityId && item.characterId === selectedCharacter.id,
     );
     const recentConversation = messages
-      .filter((message) => message.characterId === selectedCharacter.id)
+      .filter((message) => message.characterId === selectedCharacter.id
+        && Boolean(relation) && message.relationId === relation!.id)
       .slice(-8)
       .map((message) => `${message.sender}：${message.content}`);
     const scopedWorldBook = worldBookEntries
@@ -1983,6 +1988,7 @@ export default function AppCharacterPhone({
     const basePhone = options.phone || currentPhone;
     if (!basePhone) return;
     if (isInitialGeneration && (!basePhone.initialContentPending || basePhone.initialContentGeneratedAt || initialGenerationPhoneIdRef.current === basePhone.id)) return;
+    if (isContactThreadRepair && Date.now() < (contactThreadRepairFailureUntil.get(basePhone.id) || 0)) return;
     if (isInitialGeneration) initialGenerationPhoneIdRef.current = basePhone.id;
     const now = Date.now();
     const requestedApps = options.selectedApps
@@ -2077,14 +2083,22 @@ export default function AppCharacterPhone({
       const completionNotice = advancedResult.status === "generated"
         ? isInitialGeneration ? "角色手机已完成首次生活初始化" : isContactThreadRepair ? "已补全联系人聊天记录" : "角色手机已生成新的生活痕迹"
         : characterPhoneGenerationNoChangeNotice(advancedResult.reason);
+      if (isContactThreadRepair) {
+        if (advancedResult.status === "generated") contactThreadRepairFailureUntil.delete(basePhone.id);
+        else contactThreadRepairFailureUntil.set(basePhone.id, Date.now() + CONTACT_THREAD_REPAIR_FAILURE_COOLDOWN_MS);
+      }
       setPhoneNotice(skippedCooldownLabels.length > 0
         ? `${completionNotice}；已跳过冷却中的应用：${skippedCooldownLabels.join("、")}`
         : completionNotice);
     } catch (error) {
+      if (isContactThreadRepair) contactThreadRepairFailureUntil.set(basePhone.id, Date.now() + CONTACT_THREAD_REPAIR_FAILURE_COOLDOWN_MS);
       if (timedOut && mountedRef.current && generationRequestRef.current === requestId) {
         // Invalidate a late provider response so it cannot overwrite a retry.
         generationRequestRef.current += 1;
         setPhoneNotice("角色手机生成超时，请检查模型状态后重试");
+      } else if (isContactThreadRepair) {
+        contactThreadRepairFailureUntil.set(basePhone.id, Date.now() + CONTACT_THREAD_REPAIR_FAILURE_COOLDOWN_MS);
+        if (mountedRef.current) setPhoneNotice("联系人聊天记录补全失败，稍后解锁时会再试");
       } else if (!timedOut) {
         throw error;
       }
@@ -2176,11 +2190,14 @@ export default function AppCharacterPhone({
       .map((entry) => `${entry.title}:${entry.content}`);
     const recentRoleContext = [
       ...messages
-        .filter((message) => message.characterId === selectedCharacter.id)
+        .filter((message) => message.characterId === selectedCharacter.id
+          && Boolean(relation) && message.relationId === relation!.id)
         .slice(-8)
         .map((message) => `${message.sender}:${message.content}`),
       ...moments
-        .filter((moment) => moment.characterId === selectedCharacter.id)
+        .filter((moment) => moment.characterId === selectedCharacter.id
+          && (moment.ownerIdentityId === userIdentityId
+            || (Boolean(relation) && moment.relationId === relation!.id)))
         .slice(-4)
         .map((moment) => `${moment.authorName}:${moment.content}`),
     ];
@@ -2616,7 +2633,8 @@ export default function AppCharacterPhone({
       (item) => item.userIdentityId === userIdentityId && item.characterId === selectedCharacter.id,
     );
     const recentConversation = messages
-      .filter((message) => message.characterId === selectedCharacter.id)
+      .filter((message) => message.characterId === selectedCharacter.id
+        && Boolean(relation) && message.relationId === relation!.id)
       .slice(-8)
       .map((message) => `${message.sender}：${message.content}`);
     const scopedWorldBook = worldBookEntries

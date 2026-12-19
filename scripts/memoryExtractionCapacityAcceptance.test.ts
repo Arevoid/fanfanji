@@ -12,6 +12,13 @@ const full=await MemoryService.extractMemories(context,async params=>{calls++;re
 assert.equal(full.apiError,undefined);assert.equal(calls,3);assert.equal(full.acceptedClaims.length,30);assert.ok(full.acceptedClaims.some(c=>c.source.messageIds?.includes("m-29")),"tail source reaches the accepted result after capacity split");
 let singleCalls=0;const single=await MemoryService.extractMemories({...context,recentMessages:[messages[0]]},async()=>{singleCalls++;return {candidates:Array.from({length:24},()=>payload(messages[0].id,messages[0].content))};});
 assert.equal(single.apiError,MEMORY_EXTRACTION_CAPACITY_ERROR);assert.equal(singleCalls,1);assert.equal(single.acceptedClaims.length,0,"single saturated source is pending, never reported empty-success");
+// Private-chat single-pass must split on capacity instead of failing the
+// whole batch when the model returns exactly the 24-candidate cap.
+let chatSingleCalls=0;
+const chatSingle=await MemoryService.extractMemories({...context,singlePass:true},async params=>{chatSingleCalls++;return {candidates:params.history.slice(0,24).map(item=>payload(item.id,item.text))};});
+assert.equal(chatSingle.apiError,undefined,"single-pass chat capacity saturation splits");
+assert.equal(chatSingleCalls,3);
+assert.equal(chatSingle.acceptedClaims.length,30);
 const events=messages.slice(0,13).map((message,i)=>({...message,content:`我们约好明天参观第${i}号展览。`}));const batches:number[]=[];
 const eventApi:MemoryExtractionApi=async params=>{if(params.semanticReview){batches.push(params.semanticReview.length);return {semanticReviews:params.semanticReview.map(proposal=>({...proposal,sameEntity:true,sameAttribute:true,supported:true,confidence:.99,previousQuote:proposal.previousText,currentQuote:proposal.currentText,reason:"逐字确认同一新约定"}))};}return {candidates:events.map((message,i)=>({...payload(message.id,message.content),kind:"plan",temporalStatus:"future",event:{activity:`参观第${i}号展览`,state:"confirmed",matchConfidence:.99,matchReason:"明确约好"}}))};};
 const reviewed=await MemoryService.extractMemories({...context,recentMessages:events},eventApi);assert.equal(reviewed.apiError,undefined);assert.deepEqual(batches,[12,1]);assert.equal(reviewed.acceptedClaims.length,13);assert.equal(reviewed.acceptedClaims[12].event?.state,"confirmed","13th transition is reviewed, not silently left behind first 12");

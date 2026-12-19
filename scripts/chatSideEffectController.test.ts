@@ -172,6 +172,28 @@ cooldownController.afterReplySuccess(cooldownInput);
 assert.equal(cooldownScheduled.length, 1, "自动归档失败后应进入冷却，不能每条消息重试");
 assert.equal(cooldownCalls, 1);
 
+// enableAutoSummary === false must really disable automatic extraction.
+const disabledScheduled: Array<() => void | Promise<void>> = [];
+let disabledCalls = 0;
+const disabledRelationship = { id: "relation-disabled", lastImmediateSummaryMsgId: undefined } as CharacterRelationship;
+const disabledController = createChatSideEffectController({
+  offlineStories: [],
+  extractMemories: async () => { disabledCalls += 1; return 0; },
+  onSaveRelationships: () => undefined,
+  onSaveCharacter: () => undefined,
+  schedule: (task) => { disabledScheduled.push(task); },
+  now: () => 300,
+});
+disabledController.afterReplySuccess({
+  ...duplicateInput,
+  userMsg: { ...userMessage, content: "请记住这件事" },
+  activeCharacter: { ...character, id: "character-disabled", enableAutoSummary: false } as Character,
+  activeRelationship: disabledRelationship,
+  relationships: [disabledRelationship],
+});
+assert.equal(disabledScheduled.length, 0, "关闭自动总结后不应排队自动归档（含请记住触发）");
+assert.equal(disabledCalls, 0);
+
 assert.deepEqual(markChatInitiated([], "chat-1"), ["chat-1"]);
 assert.deepEqual(markChatInitiated(["chat-1"], "chat-1"), ["chat-1"]);
 assert.deepEqual(markChatRead({}, "chat-1", 10), { "chat-1": 10 });

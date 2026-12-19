@@ -137,8 +137,10 @@ export function useChatRegenerationAction(context: Record<string, any>) {
         userMessageAt: lastUserMsg.timestamp,
         enableTimeAwareness: turnSettings.enableTimeAwareness,
         contextLimit: limit,
-        historyCharacterLimit: Number.MAX_SAFE_INTEGER,
-        historicalReferenceCharacterLimit: Number.MAX_SAFE_INTEGER,
+        // Same prompt budgets as a normal send (AppChat direct reply);
+        // regeneration must not replay unbounded history.
+        historyCharacterLimit: 16_000,
+        historicalReferenceCharacterLimit: 6_000,
         characterName: activeCharacter.name,
         userName: promptUserName,
         requestTime,
@@ -346,7 +348,7 @@ Please read the feedback carefully and rewrite your response to perfectly match 
           const allStickers = stickerGroups.flatMap((group) => group.stickers);
           if (allStickers.length === 0) return undefined;
           const stickerList = allStickers.map((sticker) =>
-            "- " + sticker.name + "｜语义：" + (sticker.semanticDescription || ("按名称“" + sticker.name + "”谨慎理解"))
+            "- " + sticker.name + "｜语义：" + (sticker.semanticDescription?.slice(0, 120) || ("按名称“" + sticker.name + "”谨慎理解"))
             + "｜发送格式：[表情]|" + sticker.name + "|sticker://" + sticker.id,
           ).join("\n");
           return buildStickerResponsePrompt(stickerList, /^\[表情\]\|/.test(lastUserMsg.content));

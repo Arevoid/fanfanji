@@ -161,39 +161,52 @@ export function useChatSaveSettings(options: UseChatSaveSettingsOptions) {
     });
     if (persisted === false) return false;
 
-    // Automatically translate existing non-Chinese messages in current chat
+    // Automatically translate existing non-Chinese messages in current chat.
+    // Enabling the toggle must not fan out one request per historical
+    // message in parallel: only the most recent batch is translated, with a
+    // small concurrency cap. Older messages can still be translated on
+    // demand from their own message menu.
     if (isEnablingAutoTranslate && onUpdateMessage) {
-      const currentChatMessages = messages.filter(
+      const MAX_BATCH_AUTO_TRANSLATE_MESSAGES = 50;
+      const AUTO_TRANSLATE_CONCURRENCY = 3;
+      const translatable = messages.filter(
         (m) => (activeRelationship ? m.relationId === activeRelationship.id : m.characterId === activeCharacter.id)
           && m.sender === "character" && !m.isNarration && !m.translation
-      );
-
-      currentChatMessages.forEach((msg) => {
+      ).flatMap((msg) => {
         // Call records already persist per-line translations inside their
         // encoded transcript. Do not send the record wrapper/JSON to the
         // translator as if it were user-visible prose.
-        if (isCallRecordMarkup(msg.content)) return;
+        if (isCallRecordMarkup(msg.content)) return [];
         const sourceText = isVoiceMessageContent(msg.content, msg.isVoiceMessage === true, Boolean(msg.audioUrl))
           ? getVoiceMessagePreview(msg.content, msg.audioDuration).transcript
           : msg.content;
-        if (containsNonChineseText(sourceText)) {
-          apiTranslate({
-            text: sanitizeCharacterActionText(sourceText),
-            apiKey: resolvedApi.apiKey || "",
-            model: resolvedApi.selectedModel,
-            apiEndpoint: resolvedApi.apiEndpoint,
-          })
-            .then((res) => {
-              const translatedText = sanitizeCharacterActionText(res?.text || "");
-              if (translatedText && translatedText !== sourceText) {
-                onUpdateMessage(msg.id, { translation: translatedText }, msg);
-              }
-            })
-            .catch((err) => {
-              console.error("Batch auto-translation error:", err);
+        return containsNonChineseText(sourceText) ? [{ msg, sourceText }] : [];
+      }).slice(-MAX_BATCH_AUTO_TRANSLATE_MESSAGES);
+
+      let nextIndex = 0;
+      const runWorker = async (): Promise<void> => {
+        while (nextIndex < translatable.length) {
+          const { msg, sourceText } = translatable[nextIndex];
+          nextIndex += 1;
+          try {
+            const res = await apiTranslate({
+              text: sanitizeCharacterActionText(sourceText),
+              apiKey: resolvedApi.apiKey || "",
+              model: resolvedApi.selectedModel,
+              apiEndpoint: resolvedApi.apiEndpoint,
             });
+            const translatedText = sanitizeCharacterActionText(res?.text || "");
+            if (translatedText && translatedText !== sourceText) {
+              onUpdateMessage(msg.id, { translation: translatedText }, msg);
+            }
+          } catch (err) {
+            console.error("Batch auto-translation error:", err);
+          }
         }
-      });
+      };
+      void Promise.all(
+        Array.from({ length: Math.min(AUTO_TRANSLATE_CONCURRENCY, translatable.length) }, () => runWorker()),
+      );
     }
 
     setIsEditingRemark(false);

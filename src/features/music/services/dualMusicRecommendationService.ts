@@ -74,6 +74,9 @@ export async function recommendDualMusicTrack(input: {
     .slice(-16);
   const validIds = new Set(input.tracks.map((track) => track.id));
   const canUseAi = Boolean(input.requestAi && input.settings.apiKey?.trim() && input.settings.selectedModel?.trim());
+  // Bound what enters the prompt: a large local library must not be dumped
+  // wholesale into the query and candidate list on every recommendation.
+  const candidateTracks = input.tracks.slice(0, 120);
 
   if (canUseAi) {
     try {
@@ -81,7 +84,7 @@ export async function recommendDualMusicTrack(input: {
         surface: "music", relation: input.relationship, characterId: input.character.id,
         userIdentityId: input.relationship.userIdentityId, settings: input.settings,
         audience: "relation_private",
-        query: `音乐 喜欢的歌曲 听歌习惯 ${relationMessages.slice(-4).map(message => message.content).join("\n")}\n${input.tracks.map(track => `${track.title} ${track.artist}`).join("\n")}`,
+        query: `音乐 喜欢的歌曲 听歌习惯 ${relationMessages.slice(-4).map(message => message.content.slice(0, 300)).join("\n")}\n${candidateTracks.slice(0, 30).map(track => `${track.title.slice(0, 80)} ${track.artist.slice(0, 80)}`).join("\n")}`,
         alreadyPromptedTexts: relationMessages.map(message => message.content),
       });
       const response = await input.requestAi!({
@@ -94,13 +97,13 @@ Never invent a track, id, URL, artist or title.
 
 Character:
 ${input.character.name}
-Personality: ${input.character.personality || ""}
-Background: ${input.character.backstory || ""}
+Personality: ${(input.character.personality || "").slice(0, 1600)}
+Background: ${(input.character.backstory || "").slice(0, 2400)}
 Relationship: ${input.relationship.relationship}
 Do not infer shared scenes or private facts that are not present in the scoped context below.
 
 Recent direct-chat context:
-${relationMessages.map((message) => `${message.sender}: ${serializeMessageContentForPrompt(message, { mode: "history", characterName: input.character.name })}`).join("\n")}
+${relationMessages.map((message) => `${message.sender}: ${serializeMessageContentForPrompt(message, { mode: "history", characterName: input.character.name }).slice(0, 500)}`).join("\n")}
 
 Relevant relation memories:
 ${memoryContext}
@@ -110,7 +113,7 @@ Current/recent track ids:
 ${[input.currentState?.currentTrackId, ...(input.currentState?.recentTrackIds || [])].filter(Boolean).join(", ")}
 
 Candidate library:
-${input.tracks.map((track) => `- id=${track.id}; title=${track.title}; artist=${track.artist}`).join("\n")}`,
+${candidateTracks.map((track) => `- id=${track.id}; title=${track.title.slice(0, 80)}; artist=${track.artist.slice(0, 80)}`).join("\n")}`,
         apiKey: input.settings.apiKey,
         model: input.settings.selectedModel,
         apiEndpoint: input.settings.apiEndpoint,
