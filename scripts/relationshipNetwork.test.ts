@@ -144,4 +144,32 @@ assert.equal(listRelationshipNetworkNpcsForIdentity("identity-a").length, 1);
 assert.equal(removeRelationshipNetworkNpc("identity-a", npcA.id).success, true);
 assert.deepEqual(listRelationshipNetworkNpcsForIdentity("identity-a"), []);
 
+// Legacy stored NPCs carrying the removed automatic-Moment fields must still
+// load (never filtered out), with those fields stripped on load and on upsert.
+storage.setItem("phone_relationship_network_npcs_v1", JSON.stringify([{
+  id: "npc-legacy",
+  ownerIdentityId: "identity-a",
+  name: "旧 NPC",
+  summary: "存量数据",
+  momentApprovalMode: "confirm",
+  momentAutoMode: "scheduled_and_event",
+  momentAutoFrequency: "high",
+  createdAt: 10,
+  updatedAt: 10,
+}]));
+const legacyNpcs = listRelationshipNetworkNpcsForIdentity("identity-a");
+assert.deepEqual(legacyNpcs.map((npc) => npc.id), ["npc-legacy"], "legacy NPC with removed fields must not disappear");
+assert.equal(legacyNpcs[0]?.momentApprovalMode, "confirm", "moment approval mode is retained");
+assert.equal("momentAutoMode" in legacyNpcs[0], false, "momentAutoMode is stripped on load");
+assert.equal("momentAutoFrequency" in legacyNpcs[0], false, "momentAutoFrequency is stripped on load");
+assert.equal(upsertRelationshipNetworkNpc({
+  ...legacyNpcs[0],
+  momentAutoMode: "scheduled_and_event",
+  momentAutoFrequency: "high",
+} as typeof legacyNpcs[0]).success, true);
+const persistedLegacy = storage.getItem("phone_relationship_network_npcs_v1") || "";
+assert.equal(persistedLegacy.includes("momentAutoMode"), false, "upsert defensively strips momentAutoMode");
+assert.equal(persistedLegacy.includes("momentAutoFrequency"), false, "upsert defensively strips momentAutoFrequency");
+assert.equal(listRelationshipNetworkNpcsForIdentity("identity-a").length, 1);
+
 console.log("relationship network repository tests passed");

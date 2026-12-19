@@ -724,12 +724,6 @@ export interface MusicTrack {
   coverUrl?: string;
 }
 
-export interface MusicPlaylist {
-  id: string;
-  name: string;
-  tracks: string[]; // Track IDs
-}
-
 export type WorldBookScope =
   | { kind: "global" }
   | { kind: "character"; characterId: string }

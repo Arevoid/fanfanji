@@ -32,6 +32,23 @@ assert.equal(valid.structuredOutputTelemetry.jsonParseStage, "json");
 assert.equal(valid.structuredOutputTelemetry.jsonParseSucceeded, true);
 assert.equal(valid.structuredOutputTelemetry.failureReasonCode, "none");
 assert.equal(valid.structuredOutputTelemetry.finalCandidateCount, 1);
+// The V2 classification counters are retired but retained in the telemetry
+// shape (pinned to 0) for mixed client/server DTO compatibility, even when
+// a slim plan-lifecycle signal is present and parses.
+const planSignal = parse(JSON.stringify({
+  statement: "用户计划周末去爬山",
+  kind: "plan",
+  subject: "user",
+  temporalStatus: "future",
+  sourceMessageIds: ["m1"],
+  evidenceQuote: "周末去爬山",
+  v2: { schemaVersion: 2, kind: "plan", planLifecycle: "cancelled" },
+}));
+assert.equal(planSignal.parsed.structuredCandidatesV2.length, 1);
+assert.equal(planSignal.parsed.structuredCandidatesV2[0]?.planLifecycle, "cancelled");
+assert.equal(planSignal.structuredOutputTelemetry.v2CandidateRawCount, 0);
+assert.equal(planSignal.structuredOutputTelemetry.v2CandidateAcceptedCount, 0);
+assert.equal(planSignal.structuredOutputTelemetry.v2CandidateRejectedCount, 0);
 
 const fenced = parse(`\n\`\`\`json\n${JSON.stringify(candidate)}\n\`\`\``);
 assert.equal(fenced.structuredOutputTelemetry.wrapperKind, "json_fence");

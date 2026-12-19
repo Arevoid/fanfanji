@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { MusicTrack, MusicPlaylist, MusicPlaybackHistoryItem } from "../types";
+import { MusicTrack, MusicPlaybackHistoryItem } from "../types";
 import { audioDb } from "../utils/audioDb";
 import MusicLibraryPanel from "./music/MusicLibraryPanel";
 import {
@@ -31,11 +31,8 @@ import type { NeteaseMusicQuality } from "../features/music/neteaseTypes";
 
 interface AppMusicProps {
   tracks: MusicTrack[];
-  playlists: MusicPlaylist[];
   onAddTrack: (track: MusicTrack) => void;
   onDeleteTrack: (id: string) => void;
-  onAddPlaylist: (playlist: MusicPlaylist) => void;
-  onDeletePlaylist: (id: string) => void;
   onClose: () => void;
   currentTrack: MusicTrack | null;
   queueTracks?: MusicTrack[];

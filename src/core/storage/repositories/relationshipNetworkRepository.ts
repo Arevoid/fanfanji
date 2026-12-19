@@ -74,8 +74,6 @@ function isNpc(value: unknown): value is RelationshipNetworkNpc {
     && (value.tags === undefined || (Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === "string")))
     && (value.linkedCharacterId === undefined || typeof value.linkedCharacterId === "string")
     && (value.momentApprovalMode === undefined || value.momentApprovalMode === "automatic" || value.momentApprovalMode === "confirm")
-    && (value.momentAutoMode === undefined || value.momentAutoMode === "manual" || value.momentAutoMode === "scheduled" || value.momentAutoMode === "event" || value.momentAutoMode === "scheduled_and_event")
-    && (value.momentAutoFrequency === undefined || value.momentAutoFrequency === "low" || value.momentAutoFrequency === "normal" || value.momentAutoFrequency === "high")
     && typeof value.createdAt === "number"
     && typeof value.updatedAt === "number";
 }
@@ -102,9 +100,21 @@ export const upsertRelationshipNetworkMap = (map: RelationshipNetworkMap): Stora
   return saveRelationshipNetworkMaps(next);
 };
 
+/**
+ * Legacy NPCs may still carry the removed automatic-Moment fields
+ * (momentAutoMode / momentAutoFrequency). Strip them on load instead of
+ * rejecting the record, so stored NPCs never disappear; the next save
+ * persists the cleaned shape.
+ */
+function normalizeNpc(npc: RelationshipNetworkNpc): RelationshipNetworkNpc {
+  const { momentAutoMode: _momentAutoMode, momentAutoFrequency: _momentAutoFrequency, ...rest } =
+    npc as RelationshipNetworkNpc & { momentAutoMode?: unknown; momentAutoFrequency?: unknown };
+  return rest;
+}
+
 export const loadRelationshipNetworkNpcs = (): StorageResult<RelationshipNetworkNpc[]> => {
   const loaded = readArray<unknown>(storageKeys.relationshipNetworkNpcs, []);
-  return { ...loaded, value: loaded.value.filter(isNpc) };
+  return { ...loaded, value: loaded.value.filter(isNpc).map(normalizeNpc) };
 };
 
 export const listRelationshipNetworkNpcsForIdentity = (ownerIdentityId: string): RelationshipNetworkNpc[] =>
@@ -115,7 +125,8 @@ export const listRelationshipNetworkNpcsForIdentity = (ownerIdentityId: string):
 const saveRelationshipNetworkNpcs = (npcs: RelationshipNetworkNpc[]): StorageWriteResult =>
   writeArray(storageKeys.relationshipNetworkNpcs, npcs);
 
-export const upsertRelationshipNetworkNpc = (npc: RelationshipNetworkNpc): StorageWriteResult => {
+export const upsertRelationshipNetworkNpc = (rawNpc: RelationshipNetworkNpc): StorageWriteResult => {
+  const npc = normalizeNpc(rawNpc);
   const current = loadRelationshipNetworkNpcs().value;
   const conflict = current.find((item) => item.id === npc.id && item.ownerIdentityId !== npc.ownerIdentityId);
   if (conflict) return { success: false, error: "scope" };

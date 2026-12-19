@@ -4,7 +4,6 @@ import './index.css';
 import { ThemeProvider } from './features/theme/ThemeProvider.tsx';
 import { isDevLoopbackOrigin } from './core/runtime/devOrigin.ts';
 import { installDevRuntimeProbe } from './core/runtime/devDiagnostics.ts';
-import { initializeMemoryAdmissionV2Promotion } from './features/chat/services/directChatMemoryAdmissionPromotion.ts';
 import { recoverMemoryStoreTransaction, initializeMemoryContentStorage, flushMemoryContentStorage, getMemoryContentStorageStatus } from './core/storage/memoryStoreTransaction.ts';
 import { initializeMemoryWriterCoordination, getMemoryWriterState, subscribeMemoryWriterState, releaseMemoryWriterForReload } from './core/storage/memoryWriterCoordination.ts';
 import { recoverSourceMessageMutation } from './features/characterKnowledge/services/sourceMessageMutationService.ts';
@@ -23,7 +22,6 @@ async function mountApplication() {
 applicationRoot.render(<div role="status" aria-label="准备米饭机" className="startup-desktop-placeholder"><div className="startup-desktop-card"/><div className="startup-desktop-icons">{Array.from({length:12},(_,index)=><span key={index}/>)}</div></div>);
 const memoryWriter = await initializeMemoryWriterCoordination();
 const memoryRecovery = await initializeMemoryContentStorage(memoryWriter === 'writer');
-if (memoryWriter === 'writer' && memoryRecovery.success) initializeMemoryAdmissionV2Promotion();
 if (memoryWriter === 'writer' && memoryRecovery.success) Object.assign(memoryRecovery, recoverMemoryStoreTransaction());
 if(memoryWriter === 'writer' && memoryRecovery.success && !await recoverSourceMessageMutation()) memoryRecovery.success=false;
 if (memoryRecovery.success) Object.assign(memoryRecovery, await flushMemoryContentStorage());

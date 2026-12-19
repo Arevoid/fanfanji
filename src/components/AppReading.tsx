@@ -90,11 +90,8 @@ import {
 import {
   getReadingBookBible,
   listReadingAnalysisEntities,
-  listReadingAnalysisTasks,
 } from "../core/storage/repositories/readingAnalysisRepository";
 import {
-  createReadingAnalysisTask,
-  startReadingAnalysisTask,
   saveBookBible,
   ReadingAnalysisError,
 } from "../features/reading/analysis/readingAnalysis";
@@ -372,13 +369,6 @@ export default function AppReading({
   const selectedProgress = selectedBook
     ? progress.find((item) => item.bookId === selectedBook.id)
     : null;
-  const selectedAnalysisTasks = useMemo(
-    () =>
-      selectedBook
-        ? listReadingAnalysisTasks({ userIdentityId, bookId: selectedBook.id })
-        : [],
-    [analysisRefreshToken, selectedBook, userIdentityId],
-  );
   const selectedBookBible = useMemo(
     () =>
       selectedBook
@@ -844,53 +834,6 @@ export default function AppReading({
       setNotice({ tone: "success", text: "书籍资料已保存。" });
     } catch (error) {
       showError(error, "书籍资料保存失败");
-    }
-  };
-
-  const handleStartBookAnalysis = () => {
-    if (!selectedBook || selectedChapters.length === 0) return;
-    try {
-      const scope = { userIdentityId, bookId: selectedBook.id };
-      const task = createReadingAnalysisTask({
-        scope,
-        type: "chapter_summary",
-        inputVersion: selectedBook.contentHash,
-        chapterIds: selectedChapters.map((chapter) => chapter.id),
-      });
-      startReadingAnalysisTask(scope, task.id);
-      setAnalysisRefreshToken((value) => value + 1);
-      setNotice({
-        tone: "success",
-        text: "已创建章节分析任务。后续会按检查点处理，不会把整本小说一次发送给 API。",
-      });
-    } catch (error) {
-      setNotice({
-        tone: "error",
-        text:
-          error instanceof ReadingAnalysisError
-            ? error.message
-            : "分析任务创建失败",
-      });
-    }
-  };
-
-  const handleRetryAnalysis = (taskId: string) => {
-    try {
-      if (!selectedBook) return;
-      startReadingAnalysisTask(
-        { userIdentityId, bookId: selectedBook.id },
-        taskId,
-      );
-      setAnalysisRefreshToken((value) => value + 1);
-      setNotice({ tone: "success", text: "已从最近检查点重新开始分析任务。" });
-    } catch (error) {
-      setNotice({
-        tone: "error",
-        text:
-          error instanceof ReadingAnalysisError
-            ? error.message
-            : "分析任务重试失败",
-      });
     }
   };
 
@@ -1615,96 +1558,6 @@ export default function AppReading({
                   <span aria-hidden="true">👥</span>邀请一位 AI 好友共读
                 </button>
               )}
-
-            <section
-              aria-label="novel-analysis"
-              className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-bold">小说分析</h2>
-                  <p className="mt-1 text-[10px] text-[var(--text-muted)]">
-                    按章节处理 · 可恢复 · 不发送整本正文
-                  </p>
-                </div>
-                <span className="rounded-full bg-[var(--surface-raised)] px-2.5 py-1 text-[10px] text-[var(--text-muted)]">
-                  本地任务
-                </span>
-              </div>
-              {selectedAnalysisTasks.length > 0 ? (
-                selectedAnalysisTasks.slice(0, 2).map((task) => {
-                  const percent = task.chapterIds.length
-                    ? Math.round(
-                        (task.completedChapterIds.length /
-                          task.chapterIds.length) *
-                          100,
-                      )
-                    : 0;
-                  return (
-                    <div
-                      key={task.id}
-                      className="mt-3 rounded-2xl bg-[var(--surface-raised)] p-3"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span>
-                          {task.status === "completed"
-                            ? "分析完成"
-                            : task.status === "failed"
-                              ? "分析失败"
-                              : task.status === "running"
-                                ? "分析中"
-                                : "等待分析"}
-                        </span>
-                        <span className="text-[var(--text-muted)]">
-                          {percent}% · {task.completedChapterIds.length}/
-                          {task.chapterIds.length} 章
-                        </span>
-                      </div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/10">
-                        <div
-                          className="h-full rounded-full bg-[var(--button-primary-bg)] transition-all"
-                          style={{ width: `${percent}%` }}
-                        />
-                      </div>
-                      {task.status === "failed" && (
-                        <>
-                          <p className="mt-2 text-[10px] leading-4 text-rose-300">
-                            {task.lastError || "任务中断，可从检查点重试"}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => handleRetryAnalysis(task.id)}
-                            className="mt-2 h-9 w-full rounded-xl border border-[var(--border)] text-xs font-bold"
-                          >
-                            从检查点重试
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  );
-                })
-              ) : (
-                <p className="mt-3 text-xs leading-5 text-[var(--text-secondary)]">
-                  尚未分析人物、地点、势力和事件。开始后会逐章生成摘要，并保留失败检查点。
-                </p>
-              )}
-              {selectedAnalysisTasks.every(
-                (task) => task.status !== "running" && task.status !== "queued",
-              ) &&
-                selectedChapters.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleStartBookAnalysis}
-                    className="mt-3 h-10 w-full rounded-2xl bg-[var(--button-primary-bg)] text-xs font-bold text-[var(--button-primary-text)]"
-                  >
-                    {selectedAnalysisTasks.some(
-                      (task) => task.status === "completed",
-                    )
-                      ? "重新分析当前版本"
-                      : "开始小说分析"}
-                  </button>
-                )}
-            </section>
 
             <section
               aria-label="Book Bible"

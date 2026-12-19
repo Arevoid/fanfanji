@@ -1,19 +1,4 @@
-import type { ReadingAnalysisEntityKind, ReadingAnalysisScope } from "../../../domain/reading/analysisTypes";
-
-interface ReadingChapterAnalysisPromptInput {
-  scope: ReadingAnalysisScope;
-  chapterId: string;
-  chapterTitle: string;
-  chapterText: string;
-  previousSummary?: string;
-  nextSummary?: string;
-}
-
-interface ReadingChapterAnalysisPrompt {
-  system: string;
-  user: string;
-  chapterTextLength: number;
-}
+import type { ReadingAnalysisEntityKind } from "../../../domain/reading/analysisTypes";
 
 interface ReadingAnalysisEntityDraft {
   kind: ReadingAnalysisEntityKind;
@@ -42,26 +27,6 @@ const trim = (value: unknown, max: number): string => typeof value === "string" 
 const list = (value: unknown, max: number, itemMax: number): string[] => Array.isArray(value) ? value.filter((item): item is string => Boolean(typeof item === "string" && item.trim())).map((item) => item.trim().slice(0, itemMax)).slice(0, max) : [];
 const entityKinds: ReadingAnalysisEntityKind[] = ["character", "location", "faction", "event"];
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value));
-
-/** Builds a chapter-only prompt. Scope IDs are intentionally not serialized. */
-export function buildReadingChapterAnalysisPrompt(input: ReadingChapterAnalysisPromptInput): ReadingChapterAnalysisPrompt {
-  const chapterText = trim(input.chapterText, 16000);
-  if (!chapterText) throw new Error("章节正文不能为空");
-  const previous = trim(input.previousSummary, 2000);
-  const next = trim(input.nextSummary, 2000);
-  return {
-    system: "你负责分析一本小说的单个章节。只根据当前章节和明确提供的摘要工作，不得补写未提供的后续剧情，不得把推测当成事实。输出必须是 JSON，不要输出 Markdown。",
-    user: [
-      `章节：${trim(input.chapterTitle, 500)}`,
-      "当前章节正文：",
-      chapterText,
-      previous ? `前一章节摘要（仅作有限上下文）：\n${previous}` : "",
-      next ? `后一章节摘要（仅作有限上下文）：\n${next}` : "",
-      "请提取章节摘要、关键要点，以及本章明确出现的人物/地点/势力/事件。置信度使用 0 到 1。",
-    ].filter(Boolean).join("\n\n"),
-    chapterTextLength: chapterText.length,
-  };
-}
 
 function parseEntity(raw: unknown): ReadingAnalysisEntityDraft {
   if (!isRecord(raw) || !entityKinds.includes(raw.kind as ReadingAnalysisEntityKind)) throw new Error("实体 kind 无效");

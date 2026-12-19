@@ -8,7 +8,23 @@ const sameScope = (left: ReadingAnalysisScope, right: ReadingAnalysisScope): boo
 
 export function loadReadingAnalysisStore(): StorageResult<ReadingAnalysisStore> {
   const loaded = readJson<unknown>(storageKeys.readingAnalysisStore, createEmptyReadingAnalysisStore());
-  return { ...loaded, value: normalizeReadingAnalysisStore(loaded.value) };
+  const store = normalizeReadingAnalysisStore(loaded.value);
+  // One-time retirement: the novel-analysis UI that created chapter_summary
+  // tasks is gone and nothing resumes them, so any stored queued/running one
+  // is cancelled on first load and persisted. Other task types (e.g. the
+  // live book_bible story preparation) are untouched.
+  if (!store.tasks.some((task) => task.type === "chapter_summary" && (task.status === "queued" || task.status === "running"))) {
+    return { ...loaded, value: store };
+  }
+  const migrated: ReadingAnalysisStore = {
+    ...store,
+    tasks: store.tasks.map((task) =>
+      task.type === "chapter_summary" && (task.status === "queued" || task.status === "running")
+        ? { ...task, status: "cancelled" as const, lastError: task.lastError || "小说分析入口已移除，任务已取消", updatedAt: Date.now() }
+        : task),
+  };
+  saveReadingAnalysisStore(migrated);
+  return { ...loaded, value: migrated };
 }
 
 export function saveReadingAnalysisStore(store: ReadingAnalysisStore): StorageWriteResult {

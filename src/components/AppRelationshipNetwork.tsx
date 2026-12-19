@@ -38,7 +38,6 @@ import {
   removeRelationshipNetworkInteractionRecordsForEntity,
   removeRelationshipNetworkInteractionRecordsForSocialLink,
 } from "../core/storage/repositories/relationshipNetworkInteractionRepository";
-import { removeRelationshipNetworkNpcAutomationState } from "../core/storage/repositories/relationshipNetworkNpcAutomationRepository";
 import { listRelationshipNetworkPendingMomentsForIdentity, removeRelationshipNetworkPendingMoment } from "../core/storage/repositories/relationshipNetworkPendingMomentRepository";
 import {
   listRelationshipNetworkMapsForIdentity,
@@ -58,8 +57,6 @@ import type {
   RelationshipNetworkMomentCommentFrequency,
   RelationshipNetworkInteractionApprovalMode,
   RelationshipNetworkNpcMomentApprovalMode,
-  RelationshipNetworkNpcMomentAutoFrequency,
-  RelationshipNetworkNpcMomentAutoMode,
 } from "../domain/relationshipNetwork/relationshipNetworkTypes";
 import type { Character, UserIdentity, UserSettings, WorldBookEntry } from "../types";
 import { getRootIdentityId, type CharacterRelationship } from "../domain/relationship/characterRelationship";
@@ -81,7 +78,6 @@ interface AppRelationshipNetworkProps {
   onOpenChat?: (characterId: string, relationId: string) => void;
   onLinkNpcToChat?: (npc: RelationshipNetworkNpc) => Promise<{ characterId: string; relationId: string } | null>;
   onGenerateNpcMoment?: (npc: RelationshipNetworkNpc) => Promise<{ success: boolean; message: string }>;
-  onCheckNpcAutomation?: (npc: RelationshipNetworkNpc) => Promise<{ success: boolean; message: string }>;
   onClose: () => void;
 }
 
@@ -138,25 +134,6 @@ function interactionActionLabel(action: "comment" | "like" | "reply"): string {
   if (action === "like") return "点赞";
   if (action === "reply") return "回复";
   return "评论";
-}
-
-function npcAutoModeLabel(mode?: RelationshipNetworkNpcMomentAutoMode): string {
-  if (mode === "scheduled") return "按时间自动生成";
-  if (mode === "event") return "按聊天/关系事件自动生成";
-  if (mode === "scheduled_and_event") return "按时间或事件自动生成";
-  return "关闭自动生成";
-}
-
-function normalizeNpcAutoModeForEditor(mode?: RelationshipNetworkNpcMomentAutoMode): RelationshipNetworkNpcMomentAutoMode {
-  if (mode === "manual" || mode === "scheduled_and_event" || !mode) return mode || "manual";
-  // Keep legacy NPC configurations selectable after the editor is simplified.
-  return "scheduled_and_event";
-}
-
-function npcAutoFrequencyLabel(frequency?: RelationshipNetworkNpcMomentAutoFrequency): string {
-  if (frequency === "low") return "低频";
-  if (frequency === "high") return "高频";
-  return "正常";
 }
 
 type PointerSession =
@@ -249,7 +226,6 @@ export default function AppRelationshipNetwork({
   onOpenChat,
   onLinkNpcToChat,
   onGenerateNpcMoment,
-  onCheckNpcAutomation,
   onClose,
 }: AppRelationshipNetworkProps) {
   const [view, setView] = useState(() => readRelationshipView(activeIdentity.id));
@@ -289,12 +265,9 @@ export default function AppRelationshipNetwork({
   const [npcMotivationDraft, setNpcMotivationDraft] = useState("");
   const [npcTagsDraft, setNpcTagsDraft] = useState("");
   const [npcMomentApprovalModeDraft, setNpcMomentApprovalModeDraft] = useState<RelationshipNetworkNpcMomentApprovalMode>("automatic");
-  const [npcMomentAutoModeDraft, setNpcMomentAutoModeDraft] = useState<RelationshipNetworkNpcMomentAutoMode>("manual");
-  const [npcMomentAutoFrequencyDraft, setNpcMomentAutoFrequencyDraft] = useState<RelationshipNetworkNpcMomentAutoFrequency>("normal");
   const [linkingNpc, setLinkingNpc] = useState(false);
   const [generatingNpcMomentId, setGeneratingNpcMomentId] = useState<string | null>(null);
   const npcActionLockRef = useRef(false);
-  const [checkingNpcAutomationId, setCheckingNpcAutomationId] = useState<string | null>(null);
   const [npcLinkConfirmOpen, setNpcLinkConfirmOpen] = useState(false);
   const [edgeDraft, setEdgeDraft] = useState<EdgeDraft | null>(null);
   const [edgeOpenedFromNpc, setEdgeOpenedFromNpc] = useState(false);
@@ -764,8 +737,6 @@ export default function AppRelationshipNetwork({
     setNpcMotivationDraft(npc?.motivation || "");
     setNpcTagsDraft(npc?.tags?.join("、") || "");
     setNpcMomentApprovalModeDraft(npc?.momentApprovalMode || "automatic");
-    setNpcMomentAutoModeDraft(normalizeNpcAutoModeForEditor(npc?.momentAutoMode));
-    setNpcMomentAutoFrequencyDraft(npc?.momentAutoFrequency || "normal");
     setNpcModalOpen(true);
     setNodePickerOpen(false);
   };
@@ -825,24 +796,6 @@ export default function AppRelationshipNetwork({
     }
   };
 
-  const checkSelectedNpcAutomation = async () => {
-    if (!selectedNpc || !onCheckNpcAutomation || checkingNpcAutomationId || npcActionLockRef.current) return;
-    npcActionLockRef.current = true;
-    setCheckingNpcAutomationId(selectedNpc.id);
-    setNotice(null);
-    setError(null);
-    try {
-      const result = await onCheckNpcAutomation(selectedNpc);
-      if (result.success) setNotice(result.message);
-      else setError(result.message);
-    } catch (checkError) {
-      setError(checkError instanceof Error ? checkError.message : "NPC 自动行为检查失败，请稍后重试。");
-    } finally {
-      npcActionLockRef.current = false;
-      setCheckingNpcAutomationId(null);
-    }
-  };
-
   const saveNpc = () => {
     const name = npcNameDraft.trim();
     if (!name) {
@@ -863,8 +816,6 @@ export default function AppRelationshipNetwork({
           motivation: npcMotivationDraft.trim() || undefined,
           tags: npcTagsDraft.split(/[，,、]/).map((tag) => tag.trim()).filter(Boolean),
           momentApprovalMode: npcMomentApprovalModeDraft,
-          momentAutoMode: npcMomentAutoModeDraft,
-          momentAutoFrequency: npcMomentAutoFrequencyDraft,
           updatedAt: now,
         }
       : createRelationshipNetworkNpc({
@@ -878,8 +829,6 @@ export default function AppRelationshipNetwork({
           motivation: npcMotivationDraft,
           tags: npcTagsDraft.split(/[，,、]/).map((tag) => tag.trim()).filter(Boolean),
           momentApprovalMode: npcMomentApprovalModeDraft,
-          momentAutoMode: npcMomentAutoModeDraft,
-          momentAutoFrequency: npcMomentAutoFrequencyDraft,
           now,
         });
     const result = upsertRelationshipNetworkNpc({ ...npc, gender: npcGenderDraft.trim() || undefined, age: npcAgeDraft === "∞" ? "∞" : npcAgeDraft ? Number(npcAgeDraft) : "" });
@@ -920,8 +869,6 @@ export default function AppRelationshipNetwork({
       setError("NPC 删除失败，请稍后重试。");
       return;
     }
-    const automationStateResult = removeRelationshipNetworkNpcAutomationState(activeIdentity.id, npc.id);
-    if (!automationStateResult.success) setError("NPC 已删除，但自动行为记录清理失败，请稍后重试。");
     listRelationshipNetworkPendingMomentsForIdentity(activeIdentity.id)
       .filter((pending) => pending.npcId === npc.id)
       .forEach((pending) => removeRelationshipNetworkPendingMoment(activeIdentity.id, pending.id));
@@ -1327,7 +1274,7 @@ export default function AppRelationshipNetwork({
                 )}
                 {selectedNpc?.motivation && <p className="mt-1 truncate text-[9px] text-[#958a9d]">动机：{selectedNpc.motivation}</p>}
                 {linkedCharacter && <p className="mt-1 truncate text-[9px] font-bold text-[#6c8570]">已提升为完整角色：{linkedCharacter.name}</p>}
-                {selectedNpc && <p className="mt-1 truncate text-[9px] text-[#958a9d]">动态：{selectedNpc.momentApprovalMode === "confirm" ? "生成后确认" : "自动发布"} · {npcAutoModeLabel(selectedNpc.momentAutoMode)} · {npcAutoFrequencyLabel(selectedNpc.momentAutoFrequency)}</p>}
+                {selectedNpc && <p className="mt-1 truncate text-[9px] text-[#958a9d]">动态：{selectedNpc.momentApprovalMode === "confirm" ? "生成后确认" : "自动发布"}</p>}
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -1341,7 +1288,6 @@ export default function AppRelationshipNetwork({
                 <>
                   {onLinkNpcToChat && <button type="button" onClick={linkSelectedNpcToChat} disabled={linkingNpc} className="rounded-full bg-[#51483e] px-3 py-2 text-[10px] font-bold text-white disabled:opacity-60">{linkingNpc ? "正在提升…" : linkedCharacter && linkedRelationship ? "打开完整角色" : "提升为完整角色"}</button>}
                   {onGenerateNpcMoment && <button type="button" onClick={generateSelectedNpcMoment} disabled={generatingNpcMomentId === selectedNpc?.id} className="rounded-full bg-[#6c8570] px-3 py-2 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{generatingNpcMomentId === selectedNpc?.id ? "正在生成…" : "让 NPC 发动态"}</button>}
-                  {onCheckNpcAutomation && <button type="button" onClick={checkSelectedNpcAutomation} disabled={checkingNpcAutomationId === selectedNpc?.id} className="rounded-full border border-[#cfc7bb] bg-white px-3 py-2 text-[10px] font-bold text-[#6c6258] disabled:cursor-not-allowed disabled:opacity-50">{checkingNpcAutomationId === selectedNpc?.id ? "检查中…" : "检查自动行为"}</button>}
                   <button type="button" onClick={() => openNpcComposer(npcs.find((npc) => npc.id === selectedNode.node.entityId))} className="flex items-center gap-1 rounded-full bg-[#eeeae2] px-3 py-2 text-[10px] font-bold text-[#62594f]"><Pencil className="h-3 w-3" />编辑 NPC</button>
                   <button type="button" onClick={() => { const npc = npcs.find((item) => item.id === selectedNode.node.entityId); if (npc) setNpcDeleteTarget(npc); }} className="flex items-center gap-1 rounded-full bg-rose-50 px-3 py-2 text-[10px] font-bold text-rose-600"><Trash2 className="h-3 w-3" />删除 NPC</button>
                 </>
@@ -1494,9 +1440,6 @@ export default function AppRelationshipNetwork({
                  {npcSocialDraft.interactionApprovalMode === "confirm" && <p className="mt-1 text-[9px] leading-4 text-[#958c80]">评论和回复会先进入朋友圈顶部的“待确认互动”；点赞仍会即时生效。</p>}
 </div>}
               <label className="block text-[10px] font-bold text-[#746b60]">动态发布方式<select value={npcMomentApprovalModeDraft} onChange={(event) => setNpcMomentApprovalModeDraft(event.target.value as RelationshipNetworkNpcMomentApprovalMode)} className="mt-1.5 w-full rounded-xl border border-[#e7e1d7] bg-[#f8f6f1] px-3 py-2.5 text-xs outline-none focus:border-[#a99a87]"><option value="automatic">自动发布</option><option value="confirm">生成后确认</option></select><span className="mt-1 block text-[9px] font-normal leading-4 text-[#958c80]">生成后确认：NPC 生成的朋友圈会先出现在朋友圈顶部的“待确认动态”，发布后才会公开；自动发布会直接进入朋友圈。</span></label>
-              <label className="block text-[10px] font-bold text-[#746b60]">主动发布动态<select value={npcMomentAutoModeDraft} onChange={(event) => setNpcMomentAutoModeDraft(event.target.value as RelationshipNetworkNpcMomentAutoMode)} className="mt-1.5 w-full rounded-xl border border-[#e7e1d7] bg-[#f8f6f1] px-3 py-2.5 text-xs outline-none focus:border-[#a99a87]"><option value="manual">关闭（仅手动）</option><option value="scheduled_and_event">按时间或事件</option></select></label>
-              <label className="mt-2 block text-[10px] font-bold text-[#746b60]">发布频率<select value={npcMomentAutoFrequencyDraft} onChange={(event) => setNpcMomentAutoFrequencyDraft(event.target.value as RelationshipNetworkNpcMomentAutoFrequency)} disabled={npcMomentAutoModeDraft === "manual"} className="mt-1.5 w-full rounded-xl border border-[#e7e1d7] bg-[#f8f6f1] px-3 py-2.5 text-xs outline-none focus:border-[#a99a87] disabled:opacity-50"><option value="low">低频（约每天一次）</option><option value="normal">正常（约半天一次）</option><option value="high">高频（约四小时一次）</option></select></label>
-              <span className="block text-[9px] font-normal leading-4 text-[#958c80]">NPC 可直接使用自己的设定参与自动行为；提升为完整角色后，会额外使用档案馆中的完整人设和世界书。时间触发受上方频率控制；聊天事件会等待安静约 2 分钟，关系事件只使用已记录的关系变化。</span>
               </section>
             </div>
             <div className="mt-4 flex gap-2"><button type="button" onClick={() => setNpcModalOpen(false)} className="flex-1 rounded-xl bg-[#f0ece5] py-2.5 text-xs font-bold text-[#756c61]">取消</button><button type="button" onClick={saveNpc} className="flex-1 rounded-xl bg-[#51483e] py-2.5 text-xs font-bold text-white">保存 NPC</button></div>

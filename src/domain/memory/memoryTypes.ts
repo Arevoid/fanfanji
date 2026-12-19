@@ -2,10 +2,7 @@ import type {MemoryReviewFailure} from "./memoryReviewFailure";
 import type { Character, MemoryItem, Message } from "../../types";
 import type { KnowledgeClaim } from "../characterKnowledge/characterKnowledgeTypes";
 import type { ExtractedKnowledgeCandidatePayload } from "../../features/characterKnowledge/services/knowledgeExtractionProtocol";
-import type {
-  MemoryExtractionCandidateV2,
-  MemoryExtractionRejectionDiagnostic,
-} from "./memoryExtractionSchema";
+import type { MemoryExtractionCandidateV2 } from "./memoryExtractionSchema";
 import type { MemoryExtractionSourceEnvelope } from "./memoryExtractionSourceEnvelope";
 import type { StructuredOutputTelemetry } from "../../core/monitoring/structuredOutputTelemetryTypes";
 
@@ -51,10 +48,12 @@ export interface MemoryExtractionContext {
   recentMessages: readonly Message[];
   existingMemories: readonly MemoryItem[];
   scenario: "chat" | "offline" | "manual-summary" | "immediate-summary";
-  /** Normal Direct Chat only; enables additive V2 producer shadow output. */
-  enableMemoryExtractionV2Shadow?: boolean;
-  /** Dev-only observation; derives shadow candidates from this request without changing its Prompt. */
-  enableAdmissionShadowObservation?: boolean;
+  /**
+   * Ask the extraction model to attach the slim plan-lifecycle signal to
+   * plan candidates. Direct Chat always enables this so the cancelled-plan
+   * brake can run; other scenarios leave it off.
+   */
+  enablePlanLifecycleSignal?: boolean;
   /** Optional lineage supplied by the owning runtime; never model-authored. */
   parentActionId?: string;
   extractionActionId?: string;
@@ -100,7 +99,11 @@ export interface MemoryExtractionApiParams {
   parentActionId?: string;
   /** Internal accounting lineage; never sent to a Provider or source envelope. */
   logicalActionId?: string;
-  /** Internal producer flag; never changes legacy write authority. */
+  /**
+   * Wire name for the plan-lifecycle signal request. Retained from the
+   * retired V2 shadow layer so mixed client/server versions still forward
+   * the signal; it never changes legacy write authority by itself.
+   */
   enableV2Shadow?: boolean;
 }
 
@@ -111,9 +114,9 @@ export interface MemoryExtractionApiResult {
   semanticReviews?: unknown[];
   items?: unknown;
   candidates?: ExtractedKnowledgeCandidatePayload[];
-  /** Additive V2 metadata; old API responses continue to use candidates. */
+  /** Slim plan-lifecycle signals; old API responses continue to use candidates. */
   structuredCandidatesV2?: MemoryExtractionCandidateV2[];
-  /** True when a response attempted V2 metadata, even if it was malformed. */
+  /** True when a response attempted a v2 signal, even if it was malformed. */
   v2MetadataPresent?: boolean;
   /** Privacy-safe, dev-gated structured-output diagnostics. */
   structuredOutputTelemetry?: StructuredOutputTelemetry;
@@ -128,14 +131,10 @@ export interface MemoryExtractionResult {
   extractedMemories: MemoryItem[];
   acceptedClaims: KnowledgeClaim[];
   rejectedCandidateCount: number;
-  /** Optional V2 metadata for compatibility adapters; not a write signal. */
+  /** Plan-lifecycle signals paired with accepted claims by the cancelled-plan brake. */
   structuredCandidatesV2?: MemoryExtractionCandidateV2[];
-  /** Classification-only candidates derived from the same legacy payload; never a write signal. */
-  shadowCandidatesV2?: MemoryExtractionCandidateV2[];
-  /** Runtime-owned source universe for additive provenance shadow consumers. */
+  /** Runtime-owned source universe for this extraction batch. */
   sourceEnvelope?: MemoryExtractionSourceEnvelope;
-  /** Per-candidate legacy classification; never includes statement/evidence bodies. */
-  rejectedCandidates?: MemoryExtractionRejectionDiagnostic[];
   /** Privacy-safe, dev-gated structured-output diagnostics. */
   structuredOutputTelemetry?: StructuredOutputTelemetry;
   apiError?: string;

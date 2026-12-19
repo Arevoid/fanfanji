@@ -313,8 +313,9 @@ export default {
     if (url.pathname === "/api/extract-memories") {
       try {
         const history = Array.isArray(body.history) ? body.history as any[] : [];
-        // Keep the client V2 shadow request explicit on the deployed Worker.
-        // Offline extraction is intentionally never promoted into this path.
+        // Plan-lifecycle signal request (wire name retained from the retired
+        // V2 shadow layer for mixed-version forwarding). Offline extraction
+        // never carries the signal.
         const enableV2Shadow = body.enableV2Shadow === true && body.scenario !== "offline";
         const prompt = buildKnowledgeExtractionPrompt({
           singlePass: body.singlePass === true,
@@ -327,7 +328,7 @@ export default {
           knownActivities: Array.isArray(body.knownActivities) ? body.knownActivities.filter((item): item is string => typeof item === "string") : [],
           history, sourceReferenceMode: body.sourceReferenceMode === "local" ? "local" : "canonical",
           templateType: body.templateType === "delicate" ? "delicate" : "refined", scenario: body.scenario === "offline" ? "offline" : undefined,
-          includeV2Shadow: enableV2Shadow,
+          includePlanLifecycleSignal: enableV2Shadow,
         });
         let providerUsage: { inputTokens?: number; outputTokens?: number; totalTokens?: number } | undefined;
         const mergeProviderUsage = (usage: typeof providerUsage) => {

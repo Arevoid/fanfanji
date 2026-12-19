@@ -193,10 +193,6 @@ assert.ok(likeGateIndex >= 0 && quotaIndex > likeGateIndex, "like gate must prec
 assert.match(appForum, /const runRefreshGeneration = async \(\) => \{/);
 assert.doesNotMatch(appForum, /runRefreshGeneration = async \(\) => \{\s*if \(!isForumAutoGenerationEnabled/);
 
-// Story reader comments: own comment saved, automatic follow-ups gated.
-const storyHook = readFileSync(new URL("../src/features/forumStory/hooks/useForumStoryReaderActions.ts", import.meta.url), "utf8");
-assert.match(storyHook, /if \(!isForumAutoGenerationEnabled\(settings\)\) return;\s*void ForumStoryCommentService\.generateStoryComments/);
-
 const appSettings = readFileSync(new URL("../src/components/AppSettings.tsx", import.meta.url), "utf8");
 assert.match(appSettings, /aria-checked=\{settings\.enableForumAutoGeneration === true\}/);
 assert.match(appSettings, /handleSave\(\{ enableForumAutoGeneration: settings\.enableForumAutoGeneration !== true \}\)/);

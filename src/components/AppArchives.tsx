@@ -6,6 +6,7 @@ import { parsePngChunks, decodeCharaData, mapSillyTavernToCharacter, mapSillyTav
 import { getSpeechForText } from "../utils/minimaxTts";
 import { inferTtsEmotion, supportsTtsEmotion } from "../utils/ttsEmotion";
 import { buildCharacterExport, characterExportFilename, createCharacterFromImportedProfile, createCharacterFromRawDocument } from "../features/archives/characterExport";
+import { extractCharacterBook, getCharacterBookEntries, parseCharacterCardJson } from "../features/archives/characterImport";
 import { buildCharacterTtsOptions, getTtsProviderLabel, type TtsProvider } from "../features/voice/ttsConfig";
 import { decodeJsonStorageText, readString } from "../core/storage/storageAdapter";
 import { createCharacterFromInput } from "../domain/character/characterCreation";
@@ -43,6 +44,7 @@ export default function AppArchives({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
+  const selectedChar = selectedCharId ? characters.find((c) => c.id === selectedCharId) || null : null;
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [exportCharacterId, setExportCharacterId] = useState<string>("");
@@ -220,6 +222,7 @@ export default function AppArchives({
   };
 
   const handleEdit = (char: Character) => {
+    setSelectedCharId(null);
     setEditingId(char.id);
     setName(char.name);
     setAge(char.age ?? "");
@@ -268,6 +271,7 @@ export default function AppArchives({
       const isPng = file.name.toLowerCase().endsWith(".png");
       const isTxt = file.name.toLowerCase().endsWith(".txt");
       const isDocx = file.name.toLowerCase().endsWith(".docx");
+      const isJson = file.name.toLowerCase().endsWith(".json");
       
       let importedChar: Character;
       let characterBook: any = null;
@@ -278,6 +282,7 @@ export default function AppArchives({
           throw new Error("此 PNG 图片中未检测到内嵌的角色卡数据 (chara)！");
         }
         const parsedJson = decodeCharaData(charaStr);
+        characterBook = extractCharacterBook(parsedJson);
         let imgDataUrl = "";
         try {
           imgDataUrl = await compressImage(file, 400, 400, 0.75);
@@ -308,8 +313,26 @@ export default function AppArchives({
         });
         const text = await safeParseDocx(arrayBuffer);
         importedChar = createCharacterFromRawDocument(text, file.name, "char-import-" + Date.now());
+      } else if (isJson) {
+        const text = await new Promise<string>((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result as string);
+          r.onerror = () => reject(new Error("读取 JSON 配置文件失败"));
+          r.readAsText(file);
+        });
+        let parsedJson: unknown;
+        try {
+          parsedJson = JSON.parse(text);
+        } catch {
+          throw new Error("JSON 解析失败：该文件不是有效的 JSON。");
+        }
+        // Only character-card-shaped JSON is accepted (Fanfanji export or
+        // standard SillyTavern card); anything else throws inside.
+        const parsedCard = parseCharacterCardJson(parsedJson, "char-import-" + Date.now());
+        importedChar = parsedCard.character;
+        characterBook = parsedCard.characterBook;
       } else {
-        throw new Error("档案馆暂不支持 JSON 人设导入，请上传 .png 角色卡、.txt 或 .docx 文档文件！");
+        throw new Error("不支持该文件格式，请上传 .png 角色卡、.json 角色卡、.txt 或 .docx 文档文件！");
       }
 
       // All supported formats pass through the same persona-only boundary.
@@ -319,13 +342,15 @@ export default function AppArchives({
 
       const finishImport = async (importEntries: boolean) => {
         try {
+          // Save the character first: if this fails, no world-book entries
+          // have been written yet, so nothing is left orphaned.
+          const saved = await onSaveCharacter(importedChar);
+          if (saved === false) throw new Error("角色档案保存失败，请检查浏览器存储权限或剩余空间");
+
           let importedEntriesCount = 0;
-          const rawEntries = Array.isArray(characterBook?.entries)
-            ? characterBook.entries
-            : characterBook?.entries && typeof characterBook.entries === "object"
-              ? Object.values(characterBook.entries)
-              : [];
-          if (importEntries && rawEntries.length > 0) {
+          let worldBookWarning = "";
+          const rawEntries = importEntries ? getCharacterBookEntries(characterBook) : [];
+          if (rawEntries.length > 0) {
             const mappedEntries = rawEntries
               .map((entry: any) => {
                 try {
@@ -341,19 +366,26 @@ export default function AppArchives({
               })
               .filter(Boolean) as WorldBookEntry[];
 
-            if (mappedEntries.length > 0 && onSaveWorldBookEntries) {
-              onSaveWorldBookEntries(mappedEntries);
-              importedEntriesCount = mappedEntries.length;
+            if (mappedEntries.length > 0) {
+              if (onSaveWorldBookEntries) {
+                try {
+                  onSaveWorldBookEntries(mappedEntries);
+                  importedEntriesCount = mappedEntries.length;
+                } catch (e) {
+                  console.error("Failed to save imported world book entries:", e);
+                  worldBookWarning = "\n但世界书词条保存失败，可稍后在世界书页重新导入该角色卡的世界书。";
+                }
+              } else {
+                worldBookWarning = "\n但当前页面无法保存世界书词条，可稍后在世界书页重新导入该角色卡的世界书。";
+              }
             }
           }
-
-          const saved = await onSaveCharacter(importedChar);
-          if (saved === false) throw new Error("角色档案保存失败，请检查浏览器存储权限或剩余空间");
 
           let successMsg = `成功导入角色「${importedChar.name}」！`;
           if (importedEntriesCount > 0) {
             successMsg += `\n并自动识别并绑定导入了其附带的 ${importedEntriesCount} 条世界书词条！已链接到世界书。`;
           }
+          successMsg += worldBookWarning;
           showAlert("导入成功", successMsg);
         } catch (error: any) {
           console.error("Error in finishImport:", error);
@@ -361,11 +393,7 @@ export default function AppArchives({
         }
       };
 
-      const importedWorldBookCount = Array.isArray(characterBook?.entries)
-        ? characterBook.entries.length
-        : characterBook?.entries && typeof characterBook.entries === "object"
-          ? Object.keys(characterBook.entries).length
-          : 0;
+      const importedWorldBookCount = getCharacterBookEntries(characterBook).length;
       if (importedWorldBookCount > 0) {
         showConfirm(
           "导入关联世界书词条",
@@ -433,21 +461,22 @@ export default function AppArchives({
     resetForm();
   };
 
-  const handleAlbumImageUpload = (char: Character, e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAlbumImageUpload = async (char: Character, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          const currentAlbum = char.album || [];
-          const updatedChar = {
-            ...char,
-            album: [...currentAlbum, reader.result],
-          };
-          onSaveCharacter(updatedChar);
-        }
+    e.target.value = "";
+    if (!file) return;
+    try {
+      // Album photos double as moments covers; compress like other image
+      // uploads instead of storing the raw multi-MB dataURL.
+      const compressed = await compressImage(file, 1000, 1000, 0.75);
+      const updatedChar = {
+        ...char,
+        album: [...(char.album || []), compressed],
       };
-      reader.readAsDataURL(file);
+      onSaveCharacter(updatedChar);
+    } catch (err) {
+      console.error("Album image compression failed:", err);
+      showAlert("添加照片失败", "图片压缩失败，请换一张图片重试");
     }
   };
 
@@ -533,7 +562,7 @@ export default function AppArchives({
       <div className="flex items-center justify-between px-4 py-1.5 bg-transparent z-10 shrink-0 relative">
         <button
           type="button"
-          onClick={isCreating ? resetForm : onClose}
+          onClick={isCreating ? resetForm : selectedCharId ? () => setSelectedCharId(null) : onClose}
           className="app-nav-icon-button w-8 h-8 flex items-center justify-center transition-colors z-10 shrink-0"
           id="archives_back_btn"
         >
@@ -542,11 +571,21 @@ export default function AppArchives({
         <h1 className="text-base font-bold text-slate-800 tracking-tight absolute left-1/2 -translate-x-1/2 w-max max-w-[180px] truncate">
           {isCreating
             ? (editingId ? "修改人设" : "创建人设")
-            : "档案馆"
+            : selectedCharId
+              ? "角色详情"
+              : "档案馆"
           }
         </h1>
         <div className="w-14 h-9 flex items-center justify-end z-10">
-          {isCreating ? (
+          {!isCreating && selectedChar ? (
+            <button
+              type="button"
+              onClick={() => handleEdit(selectedChar)}
+              className="rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-bold text-white"
+            >
+              编辑
+            </button>
+          ) : isCreating ? (
             editingId && (
               <button
                 type="button"
@@ -597,7 +636,7 @@ export default function AppArchives({
                       <span>导入设定</span>
                       <input
                         type="file"
-                        accept=".png,.txt,.docx"
+                        accept=".png,.txt,.docx,.json"
                         onChange={(e) => {
                           setShowAddMenu(false);
                           handleCharacterImport(e);
@@ -875,8 +914,18 @@ export default function AppArchives({
           (() => {
             const char = characters.find(c => c.id === selectedCharId);
             if (!char) {
-              setSelectedCharId(null);
-              return null;
+              return (
+                <div className="flex flex-col items-center justify-center py-16 px-4 text-center max-w-md mx-auto">
+                  <p className="text-sm font-semibold text-slate-600">该角色已不存在</p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCharId(null)}
+                    className="empty-state-action mt-4"
+                  >
+                    返回档案馆
+                  </button>
+                </div>
+              );
             }
             return (
               <div className="space-y-4 max-w-md mx-auto animate-slide-up pb-4">
@@ -1188,18 +1237,30 @@ export default function AppArchives({
                         {char.personality}
                       </p>
                     </div>
-                    {onOpenCharacterPhone && (
+                    <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
-                          onOpenCharacterPhone(char.id);
+                          setSelectedCharId(char.id);
                         }}
-                        className="absolute bottom-3 right-3 rounded-full bg-neutral-900 px-2.5 py-1 text-[10px] font-bold text-white"
+                        className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-bold text-neutral-800"
                       >
-                        角色手机测试
+                        详情
                       </button>
-                    )}
+                      {onOpenCharacterPhone && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onOpenCharacterPhone(char.id);
+                          }}
+                          className="rounded-full bg-neutral-900 px-2.5 py-1 text-[10px] font-bold text-white"
+                        >
+                          角色手机测试
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

@@ -12,8 +12,6 @@ import {
   parseOrRepairKnowledgeExtractionOutput,
 } from "../src/features/characterKnowledge/services/knowledgeExtractionProtocol";
 import { apiExtractMemoriesWithModelFallback } from "../src/utils/apiHelper";
-import { adaptDirectChatMemoryExtractionToCandidates } from "../src/features/chat/services/directChatMemoryCandidateAdapter";
-import { buildMemoryCandidateIdempotencyKey } from "../src/domain/memory/memoryCandidate";
 
 const character: Character = { id: "local-ref-character", name: "角色", avatar: "", personality: "", backstory: "" };
 const messages: Message[] = [
@@ -141,7 +139,8 @@ const localV2 = await MemoryService.extractMemories({ ...baseContext, scenario: 
   items: [],
   structuredCandidatesV2: [{
     schemaVersion: 2,
-    kind: "event",
+    kind: "plan",
+    planLifecycle: "active",
     statement: "用户喜欢周末喝咖啡。",
     temporalStatus: "present",
     sourceMessageIds: ["M1", "M2", "M2"],
@@ -149,40 +148,6 @@ const localV2 = await MemoryService.extractMemories({ ...baseContext, scenario: 
   }],
 }));
 assert.deepEqual(localV2.structuredCandidatesV2?.[0]?.sourceMessageIds, ["canonical-message-a", "canonical-message-b"], "V2 refs resolve before downstream adapters");
-const candidateScope = {
-  characterId: character.id,
-  relationId: "local-ref-relation",
-  userIdentityId: "local-ref-user",
-  conversationId: "local-ref-conversation",
-};
-const localAdapted = adaptDirectChatMemoryExtractionToCandidates({
-  extraction: localV2,
-  sourceEnvelope: envelope,
-  scope: candidateScope,
-  recordedAt: 300,
-  createCandidateId: () => "local-candidate",
-});
-const canonicalAdapted = adaptDirectChatMemoryExtractionToCandidates({
-  extraction: {
-    ...localV2,
-    structuredCandidatesV2: localV2.structuredCandidatesV2?.map((item) => ({
-      ...item,
-      sourceMessageIds: ["canonical-message-a", "canonical-message-b"],
-    })),
-  },
-  sourceEnvelope: envelope,
-  scope: candidateScope,
-  recordedAt: 300,
-  createCandidateId: () => "canonical-candidate",
-});
-assert.equal(localAdapted.canonicalBindingSuccessCount, 1);
-assert.deepEqual(localAdapted.candidates[0]?.provenance.sourceMessageIds, canonicalAdapted.candidates[0]?.provenance.sourceMessageIds);
-assert.equal(
-  buildMemoryCandidateIdempotencyKey(localAdapted.candidates[0]!),
-  buildMemoryCandidateIdempotencyKey(canonicalAdapted.candidates[0]!),
-  "local refs do not change downstream candidate identity",
-);
-
 let repairCalls = 0;
 const unknownRef = await parseOrRepairKnowledgeExtractionOutput({
   rawText: JSON.stringify(candidate(["M999"])),
@@ -230,4 +195,4 @@ const repairPrompt = await parseOrRepairKnowledgeExtractionOutput({
 assert.equal(repairPrompt.repaired, true);
 assert.deepEqual(repairPrompt.candidates[0]?.sourceMessageIds, ["M1"]);
 
-console.log("PASS local source refs: deterministic map, prompt redaction, legacy/V2 resolution, invalid-ref no-repair, and fallback map stability");
+console.log("PASS local source refs: deterministic map, prompt redaction, legacy/plan-signal resolution, invalid-ref no-repair, and fallback map stability");

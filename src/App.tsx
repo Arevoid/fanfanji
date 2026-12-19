@@ -95,7 +95,6 @@ import { createRelationship, DEFAULT_IDENTITY_ID, findPrimaryIdentityForIdentity
 import { resolveRelationshipNetworkNpcActor } from "./domain/relationshipNetwork/relationshipNetworkNpcActor";
 import type { RelationshipNetworkNpc } from "./domain/relationshipNetwork/relationshipNetworkTypes";
 import { findRelationshipNetworkChatLink, loadRelationshipNetworkChatLinks } from "./core/storage/repositories/relationshipNetworkChatLinkRepository";
-import { findRelationshipNetworkNpcAutomationState, upsertRelationshipNetworkNpcAutomationState } from "./core/storage/repositories/relationshipNetworkNpcAutomationRepository";
 import { listRelationshipNetworkMapsForIdentity, listRelationshipNetworkNpcsForIdentity, loadRelationshipNetworkNpcs } from "./core/storage/repositories/relationshipNetworkRepository";
 import {
   appendRelationshipNetworkPendingMoment,
@@ -103,13 +102,11 @@ import {
   removeRelationshipNetworkPendingMoment,
 } from "./core/storage/repositories/relationshipNetworkPendingMomentRepository";
 import type { RelationshipNetworkPendingMoment } from "./domain/relationshipNetwork/relationshipNetworkTypes";
-import { selectRelationshipNetworkNpcMomentAutomationCandidate } from "./features/moments/services/relationshipNetworkNpcAutomationService";
-import type { RelationshipNetworkNpcMomentAutomationTrigger } from "./features/moments/services/relationshipNetworkNpcAutomationService";
 import { captureRelationshipCreatedEvent } from "./features/characterLife/services/characterEventCaptureService";
 import { messageMatchesMutationScope, type MessageMutationScope } from "./features/chat/context/directInteractionScope";
 import { RED_PACKET_STATUSES_KEY, removePaymentStatusesByRelation, removePaymentStatusesForMessages, type RedPacketStatusMap } from "./features/chat/services/paymentScope";
 import { repairLegacyCharacterPhoneOwnership } from "./features/characterPhone/characterPhoneOwnership";
-import { Character, Message, Moment, UserIdentity, UserSettings, StylePreset, MusicTrack, MusicPlaylist, WorldBookEntry, MomentComment, HomeScreenItem, MemoryItem, MemoryVaultSettings, ImmediateSummaryTask, OfflineStory, InnerVoiceRecord, type DualMusicWidgetConfig, type HomeScreenPosition, type IdentityMusicState, type RelationshipMusicState, type UserSettingsUpdate } from "./types";
+import { Character, Message, Moment, UserIdentity, UserSettings, StylePreset, MusicTrack, WorldBookEntry, MomentComment, HomeScreenItem, MemoryItem, MemoryVaultSettings, ImmediateSummaryTask, OfflineStory, InnerVoiceRecord, type DualMusicWidgetConfig, type HomeScreenPosition, type IdentityMusicState, type RelationshipMusicState, type UserSettingsUpdate } from "./types";
 import type { CharacterPhoneImageSaveInput } from "./domain/characterPhone/types";
 import type { CharacterPhonePost, CharacterPhonePostComment } from "./domain/characterPhone/types";
 import { 
@@ -152,7 +149,6 @@ import { loadMusicPlaybackHistory, recordMusicPlayback } from "./core/storage/re
 import type { MusicPlaybackHistoryItem } from "./types";
 import type { NeteaseMusicQuality } from "./features/music/neteaseTypes";
 import { getMusicPlaybackAction, shouldRecordIdentityListening } from "./features/music/services/musicPlayback";
-import { persistDirectChatMemoryLongEvidenceArtifact } from "./features/chat/services/directChatMemoryLongEvidencePersistenceClient";
 import { resolveDesktopBackground } from "./features/theme/desktopBackground";
 import { useTheme } from "./features/theme/ThemeProvider";
 import { applyThemePresetToRoot, BERRY_GRID_PRESET, resolveThemePreset } from "./features/theme/themePresetLibrary";
@@ -1029,8 +1025,6 @@ export default function App() {
     });
   }, []);
 
-  const [playlists, setPlaylists] = useState<MusicPlaylist[]>(() => readArray<MusicPlaylist>("phone_music_playlists", []).value);
-
   const [scheduleStore, setScheduleStore] = useState(() => loadScheduleStore().value);
   const scheduleStoreRef = useRef(scheduleStore);
   scheduleStoreRef.current = scheduleStore;
@@ -1369,7 +1363,6 @@ export default function App() {
   const memorySettingsPersistenceReady = useRef(false);
   const relationshipsPersistenceReady = useRef(false);
   const tracksPersistenceReady = useRef(false);
-  const playlistsPersistenceReady = useRef(false);
   const dualMusicConfigsPersistenceReady = useRef(false);
   const identityMusicStatesPersistenceReady = useRef(false);
   const relationshipMusicStatesPersistenceReady = useRef(false);
@@ -2124,7 +2117,6 @@ export default function App() {
       }
       if (selected.has("music")) {
         setTracks([]);
-        setPlaylists([]);
         setDualMusicConfigs([]);
         setIdentityMusicStates([]);
         setRelationshipMusicStates([]);
@@ -3115,18 +3107,6 @@ export default function App() {
   }, [relationshipMusicStates]);
 
   useEffect(() => {
-    if (!playlistsPersistenceReady.current) {
-      playlistsPersistenceReady.current = true;
-      return;
-    }
-    try {
-      writeJson("phone_music_playlists", playlists);
-    } catch (e) {
-      console.error("Failed to save playlists to localStorage:", e);
-    }
-  }, [playlists]);
-
-  useEffect(() => {
     if (!worldBookPersistenceReady.current) {
       worldBookPersistenceReady.current = true;
       return;
@@ -3852,7 +3832,6 @@ export default function App() {
     }
     if (track?.url?.startsWith("blob:")) URL.revokeObjectURL(track.url);
     setTracks((prev) => prev.filter((item) => item.id !== id));
-    setPlaylists((prev) => prev.map((playlist) => ({ ...playlist, tracks: playlist.tracks.filter((trackId) => trackId !== id) })));
     const cleaned = removeMusicTrackReferences(identityMusicStates, relationshipMusicStates, id);
     setIdentityMusicStates(cleaned.identityStates);
     setRelationshipMusicStates(cleaned.relationshipStates);
@@ -3959,20 +3938,6 @@ export default function App() {
       }));
     dueRelationIds.forEach((relationId) => { void refreshRelationshipMusic(relationId); });
   }, [activeApp, currentPage, dualMusicConfigs, homeScreenItems, relationshipMusicStates, settings.activeIdentityId, settings.identities, tracks.length]);
-
-  const handleAddMusicPlaylist = (pl: MusicPlaylist) => {
-    setPlaylists((prev) => {
-      const exists = prev.some((p) => p.id === pl.id);
-      if (exists) {
-        return prev.map((p) => (p.id === pl.id ? pl : p));
-      }
-      return [...prev, pl];
-    });
-  };
-
-  const handleDeleteMusicPlaylist = (id: string) => {
-    setPlaylists((prev) => prev.filter((p) => p.id !== id));
-  };
 
   // Preset Handlers
   const handleSavePreset = (preset: StylePreset) => {
@@ -4208,7 +4173,6 @@ export default function App() {
 
   const generateRelationshipNetworkNpcMomentFromNetwork = async (
     npc: RelationshipNetworkNpc,
-    options?: { automationTrigger?: RelationshipNetworkNpcMomentAutomationTrigger },
   ): Promise<{ success: boolean; message: string }> => {
     const ownerIdentityId = settingsRef.current.activeIdentityId || DEFAULT_IDENTITY_ID;
     if (npc.ownerIdentityId !== ownerIdentityId) return { success: false, message: "这个 NPC 不属于当前身份，无法发布动态。" };
@@ -4244,7 +4208,6 @@ export default function App() {
         requestAi: apiChat,
         cleanAndExtractMoment,
         characterExpressionPrompt: MOMENT_CHARACTER_EXPRESSION_PROMPT,
-        automationTrigger: options?.automationTrigger,
       });
       if (generated.blockedReason === "prohibited-content") {
         return { success: false, message: `「${npc.name}」这次没有发布动态。` };
@@ -4285,51 +4248,6 @@ export default function App() {
     } finally {
       relationshipNetworkNpcMomentInFlightRef.current.delete(npc.id);
     }
-  };
-
-  const checkRelationshipNetworkNpcAutomation = async (npc: RelationshipNetworkNpc): Promise<{ success: boolean; message: string }> => {
-    const ownerIdentityId = settingsRef.current.activeIdentityId || DEFAULT_IDENTITY_ID;
-    if (npc.ownerIdentityId !== ownerIdentityId) return { success: false, message: "这个 NPC 不属于当前身份。" };
-    const chatLink = findRelationshipNetworkChatLink(ownerIdentityId, npc.id);
-    const actor = resolveRelationshipNetworkNpcActor({
-      npc,
-      ownerIdentityId,
-      characters,
-      relationships,
-      preferredCharacterId: chatLink?.characterId || npc.linkedCharacterId,
-      preferredRelationId: chatLink?.relationId,
-    });
-    const { relationship: sourceRelationship } = actor;
-
-    const now = Date.now();
-    const state = findRelationshipNetworkNpcAutomationState(ownerIdentityId, npc.id);
-    const candidate = selectRelationshipNetworkNpcMomentAutomationCandidate({
-      npc,
-      relationship: sourceRelationship,
-      messages,
-      moments,
-      events: listCharacterEventsByRelation(sourceRelationship.id),
-      state,
-      now,
-    });
-    if (!candidate) return { success: false, message: `「${npc.name}」当前没有满足自动发动态条件的时间或事件。` };
-
-    const result = await generateRelationshipNetworkNpcMomentFromNetwork(npc, { automationTrigger: candidate.trigger });
-    // Record the trigger even when the model returns SKIP or a provider error;
-    // otherwise the 60-second scheduler could hammer the same event forever.
-    if (!result.message.includes("正在生成动态")) {
-      const stateResult = upsertRelationshipNetworkNpcAutomationState({
-        ...(state || { ownerIdentityId, npcId: npc.id }),
-        lastAttemptKey: candidate.key,
-        lastAttemptAt: now,
-        ...(result.success ? { lastPublishedAt: now } : {}),
-        updatedAt: now,
-      });
-      if (!stateResult.success) console.error("Failed to persist NPC automation state:", stateResult.error);
-    }
-    return result.success
-      ? { ...result, message: `${result.message}（${candidate.reason}）` }
-      : result;
   };
 
   const approveRelationshipNetworkNpcMoment = (pending: RelationshipNetworkPendingMoment) => {
@@ -4427,59 +4345,6 @@ export default function App() {
     .filter((item): item is { relationship: CharacterRelationship; character: Character } =>
       Boolean(item.character && !item.character.isGroupChat));
 
-  const runMemoryEvidenceControl = async (action: "start" | "finish" | "summary" | "export") => {
-    const runtime = globalThis as typeof globalThis & {
-      __fanfanjiMemoryAdmissionLongEvidence?: {
-        clear: () => void;
-        enable: () => void;
-        disable: () => void;
-        clearWindow: () => void;
-        createWindowToken: () => string;
-        startWindow: (windowToken: string) => number | null;
-        finishWindow: () => void;
-        summary: () => unknown;
-        exportJson: () => string;
-      };
-    };
-    const api = runtime.__fanfanjiMemoryAdmissionLongEvidence;
-    if (!api) {
-      console.warn("[dev] memory evidence collector is unavailable");
-      return;
-    }
-    if (action === "start") {
-      api.clearWindow();
-      api.clear();
-      api.enable();
-      console.info("[dev] memory evidence window started", JSON.stringify({ started: api.startWindow(api.createWindowToken()) !== null }));
-    } else if (action === "finish") {
-      api.finishWindow();
-      api.disable();
-      const summary = api.summary();
-      console.info("[dev] memory evidence window finished", JSON.stringify(summary));
-      const persistence = await persistDirectChatMemoryLongEvidenceArtifact(api.exportJson());
-      console.info("[dev] memory evidence persistence", JSON.stringify({
-        status: persistence.status,
-        reason: persistence.reason,
-        windowFingerprint: persistence.windowFingerprint,
-        artifactPath: persistence.artifactPath,
-        closurePath: persistence.closurePath,
-        reviewerBefore: persistence.reviewerBefore,
-        reviewerAfter: persistence.reviewerAfter,
-      }));
-    } else if (action === "summary") {
-      console.info("[dev] memory evidence summary", JSON.stringify(api.summary()));
-    } else {
-      console.info("[dev] memory evidence export", api.exportJson());
-    }
-  };
-
-  let memoryEvidenceDevBuild = false;
-  try {
-    memoryEvidenceDevBuild = Boolean((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV);
-  } catch {
-    memoryEvidenceDevBuild = false;
-  }
-
   return (
     <div
       className="app-viewport-root min-h-0 md:min-h-screen w-full bg-[#f3f4f6] flex items-start md:items-center justify-center p-0 md:p-6 select-none bg-gradient-to-br from-[#f5f5f7] to-[#e5e5eb] overflow-hidden"
@@ -4497,14 +4362,6 @@ export default function App() {
       {!settingsOverlaysReady && (
         <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-[var(--desktop-default-bg,#f5f5f7)]" data-settings-hydration-splash role="status" aria-label="准备桌面">
           <div className="w-full max-w-[375px] px-6"><div className="mb-10 h-24 rounded-3xl bg-stone-400/10"/><div className="grid grid-cols-4 gap-x-6 gap-y-8">{Array.from({length:12},(_,index)=><span key={index} className="aspect-square rounded-2xl bg-stone-400/10"/>)}</div><div className="mt-12 h-20 rounded-3xl bg-stone-400/10"/></div>
-        </div>
-      )}
-      {memoryEvidenceDevBuild && (
-        <div className="fixed bottom-2 left-2 z-[9999] flex gap-1 rounded bg-black/80 p-1 text-[10px] text-white" data-memory-evidence-controls>
-          <button type="button" onClick={() => runMemoryEvidenceControl("start")}>Evidence start</button>
-          <button type="button" onClick={() => runMemoryEvidenceControl("summary")}>Evidence summary</button>
-          <button type="button" onClick={() => runMemoryEvidenceControl("finish")}>Evidence finish</button>
-          <button type="button" onClick={() => runMemoryEvidenceControl("export")}>Evidence export</button>
         </div>
       )}
       {storageWriteWarning && (
@@ -5240,7 +5097,6 @@ export default function App() {
                     pendingRelationshipNetworkMoments={relationshipNetworkPendingMoments}
                     onApproveRelationshipNetworkNpcMoment={approveRelationshipNetworkNpcMoment}
                     onRejectRelationshipNetworkNpcMoment={rejectRelationshipNetworkNpcMoment}
-                    onCheckRelationshipNetworkNpcAutomation={checkRelationshipNetworkNpcAutomation}
                     onOpenForumShare={(shareId) => {
                       setOpenForumShareId(shareId);
                       setActiveApp("forum");
@@ -5691,11 +5547,8 @@ export default function App() {
                   <LazyAppBoundary visible={activeApp === "music"}>
                     <AppMusic
                     tracks={tracks}
-                    playlists={playlists}
                     onAddTrack={handleAddMusicTrack}
                     onDeleteTrack={handleDeleteMusicTrack}
-                    onAddPlaylist={handleAddMusicPlaylist}
-                    onDeletePlaylist={handleDeleteMusicPlaylist}
                     onClose={() => setActiveApp(null)}
                     currentTrack={currentTrack}
                     queueTracks={runtimeQueueTracks}
@@ -5812,7 +5665,6 @@ export default function App() {
                       }}
                       onLinkNpcToChat={linkRelationshipNetworkNpcToChat}
                       onGenerateNpcMoment={generateRelationshipNetworkNpcMomentFromNetwork}
-                      onCheckNpcAutomation={checkRelationshipNetworkNpcAutomation}
                       onClose={() => setActiveApp(null)}
                     />
                   </LazyAppBoundary>

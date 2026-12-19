@@ -132,18 +132,6 @@ import { createDirectChatKnowledgeBoundary } from "../domain/characterCognitive/
 import type { CharacterCognitiveContext, CharacterCognitiveEventCandidate } from "../domain/characterCognitive/characterCognitiveTypes";
 import { buildChatPromptContext, formatChatPromptContext } from "../features/characterCognitive/promptAdapters/chatPromptAdapter";
 import { getDirectChatMemoryShadowDiagnosticsInput } from "../features/chat/services/directChatMemoryShadowTelemetry";
-import {
-  configureDirectChatMemoryAdmissionShadowEvidence,
-  getDirectChatMemoryAdmissionShadowEvidence,
-} from "../features/chat/services/directChatMemoryAdmissionShadowTelemetry";
-import {
-  DIRECT_CHAT_MEMORY_ADMISSION_TEST_GLOBAL,
-  DIRECT_CHAT_MEMORY_ADMISSION_SYNTHETIC_WRITE_TOKEN,
-  isDirectChatMemoryAdmissionDevRuntime,
-  type DirectChatMemoryAdmissionTestApi,
-  type DirectChatMemoryAdmissionTestResult,
-} from "../features/chat/services/directChatMemoryAdmissionDevTrigger";
-import { isDirectChatMemorySafetyVetoCanaryEnabled } from "../features/chat/services/directChatMemorySafetyVetoCanary";
 import { buildRelationMusicContext } from "../domain/prompt/musicContext";
 import { buildRelationForumContext } from "../domain/prompt/forumContext";
 import { buildRelationDiaryContext } from "../domain/prompt/diaryContext";
@@ -493,7 +481,6 @@ interface AppChatProps {
   pendingRelationshipNetworkMoments?: RelationshipNetworkPendingMoment[];
   onApproveRelationshipNetworkNpcMoment?: (pending: RelationshipNetworkPendingMoment) => void;
   onRejectRelationshipNetworkNpcMoment?: (pending: RelationshipNetworkPendingMoment) => void;
-  onCheckRelationshipNetworkNpcAutomation?: (npc: RelationshipNetworkNpc) => Promise<{ success: boolean; message: string }>;
   onOpenForumShare?: (shareId: string) => void;
 }
 
@@ -608,7 +595,6 @@ export default function AppChat({
   pendingRelationshipNetworkMoments = [],
   onApproveRelationshipNetworkNpcMoment,
   onRejectRelationshipNetworkNpcMoment,
-  onCheckRelationshipNetworkNpcAutomation,
   onOpenForumShare,
 }: AppChatProps) {
   const {
@@ -5193,7 +5179,6 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
   const {
     handleExtractMemories,
     getLastArchiveFeedback,
-    getLastMemoryExtractionRunDiagnostics,
   } = useChatMemoryExtraction({
     activeChatCharId,
     activeCharacter,
@@ -5216,110 +5201,6 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
 
   // Paid continuity work is owned by the app-wide scoped scheduler, never page effects.
 
-  useEffect(() => {
-    if (!isDirectChatMemoryAdmissionDevRuntime()) return undefined;
-    const runtime = globalThis as typeof globalThis & {
-      __fanfanjiMemoryAdmissionTest?: DirectChatMemoryAdmissionTestApi;
-    };
-    const runAdmissionExtraction = async (
-      persistenceMode: DirectChatMemoryAdmissionTestResult["persistenceMode"],
-    ): Promise<DirectChatMemoryAdmissionTestResult> => {
-      const shadowObservationCountBefore = getDirectChatMemoryAdmissionShadowEvidence().length;
-      const scopeAvailable = Boolean(activeDirectScope && activeCharacter && !activeCharacter.isGroupChat);
-      if (!scopeAvailable) {
-        return {
-          status: "ACTIVE_DIRECT_SCOPE_UNAVAILABLE",
-          scopeAvailable: false,
-          messageCount: 0,
-          providerRequestObserved: false,
-          candidateCount: 0,
-          shadowObservationCountBefore,
-          shadowObservationCountAfter: shadowObservationCountBefore,
-          persistenceMode,
-        };
-      }
-      if (currentChatMessages.length === 0) {
-        return {
-          status: "NO_MESSAGES",
-          scopeAvailable: true,
-          messageCount: 0,
-          providerRequestObserved: false,
-          candidateCount: 0,
-          shadowObservationCountBefore,
-          shadowObservationCountAfter: shadowObservationCountBefore,
-          persistenceMode,
-        };
-      }
-
-      configureDirectChatMemoryAdmissionShadowEvidence({ enabled: true });
-      try {
-        const extractedCount = await handleExtractMemories(undefined, { persistenceMode });
-        const diagnostics = getLastMemoryExtractionRunDiagnostics();
-        const shadowObservationCountAfter = getDirectChatMemoryAdmissionShadowEvidence().length;
-        return {
-          status: extractedCount >= 0 ? "completed" : "FAILED",
-          scopeAvailable: diagnostics.scopeAvailable,
-          messageCount: diagnostics.messageCount,
-          providerRequestObserved: diagnostics.providerRequestObserved,
-          candidateCount: diagnostics.candidateCount,
-          shadowObservationCountBefore,
-          shadowObservationCountAfter,
-          persistenceMode,
-        };
-      } catch {
-        const diagnostics = getLastMemoryExtractionRunDiagnostics();
-        return {
-          status: "FAILED",
-          scopeAvailable: diagnostics.scopeAvailable,
-          messageCount: diagnostics.messageCount,
-          providerRequestObserved: diagnostics.providerRequestObserved,
-          candidateCount: diagnostics.candidateCount,
-          shadowObservationCountBefore,
-          shadowObservationCountAfter: getDirectChatMemoryAdmissionShadowEvidence().length,
-          persistenceMode,
-        };
-      }
-    };
-    const api: DirectChatMemoryAdmissionTestApi = {
-      // The dev trigger reuses the real automatic path, including its writer,
-      // cursor and exact-scope readback. Observation-only remains an explicit
-      // diagnostic option, never the default integration probe.
-      extractNow: (options = {}) => runAdmissionExtraction(options.persistenceMode || "production_equivalent_write"),
-      extractSyntheticCanaryWrite: (token: string) => {
-        const syntheticFixture = activeCharacter?.name?.startsWith("Stage4D3");
-        if (token !== DIRECT_CHAT_MEMORY_ADMISSION_SYNTHETIC_WRITE_TOKEN
-          || !syntheticFixture
-          || !isDirectChatMemorySafetyVetoCanaryEnabled()) {
-          return Promise.resolve({
-            status: "FAILED",
-            scopeAvailable: false,
-            messageCount: 0,
-            providerRequestObserved: false,
-            candidateCount: 0,
-            shadowObservationCountBefore: getDirectChatMemoryAdmissionShadowEvidence().length,
-            shadowObservationCountAfter: getDirectChatMemoryAdmissionShadowEvidence().length,
-            persistenceMode: "production_equivalent_write" as const,
-          });
-        }
-        return runAdmissionExtraction("production_equivalent_write");
-      },
-    };
-    runtime[DIRECT_CHAT_MEMORY_ADMISSION_TEST_GLOBAL] = api;
-    return () => {
-      if (runtime[DIRECT_CHAT_MEMORY_ADMISSION_TEST_GLOBAL] === api) {
-        delete runtime[DIRECT_CHAT_MEMORY_ADMISSION_TEST_GLOBAL];
-      }
-    };
-  }, [
-    activeCharacter?.id,
-    activeCharacter?.isGroupChat,
-    activeDirectScope?.characterId,
-    activeDirectScope?.relationId,
-    activeDirectScope?.conversationId,
-    currentChatMessages.length,
-    handleExtractMemories,
-    getLastMemoryExtractionRunDiagnostics,
-  ]);
   type CharacterActionExecutionResult = {
     status: "success" | "rejected" | "failed";
     stickerMarkup?: string;
@@ -7337,9 +7218,6 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     // Deliberately no generation: the scheduler may restore content only.
   };
 
-  // NPC posts follow the same explicit-action rule as canonical character posts.
-  const runRelationshipNetworkNpcAutomationPass = async () => {};
-
   const proactivePassDependencies = {
     relationships: activeRelationships,
     characters,
@@ -7351,7 +7229,6 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
     updateRelationshipSession,
     triggerProactiveFor,
     checkAndTriggerCharacterMoments,
-    runRelationshipNetworkNpcAutomationPass,
     proactiveMessageDailyLimit: settings.proactiveMessageDailyLimit,
     proactiveMessageMaxConcurrent: settings.proactiveMessageMaxConcurrent,
     getProactiveMessageInFlightCount: () => proactiveMessageInFlightRef.current.size,

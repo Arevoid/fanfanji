@@ -32,9 +32,7 @@ async function extractWithCapacityRecovery(context: MemoryExtractionContext, ext
     return { extractedMemories: [...left.extractedMemories, ...right.extractedMemories], acceptedClaims: [...left.acceptedClaims, ...right.acceptedClaims],
       rejectedCandidateCount: left.rejectedCandidateCount + right.rejectedCandidateCount,
       valueSkippedCount:(left.valueSkippedCount||0)+(right.valueSkippedCount||0),
-      structuredCandidatesV2: [...(left.structuredCandidatesV2 || []), ...(right.structuredCandidatesV2 || [])],
-      shadowCandidatesV2: [...(left.shadowCandidatesV2 || []), ...(right.shadowCandidatesV2 || [])],
-      rejectedCandidates: [...(left.rejectedCandidates || []), ...(right.rejectedCandidates || [])] };
+      structuredCandidatesV2: [...(left.structuredCandidatesV2 || []), ...(right.structuredCandidatesV2 || [])] };
   };
   return run(context.recentMessages);
 }

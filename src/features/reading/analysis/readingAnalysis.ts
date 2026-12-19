@@ -182,39 +182,6 @@ export function markReadingAnalysisFailed(input: {
   return persist(saveReadingAnalysisTask(next), next);
 }
 
-interface ReadingChapterAnalysisRequest {
-  scope: ReadingAnalysisScope;
-  chapterId: string;
-  chapterTitle: string;
-  chapterText: string;
-  previousSummary?: string;
-  nextSummary?: string;
-}
-
-/** Builds a bounded, chapter-scoped API payload; never accepts a whole-book body. */
-export function prepareChapterAnalysisRequest(input: {
-  scope: ReadingAnalysisScope;
-  chapterId: string;
-  chapterText: string;
-  previousSummary?: string;
-  nextSummary?: string;
-}): ReadingChapterAnalysisRequest {
-  const chapter = requireChapter(input.scope, input.chapterId);
-  const chapterText = trim(input.chapterText, 16000);
-  if (!chapterText)
-    throw new ReadingAnalysisError("章节正文不能为空", "invalid-input");
-  return {
-    scope: input.scope,
-    chapterId: chapter.id,
-    chapterTitle: chapter.title,
-    chapterText,
-    previousSummary: input.previousSummary
-      ? trim(input.previousSummary, 2000)
-      : undefined,
-    nextSummary: input.nextSummary ? trim(input.nextSummary, 2000) : undefined,
-  };
-}
-
 export function saveAnalysisEntity(
   entity: ReadingAnalysisEntity,
 ): ReadingAnalysisEntity {

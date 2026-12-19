@@ -4,7 +4,6 @@ import { installCharacterOwnershipBootstrapDevApi, readCharacterRepositoryForOwn
 import { installDedicatedRelationBootstrapDevApi, readRelationshipRepositoryForDedicatedBootstrap, type DedicatedRelationBootstrapOptions, type DedicatedRelationInspectorResult } from "./dedicatedRelationBootstrapDev";
 import { installMultiScopeFixtureDevApi } from "./multiScopeFixtureDev";
 import { installPortableDirectChatFixtureDevApi } from "./portableDirectChatFixtureDev";
-import { persistDirectChatMemoryLongEvidenceArtifact } from "../chat/services/directChatMemoryLongEvidencePersistenceClient";
 import type { Character, Message, UserSettings, UserSettingsUpdate } from "../../types";
 import type { CharacterRelationship } from "../../domain/relationship/characterRelationship";
 
@@ -24,7 +23,6 @@ const CHARACTER_OWNERSHIP_GLOBAL = "__fanfanjiCharacterOwnershipBootstrap" as co
 const DEDICATED_RELATION_GLOBAL = "__fanfanjiDedicatedRelationBootstrap" as const;
 const PORTABLE_FIXTURE_GLOBAL = "__fanfanjiPortableDirectChatFixture" as const;
 const MULTI_SCOPE_GLOBAL = "__fanfanjiMultiScopeFixture" as const;
-const LONG_EVIDENCE_GLOBAL = "__fanfanjiMemoryAdmissionLongEvidence" as const;
 
 type CharacterOwnershipApi = {
   bootstrap: (options?: CharacterOwnershipBootstrapOptions) => Promise<CharacterOwnershipBootstrapResult>;
@@ -36,30 +34,16 @@ type DedicatedRelationApi = {
   inspectDedicatedEvidenceFixture: (options?: DedicatedRelationBootstrapOptions) => Promise<DedicatedRelationInspectorResult>;
 };
 
-interface LongEvidenceApi {
-  clear: () => void;
-  enable: () => void;
-  disable: () => void;
-  clearWindow: () => void;
-  createWindowToken: () => string;
-  startWindow: (windowToken: string) => number | null;
-  finishWindow: () => void;
-  summary: () => unknown;
-  exportJson: () => string;
-}
-
 const runtime = (): typeof globalThis & {
   [CHARACTER_OWNERSHIP_GLOBAL]?: CharacterOwnershipApi;
   [DEDICATED_RELATION_GLOBAL]?: DedicatedRelationApi;
   [PORTABLE_FIXTURE_GLOBAL]?: { bootstrap: () => Promise<unknown>; inspect: () => Promise<unknown> };
   [MULTI_SCOPE_GLOBAL]?: { bootstrap: (options: { fixtureId: string }) => Promise<unknown>; inspect: (options: { fixtureId: string }) => Promise<unknown> };
-  [LONG_EVIDENCE_GLOBAL]?: LongEvidenceApi;
 } => globalThis as typeof globalThis & {
   [CHARACTER_OWNERSHIP_GLOBAL]?: CharacterOwnershipApi;
   [DEDICATED_RELATION_GLOBAL]?: DedicatedRelationApi;
   [PORTABLE_FIXTURE_GLOBAL]?: { bootstrap: () => Promise<unknown>; inspect: () => Promise<unknown> };
   [MULTI_SCOPE_GLOBAL]?: { bootstrap: (options: { fixtureId: string }) => Promise<unknown>; inspect: (options: { fixtureId: string }) => Promise<unknown> };
-  [LONG_EVIDENCE_GLOBAL]?: LongEvidenceApi;
 };
 
 const waitForHydration = async (isHydrated: () => boolean): Promise<void> => {
@@ -68,7 +52,7 @@ const waitForHydration = async (isHydrated: () => boolean): Promise<void> => {
   }
 };
 
-/** Installs all synthetic/evidence APIs only from the DEV-only dynamic chunk. */
+/** Installs all synthetic fixture APIs only from the DEV-only dynamic chunk. */
 export function installDevRuntimeControls(dependencies: DevRuntimeControlsDependencies): () => void {
   const disposers = [
     installCharacterOwnershipBootstrapDevApi({
@@ -160,7 +144,6 @@ export function installDevRuntimeControls(dependencies: DevRuntimeControlsDepend
   const portableAction = bootstrapQuery.get("portableDirectChatFixture") === "1"
     ? "bootstrap"
     : bootstrapQuery.get("inspectPortableDirectChatFixture") === "1" ? "inspect" : null;
-  const evidenceAction = bootstrapQuery.get("memoryEvidence");
 
   const run = async (): Promise<void> => {
     if (requestedCharacterAction || requestedRelationAction || multiScopeFixture || portableAction) {
@@ -195,37 +178,7 @@ export function installDevRuntimeControls(dependencies: DevRuntimeControlsDepend
         if (!cancelled) console.info("[dev] portable Direct Chat fixture result", JSON.stringify(result));
       }
     }
-    if (evidenceAction) {
-      const module = await import("../chat/services/directChatMemoryLongEvidenceCollector");
-      if (cancelled) return;
-      const api = runtime()[LONG_EVIDENCE_GLOBAL];
-      if (api) {
-        if (evidenceAction === "start") {
-          api.clearWindow();
-          api.clear();
-          api.enable();
-          console.info("[dev] memory evidence window started", JSON.stringify({ started: api.startWindow(api.createWindowToken()) !== null }));
-        } else if (evidenceAction === "finish") {
-          api.finishWindow();
-          api.disable();
-          console.info("[dev] memory evidence window finished", JSON.stringify(api.summary()));
-          const persistence = await persistDirectChatMemoryLongEvidenceArtifact(api.exportJson());
-          console.info("[dev] memory evidence persistence", JSON.stringify({
-            status: persistence.status,
-            reason: persistence.reason,
-            windowFingerprint: persistence.windowFingerprint,
-            reviewerBefore: persistence.reviewerBefore,
-            reviewerAfter: persistence.reviewerAfter,
-          }));
-        } else if (evidenceAction === "summary") {
-          console.info("[dev] memory evidence summary", JSON.stringify(api.summary()));
-        } else if (evidenceAction === "export") {
-          console.info("[dev] memory evidence export", api.exportJson());
-        }
-      }
-      void module;
-    }
-    if (!cancelled && (requestedCharacterAction || requestedRelationAction || multiScopeFixture || portableAction || evidenceAction)) {
+    if (!cancelled && (requestedCharacterAction || requestedRelationAction || multiScopeFixture || portableAction)) {
       window.history.replaceState({}, "", window.location.pathname);
     }
   };

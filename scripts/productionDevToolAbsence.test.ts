@@ -65,10 +65,6 @@ try {
     "src/features/archives/dedicatedRelationBootstrapDev.ts",
     "src/features/archives/portableDirectChatFixtureDev.ts",
     "src/features/archives/multiScopeFixtureDev.ts",
-    "src/features/chat/services/directChatMemoryLongEvidenceCollector.ts",
-    "src/features/chat/services/directChatMemoryAdmissionShadowTelemetry.ts",
-    "src/features/chat/services/directChatMemorySafetyVetoShadow.ts",
-    "src/features/chat/services/directChatMemorySafetyVetoCanary.ts",
   ];
   for (const relative of guardedSources) {
     const source = readFileSync(path.join(projectRoot, relative), "utf8");

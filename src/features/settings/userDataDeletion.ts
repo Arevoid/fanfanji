@@ -51,7 +51,7 @@ export const USER_DATA_APP_OPTIONS: readonly UserDataAppOption[] = [
   { id: "diary", label: "日记", description: "日记正文、分享和草稿" },
   { id: "notes", label: "备忘录", description: "备忘录、待办和聊天引用记录" },
   { id: "schedule", label: "日程", description: "日程和提醒安排" },
-  { id: "music", label: "音乐", description: "曲目、歌单、播放记录和音乐小组件状态" },
+  { id: "music", label: "音乐", description: "曲目、播放记录和音乐小组件状态" },
   { id: "reading", label: "阅读", description: "书籍、共读、分析和阅读资源" },
   { id: "cinema", label: "影视", description: "影视条目和本地视频资源" },
   { id: "offline", label: "线下", description: "线下剧本、设置和本地故事" },

@@ -15,10 +15,7 @@ export type PromptScenario =
   | "diary"
   | "inner-voice"
   | "forum-thread"
-  | "forum-activity"
-  | "forum-story-initial"
-  | "forum-story-comment"
-  | "forum-story-update";
+  | "forum-activity";
 
 export interface PromptHistoryEntry {
   // apiChat historically accepts the caller's role string without narrowing it.

@@ -23,11 +23,6 @@ import {
 import {
   copyRuntimeExtractionLineage,
 } from "../../features/characterKnowledge/services/knowledgeExtractionProtocol";
-import type {
-  MemoryExtractionCandidateV2,
-  MemoryExtractionRejectionDiagnostic,
-} from "./memoryExtractionSchema";
-import { buildMemoryShadowCorrelationKey } from "./memoryShadowCorrelation";
 
 const hasTruthScope = (context: MemoryExtractionContext): boolean => Boolean(
   context.relationId?.trim()
@@ -57,66 +52,6 @@ const containsEvidence = (source: string, quote: string): boolean => {
   const normalizedQuote = normalizeEvidenceText(quote);
   return Boolean(normalizedQuote) && normalizedSource.includes(normalizedQuote);
 };
-
-/**
- * Correlation is based on source references and temporal status, never array position or
- * statement text. The token is opaque to shadow consumers and is not exported.
- */
-const candidateCorrelationKey = (input: {
-  sourceMessageIds: readonly string[];
-  temporalStatus: string;
-}): string | undefined => {
-  return buildMemoryShadowCorrelationKey(input.sourceMessageIds, input.temporalStatus);
-};
-
-const candidateKindForLegacyKind = (
-  kind: KnowledgeWriteCandidate["kind"],
-): MemoryExtractionCandidateV2["kind"] => {
-  switch (kind) {
-    case "fact": return "fact";
-    case "plan": return "plan";
-    case "belief": return "belief";
-    case "preference": return "fact";
-    case "hypothesis": return "belief";
-    default: return "unknown";
-  }
-};
-
-const shadowCandidateFromPayload = (
-  payload: {
-    statement: string;
-    kind: KnowledgeWriteCandidate["kind"];
-    subject: KnowledgeWriteCandidate["subject"];
-    temporalStatus: KnowledgeWriteCandidate["temporalStatus"];
-    sourceMessageIds: readonly string[];
-    evidenceQuote: string;
-  },
-): MemoryExtractionCandidateV2 => {
-  const candidate: MemoryExtractionCandidateV2 = {
-    schemaVersion: 2,
-    kind: candidateKindForLegacyKind(payload.kind),
-    ...(payload.kind === "preference" ? { semanticFacet: "preference", durability: "unknown" as const } : {}),
-    ...(payload.kind === "hypothesis" ? { semanticFacet: "hypothesis" } : {}),
-    epistemicStatus: payload.kind === "belief" || payload.kind === "hypothesis" ? "uncertain" : "unknown",
-    ...(payload.kind === "plan" ? { planLifecycle: "unknown" as const } : {}),
-    statement: payload.statement,
-    temporalStatus: payload.temporalStatus,
-    sourceMessageIds: payload.sourceMessageIds,
-    evidenceQuote: payload.evidenceQuote,
-    actorRole: payload.subject === "user" || payload.subject === "character" || payload.subject === "relationship" || payload.subject === "other"
-      ? payload.subject
-      : undefined,
-  };
-  copyRuntimeExtractionLineage(payload, candidate);
-  return candidate;
-};
-
-const diagnostic = (input: Omit<MemoryExtractionRejectionDiagnostic, "decision"> & {
-  decision: MemoryExtractionRejectionDiagnostic["decision"];
-}): MemoryExtractionRejectionDiagnostic => ({
-  ...input,
-  ...(input.correlationKey ? { correlationKey: input.correlationKey } : {}),
-});
 
 export async function extractMemories(
   context: MemoryExtractionContext,
@@ -189,7 +124,7 @@ export async function extractMemories(
     relationId: context.relationId,
     conversationId: context.conversationId,
     parentActionId: context.parentActionId,
-    ...(context.enableMemoryExtractionV2Shadow ? { enableV2Shadow: true } : {}),
+    ...(context.enablePlanLifecycleSignal ? { enableV2Shadow: true } : {}),
     ...((context.scenario === "offline" || context.scenario === "immediate-summary") ? { scenario: context.scenario } : {}),
   };
   const data = await extractApi(extractionParams);
@@ -215,7 +150,6 @@ export async function extractMemories(
       extractedMemories: [],
       acceptedClaims: [],
       rejectedCandidateCount: 0,
-      rejectedCandidates: [],
       apiError: data.error,
     });
   }
@@ -227,7 +161,6 @@ export async function extractMemories(
       acceptedClaims: [],
       rejectedCandidateCount: 0,
       ...(structuredCandidatesV2 ? { structuredCandidatesV2 } : {}),
-      rejectedCandidates: [],
       ...(structuredCandidatesV2 ? {} : { apiError: data.error || "提炼失败，未提取到有效记忆或API请求出错" }),
     });
   }
@@ -266,37 +199,21 @@ export async function extractMemories(
   if (rawItems.length >= MEMORY_EXTRACTION_CANDIDATE_LIMIT) return withSourceEnvelope({
     extractedMemories: [], acceptedClaims: [], rejectedCandidateCount: 0, apiError: MEMORY_EXTRACTION_CAPACITY_ERROR,
   });
-  const collectDiagnostics = context.enableAdmissionShadowObservation === true;
-
   // A memory without a complete relationship scope cannot be attributed to a
   // specific user's relationship. Keep the result visible to the caller as a
   // rejected extraction, but never manufacture a legacy long-term MemoryItem.
   // This closes the old characterId-only fallback that could leak facts across
   // identities or conversations.
   if (!hasTruthScope(context)) {
-    const rejectedCandidates = collectDiagnostics ? rawItems.map((item) => {
-      const sourceMessageIds = item && typeof item === "object" && !Array.isArray(item)
-        && Array.isArray((item as Record<string, unknown>).sourceMessageIds)
-        ? ((item as Record<string, unknown>).sourceMessageIds as unknown[]).filter((id): id is string => typeof id === "string")
-        : [];
-      return diagnostic({
-        decision: "rejected",
-        stage: "knowledge_gate",
-        reason: "insufficient_scope",
-        sourceMessageCount: sourceMessageIds.length,
-      });
-    }) : undefined;
     return withSourceEnvelope({
       extractedMemories: [],
       acceptedClaims: [],
       rejectedCandidateCount: rawItems.length,
       ...(structuredCandidatesV2 ? { structuredCandidatesV2 } : {}),
-      ...(rejectedCandidates ? { rejectedCandidates } : {}),
     });
   }
 
   const allowedMessageIds = new Set(context.recentMessages.map((message) => message.id));
-  const parserDiagnostics: MemoryExtractionRejectionDiagnostic[] = [];
   const payloadEntries = resolvedRawItems
     .map((item, index) => ({ item, index, payload: normalizeExtractedKnowledgeCandidate(item, allowedMessageIds) }))
     .filter((entry): entry is typeof entry & { payload: NonNullable<typeof entry.payload> } => {
@@ -304,16 +221,6 @@ export async function extractMemories(
         copyRuntimeExtractionLineage(entry.item && typeof entry.item === "object" ? entry.item : undefined, entry.payload);
         return true;
       }
-      const sourceMessageIds = entry.item && typeof entry.item === "object" && !Array.isArray(entry.item)
-        && Array.isArray((entry.item as Record<string, unknown>).sourceMessageIds)
-        ? ((entry.item as Record<string, unknown>).sourceMessageIds as unknown[]).filter((id): id is string => typeof id === "string")
-        : [];
-      if (collectDiagnostics) parserDiagnostics.push(diagnostic({
-        decision: "incomparable",
-        stage: "parser",
-        reason: "candidate_unavailable",
-        sourceMessageCount: sourceMessageIds.length,
-      }));
       return false;
     })
     ; // Every valid candidate is evaluated; batching bounds the input instead of silently losing the tail.
@@ -376,33 +283,11 @@ export async function extractMemories(
   const acceptedClaims: KnowledgeClaim[] = [];
   const impressionCandidates: unknown[] = [];
   const displayTextByClaimId = new Map<string, string>();
-  const legacyDiagnostics: MemoryExtractionRejectionDiagnostic[] = [...parserDiagnostics];
-  const diagnosticForPayload = (
-    payload: NonNullable<typeof payloadEntries[number]["payload"]>,
-    input: Omit<MemoryExtractionRejectionDiagnostic, "decision"> & {
-      decision: MemoryExtractionRejectionDiagnostic["decision"];
-    },
-  ): MemoryExtractionRejectionDiagnostic => {
-    const next = diagnostic(input);
-    copyRuntimeExtractionLineage(payload, next);
-    return next;
-  };
   let rejectedCandidateCount = rawItems.length - payloads.length;
 
   payloadEntries.forEach(({ payload, index }) => {
-    const correlationKey = candidateCorrelationKey(payload);
-    const sourceMessageCount = payload.sourceMessageIds.length;
     if (filteredStatements && !filteredStatements.has(payload.statement)) {
       rejectedCandidateCount += 1;
-      if (collectDiagnostics) legacyDiagnostics.push(diagnosticForPayload(payload, {
-        decision: "rejected",
-        stage: "knowledge_gate",
-        reason: "filtered",
-        candidateKind: candidateKindForLegacyKind(payload.kind),
-        sourceMessageCount,
-        temporalStatus: payload.temporalStatus,
-        correlationKey,
-      }));
       return;
     }
     const sourceMessages = payload.sourceMessageIds
@@ -416,15 +301,6 @@ export async function extractMemories(
       }), payload.evidenceQuote));
     if (!quotedMessage) {
       rejectedCandidateCount += 1;
-      if (collectDiagnostics) legacyDiagnostics.push(diagnosticForPayload(payload, {
-        decision: "rejected",
-        stage: "knowledge_gate",
-        reason: "evidence_not_found",
-        candidateKind: candidateKindForLegacyKind(payload.kind),
-        sourceMessageCount,
-        temporalStatus: payload.temporalStatus,
-        correlationKey,
-      }));
       return;
     }
     const isVerifiedUserEvidence = Boolean(quotedMessage
@@ -444,15 +320,6 @@ export async function extractMemories(
       : isVerifiedUserEvidence ? payload.evidenceQuote : payload.statement;
     if (context.filterItems && context.filterItems([statement]).length === 0) {
       rejectedCandidateCount += 1;
-      if (collectDiagnostics) legacyDiagnostics.push(diagnosticForPayload(payload, {
-        decision: "rejected",
-        stage: "knowledge_gate",
-        reason: "filtered",
-        candidateKind: candidateKindForLegacyKind(payload.kind),
-        sourceMessageCount,
-        temporalStatus: payload.temporalStatus,
-        correlationKey,
-      }));
       return;
     }
     const sourceKind = context.scenario === "offline" ? "offline_story" as const : "user_message" as const;
@@ -542,42 +409,25 @@ export async function extractMemories(
       }
       decision.claim.continuityVersion = 1;
       if (target && reviewed.has(index * 2)) authorizeSemanticTransition(decision.claim, target);
+      // WeakMap-only lineage so the cancelled-plan brake can pair this claim
+      // with the plan-lifecycle signal from the same raw model item. It is
+      // never serialized into the claim or any durable record.
+      copyRuntimeExtractionLineage(payload, decision.claim);
       acceptedClaims.push(decision.claim);
       if (payload.impression && !ownExperience && payload.subject === "user") {
         impressionCandidates.push({ ...payload.impression, sourceClaimIds: [decision.claim.id] });
       }
-      if (collectDiagnostics) legacyDiagnostics.push(diagnosticForPayload(payload, {
-        decision: "accepted",
-        stage: "knowledge_gate",
-        reason: "accepted",
-        candidateKind: candidateKindForLegacyKind(payload.kind),
-        sourceMessageCount,
-        temporalStatus: payload.temporalStatus,
-        correlationKey,
-      }));
       displayTextByClaimId.set(
         decision.claim.id,
         decision.claim.statement,
       );
     } else {
       rejectedCandidateCount += 1;
-      if (collectDiagnostics) legacyDiagnostics.push(diagnosticForPayload(payload, {
-        decision: "rejected",
-        stage: "knowledge_gate",
-        reason: `knowledge_write_${"reason" in decision ? decision.reason : "rejected"}`,
-        candidateKind: candidateKindForLegacyKind(payload.kind),
-        sourceMessageCount,
-        temporalStatus: payload.temporalStatus,
-        correlationKey,
-      }));
     }
   });
 
-  const shadowCandidatesV2 = context.enableAdmissionShadowObservation
-    ? payloads.map(shadowCandidateFromPayload)
-    : undefined;
   if (reviewUnavailable) return withSourceEnvelope({ extractedMemories: [], acceptedClaims, rejectedCandidateCount,
-    apiError: "semantic_review_unavailable", ...(collectDiagnostics ? { rejectedCandidates: legacyDiagnostics } : {}) });
+    apiError: "semantic_review_unavailable" });
 
   const subjectiveExperiences = acceptedClaims.filter(claim => claim.source.experience);
   const claimsForSettingsReview = acceptedClaims.filter(claim => !claim.source.experience);
@@ -609,8 +459,6 @@ export async function extractMemories(
       impressionCandidates,
       rejectedCandidateCount,
       ...(structuredCandidatesV2 ? { structuredCandidatesV2 } : {}),
-      ...(shadowCandidatesV2 ? { shadowCandidatesV2 } : {}),
-      ...(collectDiagnostics ? { rejectedCandidates: legacyDiagnostics } : {}),
     });
   }
 
@@ -636,8 +484,6 @@ export async function extractMemories(
       impressionCandidates,
       rejectedCandidateCount,
       ...(structuredCandidatesV2 ? { structuredCandidatesV2 } : {}),
-      ...(shadowCandidatesV2 ? { shadowCandidatesV2 } : {}),
-      ...(collectDiagnostics ? { rejectedCandidates: legacyDiagnostics } : {}),
     })
     : withSourceEnvelope({
       extractedMemories: [candidate],
@@ -645,7 +491,5 @@ export async function extractMemories(
       impressionCandidates,
       rejectedCandidateCount,
       ...(structuredCandidatesV2 ? { structuredCandidatesV2 } : {}),
-      ...(shadowCandidatesV2 ? { shadowCandidatesV2 } : {}),
-      ...(collectDiagnostics ? { rejectedCandidates: legacyDiagnostics } : {}),
     });
 }

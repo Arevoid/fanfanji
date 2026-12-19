@@ -27,36 +27,7 @@ import {
 } from "../../../core/memory/memoryProjectionEnqueue";
 import { apiChat, apiExtractMemoriesWithModelFallback } from "../../../utils/apiHelper";
 import { beginMemoryExtractionTask, finishMemoryExtractionTask, memoryExtractionSourcesStillCurrent,isMemoryExtractionTaskPending } from "../../characterKnowledge/services/memoryExtractionTaskService";
-import { createAiActionId } from "../../../core/monitoring/aiRequestLedger";
-import { observeDirectChatMemoryAdmissionShadow } from "../services/directChatMemoryAdmissionShadow";
-import {
-  isDirectChatMemoryAdmissionShadowEvidenceEnabled,
-  recordDirectChatMemoryAdmissionShadowEvidence,
-} from "../services/directChatMemoryAdmissionShadowTelemetry";
-import {
-  configureDirectChatMemorySafetyVetoShadow,
-  evaluateDirectChatSafetyVetoShadowForExtraction,
-  isDirectChatMemorySafetyVetoShadowEnabled,
-} from "../services/directChatMemorySafetyVetoShadow";
-import {
-  applyDirectChatMemorySafetyVetoCanary,
-  isDirectChatMemorySafetyVetoCanaryEnabled,
-  type DirectChatMemorySafetyVetoCanaryResult,
-} from "../services/directChatMemorySafetyVetoCanary";
-import {
-  isMemoryAdmissionV2Promoted,
-  MEMORY_ADMISSION_V2_PROMOTION_POLICY_VERSION,
-} from "../services/directChatMemoryAdmissionPromotion";
-import type { DirectChatMemoryAdmissionShadowResult } from "../services/directChatMemoryAdmissionShadow";
-import type { DirectChatMemorySafetyVetoShadowEvaluation } from "../services/directChatMemorySafetyVetoShadow";
-import {
-  getDirectChatMemoryLongEvidenceCollectorInstanceOrdinal,
-  getDirectChatMemoryLongEvidenceSummary,
-  isDirectChatMemoryLongEvidenceCollectorEnabled,
-  observeDirectChatMemoryLongEvidenceRuntime,
-  readDirectChatMemoryCanonicalReadback,
-} from "../services/directChatMemoryLongEvidenceRuntime";
-import { recordDirectChatMemoryEvidenceTrace } from "../services/directChatMemoryEvidenceTrace";
+import { filterCancelledPlanClaims } from "../services/directChatCancelledPlanFilter";
 import { currentDevDiagnosticMode, isDevDiagnosticRuntime, registerDevModuleTrace } from "../../../core/runtime/devDiagnostics";
 
 registerDevModuleTrace({
@@ -70,26 +41,12 @@ registerDevModuleTrace({
 
 type DirectScope = { characterId: string; relationId: string; userIdentityId: string; conversationId: string };
 
-type MemoryExtractionPersistenceMode = "production_equivalent_write" | "observation_only";
-
 interface MemoryExtractionRunOptions {
   preserveArchiveCursor?:boolean;
-  persistenceMode?: MemoryExtractionPersistenceMode;
-  /** Dev-only characterization may opt into the additive V2 prompt. */
-  enableV2Metadata?: boolean;
   /** Internal marker for the normal automatic Direct Chat completion path. */
   automatic?: boolean;
   /** Retry a high-value empty extraction without changing the archive range. */
   retryHighValue?: boolean;
-}
-
-interface MemoryExtractionRunDiagnostics {
-  status: "completed" | "ACTIVE_DIRECT_SCOPE_UNAVAILABLE" | "NO_MESSAGES" | "FAILED";
-  scopeAvailable: boolean;
-  messageCount: number;
-  providerRequestObserved: boolean;
-  candidateCount: number;
-  persistenceMode: MemoryExtractionPersistenceMode;
 }
 
 /**
@@ -173,43 +130,17 @@ export function useChatMemoryExtraction({
 }: ChatMemoryExtractionOptions) {
   const settings = globalSettings;
   const lastArchiveFeedbackRef = useRef<MemoryArchiveStats | null>(null);
-  const lastRunDiagnosticsRef = useRef<MemoryExtractionRunDiagnostics>({
-    status: "NO_MESSAGES",
-    scopeAvailable: false,
-    messageCount: 0,
-    providerRequestObserved: false,
-    candidateCount: 0,
-    persistenceMode: "production_equivalent_write",
-  });
 
   const handleExtractMemories = async (
     manualMessagesOverride?: Message[],
     runOptions: MemoryExtractionRunOptions = {},
   ) => {
-    const persistenceMode = runOptions.persistenceMode || "production_equivalent_write";
     const isAutomaticDirectChat = runOptions.automatic === true;
-    const scopeAvailable = Boolean(activeDirectScope && activeCharacter && !activeCharacter.isGroupChat);
     if (!activeChatCharId || !activeCharacter) {
-      lastRunDiagnosticsRef.current = {
-        status: "ACTIVE_DIRECT_SCOPE_UNAVAILABLE",
-        scopeAvailable: false,
-        messageCount: 0,
-        providerRequestObserved: false,
-        candidateCount: 0,
-        persistenceMode,
-      };
       return 0;
     }
 
     lastArchiveFeedbackRef.current = null;
-    lastRunDiagnosticsRef.current = {
-      status: "NO_MESSAGES",
-      scopeAvailable,
-      messageCount: 0,
-      providerRequestObserved: false,
-      candidateCount: 0,
-      persistenceMode,
-    };
     setIsCompressingMemory(true);
     const ownedTasks: NonNullable<ReturnType<typeof beginMemoryExtractionTask>>[] = [];
     try {
@@ -226,37 +157,12 @@ export function useChatMemoryExtraction({
         manualMessagesOverride,
       );
       if (unarchivedMessages.length === 0) {
-        lastRunDiagnosticsRef.current = {
-          status: "NO_MESSAGES",
-          scopeAvailable,
-          messageCount: 0,
-          providerRequestObserved: false,
-          candidateCount: 0,
-          persistenceMode,
-        };
         return 0;
       }
       const archiveBatchSize = getChatArchiveBatchSize(activeCharacter,isAutomaticDirectChat);
       const archiveBatches = isAutomaticDirectChat
         ? splitChatArchiveTurnBatches(unarchivedMessages, archiveBatchSize)
         : splitChatArchiveBatches(unarchivedMessages, archiveBatchSize);
-      // A formal long-evidence window needs the same admission observation
-      // seam even when the standalone Shadow/Canary toggles are off. This is
-      // dev-only metadata ingestion; it does not grant write authority or
-      // alter the production extraction result.
-      const longEvidenceEnabled = isAutomaticDirectChat
-        && !activeCharacter.isGroupChat
-        && activeDirectScope !== undefined
-        && isDirectChatMemoryLongEvidenceCollectorEnabled();
-      const longEvidenceCollectorSummary = getDirectChatMemoryLongEvidenceSummary();
-      recordDirectChatMemoryEvidenceTrace({
-        stage: "long_evidence_gate_checked",
-        timestamp: Date.now(),
-        longEvidenceEnabled,
-        collectorActive: longEvidenceCollectorSummary.enabled,
-        hasWindow: longEvidenceCollectorSummary.windowState === "active",
-        collectorInstanceOrdinal: getDirectChatMemoryLongEvidenceCollectorInstanceOrdinal(),
-      });
       let totalExtracted = 0;
       const archiveStats: MemoryArchiveStats = {
         sourceMessageCount: 0,
@@ -266,29 +172,6 @@ export function useChatMemoryExtraction({
         compatibilityCount: 0,
         rejectedCandidateCount: 0,
       };
-      const observationPathEligible = isAutomaticDirectChat || manualMessagesOverride === undefined;
-      const canaryEnabled = !activeCharacter.isGroupChat
-        && activeDirectScope !== undefined
-        && observationPathEligible
-        && isDirectChatMemorySafetyVetoCanaryEnabled();
-      if (canaryEnabled) {
-        // The promoted policy keeps the same-operation fail-open Safety shadow
-        // beside the candidate-local brake. Dev/local callers retain the old
-        // explicit-debug path and are not silently promoted.
-        configureDirectChatMemorySafetyVetoShadow({
-          enabled: true,
-          ...(isMemoryAdmissionV2Promoted()
-            ? { productionPolicy: MEMORY_ADMISSION_V2_PROMOTION_POLICY_VERSION }
-            : {}),
-        });
-      }
-      const admissionShadowEnabled = observationPathEligible && isDirectChatMemoryAdmissionShadowEvidenceEnabled();
-      const safetyShadowEnabled = observationPathEligible
-        && (isDirectChatMemorySafetyVetoShadowEnabled() || canaryEnabled);
-      const admissionObservationEnabled = admissionShadowEnabled
-        || safetyShadowEnabled
-        || canaryEnabled
-        || longEvidenceEnabled;
       const markArchiveProgress = async (lastMessage: Message): Promise<boolean> => {
         if(runOptions.preserveArchiveCursor)return true;
         if (activeCharacter.isGroupChat) {
@@ -406,50 +289,16 @@ export function useChatMemoryExtraction({
       }
 
       if (!activeDirectScope) {
-        lastRunDiagnosticsRef.current = {
-          status: "ACTIVE_DIRECT_SCOPE_UNAVAILABLE",
-          scopeAvailable: false,
-          messageCount: unarchivedMessages.length,
-          providerRequestObserved: false,
-          candidateCount: 0,
-          persistenceMode,
-        };
         return 0;
       }
       const extractionScope = activeDirectScope;
       for (const messagesToCompress of archiveBatches) {
-        const task = persistenceMode === "observation_only" ? undefined : beginMemoryExtractionTask(extractionScope, messagesToCompress);
-        if (persistenceMode !== "observation_only" && !task) return -1;
-        if (task) ownedTasks.push(task);
+        const task = beginMemoryExtractionTask(extractionScope, messagesToCompress);
+        if (!task) return -1;
+        ownedTasks.push(task);
         archiveStats.sourceMessageCount += messagesToCompress.length;
-        const longEvidenceBefore = longEvidenceEnabled
-          ? await readDirectChatMemoryCanonicalReadback(extractionScope).catch(() => undefined)
-          : undefined;
-        recordDirectChatMemoryEvidenceTrace({
-          stage: "before_snapshot_present",
-          timestamp: Date.now(),
-          longEvidenceEnabled,
-          collectorActive: getDirectChatMemoryLongEvidenceSummary().enabled,
-          hasWindow: getDirectChatMemoryLongEvidenceSummary().windowState === "active",
-          hasLongEvidenceBefore: Boolean(longEvidenceBefore),
-        });
-        const extractionStartedAt = longEvidenceEnabled ? Date.now() : undefined;
-        const logicalActionId = longEvidenceEnabled ? createAiActionId() : undefined;
-        recordDirectChatMemoryEvidenceTrace({
-          stage: "logical_action_id_created",
-          timestamp: Date.now(),
-          longEvidenceEnabled,
-          collectorActive: getDirectChatMemoryLongEvidenceSummary().enabled,
-          hasWindow: getDirectChatMemoryLongEvidenceSummary().windowState === "active",
-          hasLogicalActionId: Boolean(logicalActionId),
-        });
         const isDelicate = activeCharacter.archiveTemplateType === "delicate";
         const headerLabel = isDelicate ? "【心境日记归档 (细腻版)】" : "【精炼归档事件日志 (精炼版)】";
-        lastRunDiagnosticsRef.current = {
-          ...lastRunDiagnosticsRef.current,
-          providerRequestObserved: true,
-          messageCount: unarchivedMessages.length,
-        };
         const result = await MemoryService.extractMemories({
           singlePass: true,
           requireFactResolution: true,
@@ -465,16 +314,9 @@ export function useChatMemoryExtraction({
             userIdentityId: extractionScope.userIdentityId, conversationId: extractionScope.conversationId }, settings, query),
           existingMemories: [],
           scenario: "chat",
-          // The controller supplies an explicit eligible batch for automatic
-          // Direct Chat extraction; manual archive actions leave this off.
-          ...(manualMessagesOverride !== undefined || runOptions.enableV2Metadata || runOptions.retryHighValue || canaryEnabled
-            ? { enableMemoryExtractionV2Shadow: true }
-            : {}),
-          // Stage 4D-2 observation derives a V2 candidate from this same
-          // response without changing the extraction Prompt or Provider call.
-          ...(admissionObservationEnabled
-            ? { enableAdmissionShadowObservation: true }
-            : {}),
+          // Always request the slim plan-lifecycle signal so the
+          // cancelled-plan brake below can run on every Direct Chat batch.
+          enablePlanLifecycleSignal: true,
           apiKey: settings.apiKey,
           model: (settings.selectedModel || "gemini-3.5-flash"),
           apiEndpoint: settings.apiEndpoint,
@@ -484,100 +326,21 @@ export function useChatMemoryExtraction({
           formatContent: (items, formatOptions) => isDelicate
             ? formatDelicateMemoryDiary(headerLabel, formatOptions?.displayItems || items)
             : formatExtractedMemorySummary(headerLabel, items),
-        }, (params) => apiExtractMemoriesWithModelFallback(
-          logicalActionId ? { ...params, logicalActionId } : params,
-          settings.selectedModel,
-        ));
+        }, (params) => apiExtractMemoriesWithModelFallback(params, settings.selectedModel));
         if (result.apiError) {
           console.error("Extract memory API error:", result.apiError);
-          lastRunDiagnosticsRef.current = {
-            ...lastRunDiagnosticsRef.current,
-            status: "FAILED",
-            messageCount: unarchivedMessages.length,
-          };
           return -1;
         }
-        recordDirectChatMemoryEvidenceTrace({
-          stage: "extraction_completed",
-          timestamp: Date.now(),
-          longEvidenceEnabled,
-          collectorActive: getDirectChatMemoryLongEvidenceSummary().enabled,
-          hasWindow: getDirectChatMemoryLongEvidenceSummary().windowState === "active",
-          hasLogicalActionId: Boolean(logicalActionId),
-          hasLongEvidenceBefore: Boolean(longEvidenceBefore),
-          shadowCandidateCount: Array.isArray(result.shadowCandidatesV2) ? result.shadowCandidatesV2.length : 0,
+        // Cancelled-plan brake: the only surviving admission rule. A plan
+        // claim the model itself marked cancelled is dropped before the
+        // canonical write; every ambiguity fails open to the legacy write.
+        const { filteredAcceptedClaims, suppressedCount } = filterCancelledPlanClaims({
+          claims: result.acceptedClaims,
+          structuredCandidatesV2: result.structuredCandidatesV2,
+          scope: extractionScope,
+          allowedSourceMessageIds: new Set(messagesToCompress.map((message) => message.id)),
         });
-        lastRunDiagnosticsRef.current = {
-          ...lastRunDiagnosticsRef.current,
-          candidateCount: lastRunDiagnosticsRef.current.candidateCount
-            + (result.shadowCandidatesV2?.length ?? result.acceptedClaims.length + result.rejectedCandidateCount),
-          messageCount: unarchivedMessages.length,
-        };
-        let canaryFilteredAcceptedClaims = result.acceptedClaims;
-        let canarySuppressedCount = 0;
-        let shadowResult: DirectChatMemoryAdmissionShadowResult | undefined;
-        let safetyEvaluation: DirectChatMemorySafetyVetoShadowEvaluation | undefined;
-        let canaryResult: DirectChatMemorySafetyVetoCanaryResult | undefined;
-        if (admissionObservationEnabled) {
-          try {
-            shadowResult = observeDirectChatMemoryAdmissionShadow({
-              extraction: result,
-              scope: extractionScope,
-              lineage: {
-                ...(result.sourceEnvelope?.parentActionId ? { parentActionId: result.sourceEnvelope.parentActionId } : {}),
-                ...(result.sourceEnvelope?.extractionActionId ? { producerActionId: result.sourceEnvelope.extractionActionId } : {}),
-              },
-              sourceEnvelope: result.sourceEnvelope,
-              recordedAt: Date.now(),
-            });
-            recordDirectChatMemoryEvidenceTrace({
-              stage: "shadow_result_present",
-              timestamp: Date.now(),
-              longEvidenceEnabled,
-              collectorActive: getDirectChatMemoryLongEvidenceSummary().enabled,
-              hasWindow: getDirectChatMemoryLongEvidenceSummary().windowState === "active",
-              hasLogicalActionId: Boolean(logicalActionId),
-              hasLongEvidenceBefore: Boolean(longEvidenceBefore),
-              hasShadowResult: true,
-              shadowCandidateCount: Array.isArray(result.shadowCandidatesV2) ? result.shadowCandidatesV2.length : 0,
-            });
-            if (admissionShadowEnabled) {
-              recordDirectChatMemoryAdmissionShadowEvidence({
-                scope: extractionScope,
-                result: shadowResult,
-                evidenceOrigin: "real_runtime",
-              });
-            }
-            safetyEvaluation = safetyShadowEnabled
-              ? evaluateDirectChatSafetyVetoShadowForExtraction({
-                ...shadowResult,
-                featureScope: "automatic_direct_chat",
-              })
-              : undefined;
-            if (canaryEnabled) {
-              canaryResult = applyDirectChatMemorySafetyVetoCanary({
-                claims: result.acceptedClaims,
-                bridgeShadow: shadowResult.bridgeShadow,
-                safetyEvaluation,
-              });
-              canaryFilteredAcceptedClaims = canaryResult.filteredAcceptedClaims;
-              canarySuppressedCount = canaryResult.suppressed;
-            }
-          } catch {
-            // Both shadow paths are fail-open and cannot affect the established
-            // canonical write or archive cursor.
-          }
-        }
-        if (persistenceMode === "observation_only") {
-          // The real Provider/parser/source-binding/Shadow path has completed,
-          // but this explicit dev run must not write canonical claims,
-          // summaries, projection jobs, or archive cursors.
-          archiveStats.acceptedTruthCount += canaryFilteredAcceptedClaims.length;
-          archiveStats.rejectedCandidateCount += result.rejectedCandidateCount;
-          totalExtracted += canaryFilteredAcceptedClaims.length;
-          continue;
-        }
-        let finalCanonicalClaims = canaryFilteredAcceptedClaims;
+        let finalCanonicalClaims = filteredAcceptedClaims;
         if (task && !memoryExtractionSourcesStillCurrent(task)) return -1;
         let canonicalSnapshotAvailable = false;
         let finalCanonicalSnapshot: CanonicalMemoryCommitSnapshot | undefined;
@@ -586,11 +349,11 @@ export function useChatMemoryExtraction({
         // all-history projection and survives asynchronous projection cutover.
         let archiveEpisode:ConversationSummaryRecord|undefined;
         let enqueueResult: MemoryProjectionEnqueueResult | undefined;
-        let cutoverDecision: DirectChatSummaryCutoverDecision | undefined = isAutomaticDirectChat && canaryFilteredAcceptedClaims.length === 0
+        let cutoverDecision: DirectChatSummaryCutoverDecision | undefined = isAutomaticDirectChat && filteredAcceptedClaims.length === 0
           ? resolveDirectChatSummaryCutover({ automatic: true, canonicalSnapshotAvailable: true, zeroCandidates: true })
           : undefined;
         const write = await commitMemoryWriteBundle({
-          claims: canaryFilteredAcceptedClaims,
+          claims: filteredAcceptedClaims,
           buildEpisodes:()=>{
             if(!isAutomaticDirectChat)return [];
             const current=loadKnowledgeClaims();if(!current.valid)throw Error("episode_source_unavailable");
@@ -674,7 +437,7 @@ export function useChatMemoryExtraction({
             automatic: true,
             canonicalSnapshotAvailable,
             enqueueKind: enqueueResult?.kind,
-            zeroCandidates: canaryFilteredAcceptedClaims.length === 0,
+            zeroCandidates: filteredAcceptedClaims.length === 0,
             fallbackSummaryWritten,
           })
           : resolveDirectChatSummaryCutover({ automatic: false, canonicalSnapshotAvailable: true });
@@ -689,10 +452,10 @@ export function useChatMemoryExtraction({
           console.error("[memory-projection] Direct Chat archive cursor held:", finalCutoverDecision.outcome);
           return -1;
         }
-        archiveStats.acceptedTruthCount += canaryFilteredAcceptedClaims.length;
+        archiveStats.acceptedTruthCount += filteredAcceptedClaims.length;
         archiveStats.summaryCount += write.summaryWritten ? 1 : 0;
-        archiveStats.rejectedCandidateCount += result.rejectedCandidateCount + canarySuppressedCount;
-        totalExtracted += canaryFilteredAcceptedClaims.length;
+        archiveStats.rejectedCandidateCount += result.rejectedCandidateCount + suppressedCount;
+        totalExtracted += filteredAcceptedClaims.length;
         // A successful empty extraction advances once; failed requests retain the source window.
         const cursorAdvanced = await markArchiveProgress(messagesToCompress[messagesToCompress.length - 1]);
         if (!cursorAdvanced) {
@@ -700,98 +463,14 @@ export function useChatMemoryExtraction({
           return -1;
         }
         if (task && !finishMemoryExtractionTask(task, "completed")) return -1;
-        const observerGateReason = !longEvidenceEnabled
-          ? "long_evidence_disabled" as const
-          : !logicalActionId
-            ? "logical_action_missing" as const
-            : !longEvidenceBefore
-              ? "before_snapshot_missing" as const
-              : !shadowResult
-                ? "shadow_result_missing" as const
-                : undefined;
-        if (observerGateReason) {
-          recordDirectChatMemoryEvidenceTrace({
-            stage: "observer_skipped",
-            timestamp: Date.now(),
-            reason: observerGateReason,
-            longEvidenceEnabled,
-            collectorActive: getDirectChatMemoryLongEvidenceSummary().enabled,
-            hasWindow: getDirectChatMemoryLongEvidenceSummary().windowState === "active",
-            hasLogicalActionId: Boolean(logicalActionId),
-            hasLongEvidenceBefore: Boolean(longEvidenceBefore),
-            hasShadowResult: Boolean(shadowResult),
-          });
-        } else {
-          recordDirectChatMemoryEvidenceTrace({
-            stage: "observer_call_attempted",
-            timestamp: Date.now(),
-            longEvidenceEnabled: true,
-            collectorActive: getDirectChatMemoryLongEvidenceSummary().enabled,
-            hasWindow: getDirectChatMemoryLongEvidenceSummary().windowState === "active",
-            hasLogicalActionId: true,
-            hasLongEvidenceBefore: true,
-            hasShadowResult: true,
-          });
-          const canonicalAfter = await readDirectChatMemoryCanonicalReadback(extractionScope).catch(() => undefined);
-          recordDirectChatMemoryEvidenceTrace({
-            stage: "canonical_after_present",
-            timestamp: Date.now(),
-            longEvidenceEnabled: true,
-            collectorActive: getDirectChatMemoryLongEvidenceSummary().enabled,
-            hasWindow: getDirectChatMemoryLongEvidenceSummary().windowState === "active",
-            hasLogicalActionId: true,
-            hasLongEvidenceBefore: true,
-            hasShadowResult: true,
-            hasCanonicalAfter: Boolean(canonicalAfter),
-          });
-          if (canonicalAfter) {
-            await observeDirectChatMemoryLongEvidenceRuntime({
-              scope: extractionScope,
-              extraction: result,
-              admissionShadow: shadowResult,
-              safetyEvaluation,
-              canaryResult,
-              acceptedClaimsBefore: result.acceptedClaims,
-              filteredAcceptedClaims: canaryFilteredAcceptedClaims,
-              canonicalBefore: longEvidenceBefore,
-              canonicalAfter,
-              canonicalWriteSucceeded: write.canonicalWritten,
-              cursorAdvanced,
-              logicalActionId,
-              extractionLatencyMs: extractionStartedAt === undefined ? undefined : Date.now() - extractionStartedAt,
-            });
-          } else {
-            recordDirectChatMemoryEvidenceTrace({
-              stage: "observer_skipped",
-              timestamp: Date.now(),
-              reason: "canonical_after_missing",
-              longEvidenceEnabled: true,
-              collectorActive: getDirectChatMemoryLongEvidenceSummary().enabled,
-              hasWindow: getDirectChatMemoryLongEvidenceSummary().windowState === "active",
-              hasLogicalActionId: true,
-              hasLongEvidenceBefore: true,
-              hasShadowResult: true,
-              hasCanonicalAfter: false,
-            });
-          }
-        }
       }
       lastArchiveFeedbackRef.current = { ...archiveStats };
-      if (persistenceMode !== "observation_only" && totalExtracted > 0 && typeof document !== "undefined") {
+      if (totalExtracted > 0 && typeof document !== "undefined") {
         document.dispatchEvent(new Event("fanfanji:memory-evidence-updated"));
       }
-      lastRunDiagnosticsRef.current = {
-        ...lastRunDiagnosticsRef.current,
-        status: "completed",
-        messageCount: unarchivedMessages.length,
-      };
       return totalExtracted;
     } catch (err: any) {
       console.error("Memory extraction error:", err);
-      lastRunDiagnosticsRef.current = {
-        ...lastRunDiagnosticsRef.current,
-        status: "FAILED",
-      };
     } finally {
       ownedTasks.forEach((task) => finishMemoryExtractionTask(task, "failed"));
       setIsCompressingMemory(false);
@@ -827,6 +506,5 @@ export function useChatMemoryExtraction({
   return {
     handleExtractMemories,
     getLastArchiveFeedback: () => lastArchiveFeedbackRef.current,
-    getLastMemoryExtractionRunDiagnostics: () => lastRunDiagnosticsRef.current,
   };
 }

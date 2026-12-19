@@ -106,20 +106,11 @@ import {
   listForumCommunityNpcsForIdentity,
   removeForumCommunityNpc,
 } from "../core/storage/repositories/forumCommunityNpcRepository";
-import { listForumStoryUiItems } from "../features/forumStory/forumStoryUiData";
-import { ForumStoryList } from "../features/forumStory/components/ForumStoryList";
-import { ForumStoryThreadView } from "../features/forumStory/components/ForumStoryThreadView";
-import { ForumStoryEngagementService } from "../features/forumStory/services/forumStoryEngagementService";
-import { getForumStoryUiThread } from "../features/forumStory/forumStoryUiData";
-import type { ForumStoryUiReply } from "../features/forumStory/forumStoryUiData";
-import { useForumStoryReaderActions } from "../features/forumStory/hooks/useForumStoryReaderActions";
 import { FORUM_HOME_PAGE_SIZE, FORUM_REPLY_PAGE_SIZE } from "../domain/forum/forumCapacity";
 import { isForumAutoGenerationEnabled } from "../domain/forum/forumAutoGeneration";
 import { useForumActivityEngine } from "../features/forum/hooks/useForumActivityEngine";
 import { useForumCommunityNpcActions } from "../features/forum/hooks/useForumCommunityNpcActions";
 import { useForumProfileActions } from "../features/forum/hooks/useForumProfileActions";
-import { useForumStoryScheduler } from "../features/forumStory/hooks/useForumStoryScheduler";
-import { useForumStoryUpdateAction } from "../features/forumStory/hooks/useForumStoryUpdateAction";
 
 interface AppForumProps {
   activeIdentity: UserIdentity;
@@ -212,7 +203,6 @@ export default function AppForum({
   const [rootTab, setRootTab] = useState<"home" | "mine">("home");
   const [secondaryPage, setSecondaryPage] = useState<"history" | "likes" | "profile" | "community-npcs" | null>(null);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
-  const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
   const [readonlySnapshot, setReadonlySnapshot] = useState<ForumThreadPublicSnapshot | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>(DEFAULT_FORUM_CATEGORIES[0]);
   const [customForumCategories, setCustomForumCategories] = useState<string[]>(loadForumCategories);
@@ -257,8 +247,6 @@ export default function AppForum({
   const [showCommunityNpcMenu, setShowCommunityNpcMenu] = useState(false);
   const [showCommunityNpcExport, setShowCommunityNpcExport] = useState(false);
   const [selectedCommunityNpcIds, setSelectedCommunityNpcIds] = useState<string[]>([]);
-  const [forumStoryRevision, setForumStoryRevision] = useState(0);
-  const [isStoryUpdating, setIsStoryUpdating] = useState(false);
   const replyLockRef = useRef(false);
   const postLockRef = useRef(false);
   const shareLockRef = useRef(false);
@@ -303,8 +291,6 @@ export default function AppForum({
       : identityThreads.filter((thread) => resolveForumThreadCategory(thread) === activeCategory),
     [activeCategory, identityThreads],
   );
-  const forumStoryItems = useMemo(() => listForumStoryUiItems(), [forumStoryRevision]);
-  const visibleForumStoryItems = activeCategory === DEFAULT_FORUM_CATEGORIES[0] ? forumStoryItems : [];
   const activeThread = identityThreads.find((thread) => thread.id === activeThreadId);
   const activeProfile = profiles.find((profile) => profile.ownerIdentityId === activeIdentity.id) || createForumProfile(activeIdentity, 0);
   const forumProfileAvatarOverrides = useMemo(
@@ -338,10 +324,6 @@ export default function AppForum({
     worldBookEntries,
     settings,
   });
-  useForumStoryScheduler({
-    settings,
-    onChanged: () => setForumStoryRevision((revision) => revision + 1),
-  });
 
   useEffect(() => {
     loadForumDataSafely({
@@ -357,7 +339,7 @@ export default function AppForum({
   }, [activeIdentity, profiles]);
 
   useEffect(() => {
-    setRootTab("home"); setSecondaryPage(null); setActiveThreadId(null); setActiveStoryId(null); setReadonlySnapshot(null);
+    setRootTab("home"); setSecondaryPage(null); setActiveThreadId(null); setReadonlySnapshot(null);
     setProfileName(activeProfile.displayName); setProfileBio(activeProfile.bio || "");
   }, [activeIdentity.id]);
 
@@ -501,7 +483,7 @@ export default function AppForum({
       const currentReplies = loadForumReplies().value;
       // Homepage refresh uses one unified normal-thread schema. Serial
       // continuation is handled by the regular forum activity engine, so it
-      // does not create a separate ForumStory record or a second prompt shape.
+      // does not create a separate story record or a second prompt shape.
       const generated = await generateForumThreads({
         ownerIdentityId: activeIdentity.id,
         count: generationCount,
@@ -546,62 +528,6 @@ export default function AppForum({
       refreshLockRef.current = false;
     }
   };
-
-  const storyReaderToken = (storyId: string) => `${storyId}:reader:${activeIdentity.id}`;
-
-  const showStoryLikeNotice = () => {
-    const message = "点赞过的帖子更大几率收到楼主的更新提醒哦";
-    setNotice(message);
-
-  };
-
-  const likeForumStory = (storyId: string) => {
-    const view = getForumStoryUiThread(storyId);
-    if (!view) return;
-    const readerToken = storyReaderToken(storyId);
-    if (view.thread.likedByIdentityIds?.includes(readerToken)) return;
-    try {
-      ForumStoryEngagementService.addLike({ storyId, threadId: view.thread.id, readerToken, markReaderInterest: true });
-      setForumStoryRevision((revision) => revision + 1);
-      showStoryLikeNotice();
-    } catch (storyError) {
-      setError(storyError instanceof Error ? storyError.message : "故事点赞失败，请重试。");
-    }
-  };
-
-  const { requestForumStoryUpdate } = useForumStoryUpdateAction({
-    isStoryUpdating,
-    settings,
-    setIsStoryUpdating,
-    setError,
-    setNotice,
-    setForumStoryRevision,
-  });
-
-  const { submitForumStoryComment, handleForumStoryUtility } = useForumStoryReaderActions({
-    settings,
-    replyingTo,
-    setActiveStoryId,
-    setReplyingTo,
-    setError,
-    setNotice,
-    setForumStoryRevision,
-  });
-
-  const likeForumStoryReply = (storyId: string, replyId: string) => {
-    const view = getForumStoryUiThread(storyId);
-    if (!view) return;
-    const readerToken = storyReaderToken(storyId);
-    const reply = view.replies.find((candidate) => candidate.id === replyId);
-    if (reply?.likedByIdentityIds.includes(readerToken)) return;
-    try {
-      ForumStoryEngagementService.addLike({ storyId, threadId: view.thread.id, replyId, readerToken });
-      setForumStoryRevision((revision) => revision + 1);
-    } catch (storyError) {
-      setError(storyError instanceof Error ? storyError.message : "故事评论点赞失败");
-    }
-  };
-
 
   const generateInitialReplies = async (thread: ForumThread) => {
     setWaitingReplyThreadIds((ids) => [...new Set([...ids, thread.id])]);
@@ -817,7 +743,6 @@ export default function AppForum({
   };
 
   const handleBack = () => {
-    if (activeStoryId) { setActiveStoryId(null); setError(""); setNotice(""); return; }
     if (activeThreadId || readonlySnapshot) {
       setActiveThreadId(null);
       setReadonlySnapshot(null);
@@ -1183,14 +1108,14 @@ export default function AppForum({
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
-        {rootTab === "home" && !activeThread && !activeStoryId && !readonlySnapshot && !secondaryPage ? (
+        {rootTab === "home" && !activeThread && !readonlySnapshot && !secondaryPage ? (
           <h1 className="absolute left-1/2 -translate-x-1/2 text-[20px] font-bold tracking-[0.08em] text-slate-900">论坛</h1>
         ) : (
           <h1 className="absolute left-1/2 -translate-x-1/2 text-[17px] font-bold">
-            {activeStoryId ? "帖子详情" : activeThread || readonlySnapshot ? "帖子详情" : secondaryPage === "profile" ? "编辑资料" : secondaryPage === "history" ? "浏览历史" : secondaryPage === "likes" ? "我的点赞" : secondaryPage === "community-npcs" ? "NPC角色" : rootTab === "mine" ? "我的" : "论坛"}
+            {activeThread || readonlySnapshot ? "帖子详情" : secondaryPage === "profile" ? "编辑资料" : secondaryPage === "history" ? "浏览历史" : secondaryPage === "likes" ? "我的点赞" : secondaryPage === "community-npcs" ? "NPC角色" : rootTab === "mine" ? "我的" : "论坛"}
           </h1>
         )}
-        {!activeThread && !activeStoryId && !readonlySnapshot && !secondaryPage && rootTab === "home" ? (
+        {!activeThread && !readonlySnapshot && !secondaryPage && rootTab === "home" ? (
           <button
           ref={homeMenuAnchorRef}
           type="button"
@@ -1221,22 +1146,12 @@ export default function AppForum({
           >
             <RefreshCw className={`h-4 w-4 ${isThreadRefreshing ? "animate-spin" : ""}`} />
           </button>
-        ) : activeStoryId ? (
-          <button
-            type="button"
-            onClick={() => void requestForumStoryUpdate(activeStoryId)}
-            disabled={isStoryUpdating}
-            className="app-nav-icon-button flex h-9 w-9 items-center justify-center text-slate-600 disabled:text-slate-300"
-            aria-label="刷新帖子动态"
-          >
-            <RefreshCw className={`h-4 w-4 ${isStoryUpdating ? "animate-spin" : ""}`} />
-          </button>
         ) : (
           <span className="h-9 w-9" aria-hidden="true" />
         )}
       </header>
 
-      {!activeThread && !activeStoryId && !readonlySnapshot && !secondaryPage && rootTab === "home" && (
+      {!activeThread && !readonlySnapshot && !secondaryPage && rootTab === "home" && (
         <div className="flex shrink-0 items-center gap-4 overflow-x-auto bg-white px-4 pt-1 [scrollbar-width:none]">
           {forumCategories.map((category) => (
             <button
@@ -1317,16 +1232,6 @@ export default function AppForum({
 
       {readonlySnapshot ? (
         <ForumSnapshotDetail snapshot={readonlySnapshot} />
-      ) : activeStoryId ? (
-        <ForumStoryThreadView
-          storyId={activeStoryId}
-          readerToken={storyReaderToken(activeStoryId)}
-          onLike={likeForumStory}
-          onLikeReply={likeForumStoryReply}
-          onUtilityAction={handleForumStoryUtility}
-          onSubmitComment={submitForumStoryComment}
-          submitting={isStoryUpdating}
-        />
       ) : !activeThread && secondaryPage ? (
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-24 pt-4">
           {secondaryPage === "profile" && <section className="rounded-2xl bg-white p-4 shadow-sm">
@@ -1393,7 +1298,7 @@ export default function AppForum({
         </main>
       ) : !activeThread ? (
         <main ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-24">
-          {categoryThreads.length === 0 && visibleForumStoryItems.length === 0 ? (
+          {categoryThreads.length === 0 ? (
             <div className="flex min-h-full flex-col items-center justify-center px-8 py-16 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-sm">
                 <MessageCircle className="h-7 w-7 text-slate-300" />
@@ -1404,12 +1309,8 @@ export default function AppForum({
                 发布帖子
               </Button>
             </div>
-          ) : categoryThreads.length > 0 || visibleForumStoryItems.length > 0 ? (
+          ) : categoryThreads.length > 0 ? (
             <div className="forum-thread-feed overflow-hidden bg-white" data-forum-layout="comfortable">
-              <ForumStoryList
-                items={visibleForumStoryItems}
-                onOpen={(storyId) => { setActiveStoryId(storyId); setError(""); setNotice(""); }}
-              />
               {visibleThreads.map((thread) => {
                 const metrics = selectForumThreadMetrics(
                   thread,
@@ -1700,7 +1601,7 @@ export default function AppForum({
         </>
       )}
 
-      {!activeThread && !activeStoryId && !readonlySnapshot && !secondaryPage && (
+      {!activeThread && !readonlySnapshot && !secondaryPage && (
         <nav className="flex shrink-0 border-t border-slate-100 bg-white pb-[max(8px,env(safe-area-inset-bottom))] pt-2" aria-label="论坛导航">
           <button type="button" onClick={() => setRootTab("home")} className={`flex flex-1 flex-col items-center gap-1 text-[10px] ${rootTab === "home" ? "text-neutral-950" : "text-slate-400"}`}><MessageCircle className="h-5 w-5" />首页</button>
           <button type="button" onClick={() => { setRootTab("home"); setShowComposer(true); }} className="flex flex-1 flex-col items-center gap-1 text-[10px] text-slate-400" aria-label="发布"><span className="-mt-5 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--button-primary-bg)] text-[var(--button-primary-text)] shadow-lg"><Plus className="h-5 w-5" /></span><span>发布</span></button>

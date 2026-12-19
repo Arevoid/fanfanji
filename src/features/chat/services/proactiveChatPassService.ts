@@ -23,7 +23,6 @@ interface ProactiveChatPassDependencies {
   updateRelationshipSession: (relationId: string, patch: Partial<CharacterRelationship>) => void;
   triggerProactiveFor: (relationId: string, customTaskText?: string, backdateTimestamp?: number) => void | Promise<void>;
   checkAndTriggerCharacterMoments: () => void | Promise<void>;
-  runRelationshipNetworkNpcAutomationPass?: () => void | Promise<void>;
   /** Per-character daily cap; 0 = unlimited. Missing uses the policy default. */
   proactiveMessageDailyLimit?: number;
   /** Max simultaneous proactive generations. Missing uses the policy default. */
@@ -166,5 +165,4 @@ export async function runBackgroundProactivePass(deps: ProactiveChatPassDependen
     deps.triggerProactiveFor(relation.id);
   });
   await deps.checkAndTriggerCharacterMoments();
-  await deps.runRelationshipNetworkNpcAutomationPass?.();
 }

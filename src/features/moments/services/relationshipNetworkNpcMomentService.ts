@@ -5,7 +5,6 @@ import type { RelationshipNetworkNpc } from "../../../domain/relationshipNetwork
 import type { KnowledgeClaim } from "../../../domain/characterKnowledge/characterKnowledgeTypes";
 import type { CharacterEvent } from "../../../domain/characterLife/characterEventTypes";
 import { generateCharacterMomentPipeline } from "./characterMomentGenerationPipeline";
-import type { RelationshipNetworkNpcMomentAutomationTrigger } from "./relationshipNetworkNpcAutomationService";
 import {
   getRelationshipNetworkNpcActorCharacterId,
   resolveRelationshipNetworkNpcActor,
@@ -33,7 +32,6 @@ export async function generateRelationshipNetworkNpcMoment(input: {
   requestAi: typeof apiChat;
   cleanAndExtractMoment: Parameters<typeof generateCharacterMomentPipeline>[0]["cleanAndExtractMoment"];
   characterExpressionPrompt: string;
-  automationTrigger?: RelationshipNetworkNpcMomentAutomationTrigger;
 }): Promise<Awaited<ReturnType<typeof generateCharacterMomentPipeline>>> {
   const actor = resolveRelationshipNetworkNpcActor({
     npc: input.npc,
@@ -74,13 +72,6 @@ export async function generateRelationshipNetworkNpcMoment(input: {
     characters: scopedCharacters,
     allowProfileDrivenPost: true,
     momentAuthorIdentityHint: `关系网 NPC「${npc.name}」`,
-    momentPromptHint: input.automationTrigger === "chat-event"
-      ? "最近的聊天对话"
-      : input.automationTrigger === "relationship-event"
-        ? "最近确认的关系变化"
-        : input.automationTrigger === "schedule"
-          ? "按日常节奏分享近况"
-          : undefined,
   });
   if (!generated.moment) return generated;
 

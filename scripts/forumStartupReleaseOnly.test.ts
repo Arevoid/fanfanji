@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { planForumActivity } from "../src/features/forum/services/forumActivityService";
 import { runAutomaticForumActivityCheck } from "../src/features/forum/services/forumActivityRuntime";
 import { commitForumMutation, getForumSnapshotForIdentity } from "../src/core/storage/repositories/forumRepository";
@@ -33,6 +32,4 @@ try {
  assert.equal(getForumSnapshotForIdentity("u").replies.length,2);
  assert.equal((await runAutomaticForumActivityCheck({...context,ownerIdentityId:"other"})).released.length,0);
 } finally {globalThis.fetch=originalFetch;}
-const hook=readFileSync(new URL("../src/features/forumStory/hooks/useForumStoryScheduler.ts",import.meta.url),"utf8");
-assert.match(hook,/enabled: false/,"entering forum cannot start paid story progression");
 console.log("PASS forum startup/timer release-only, failed-task no retry, scoped restore and explicit generation");

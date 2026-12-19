@@ -46,7 +46,7 @@ export function saveGeneratedRelationshipPeople(input: {
         if (connectedNames.has(personNameKey(person.name))) continue;
         id = createId("relationship-network-npc");
         const npc = { ...createRelationshipNetworkNpc({ id, ownerIdentityId: input.ownerIdentityId, name: person.name,
-          summary: person.summary, role: person.role, personality: person.personality, momentAutoMode: "manual", now: Date.now() }), gender: person.gender, age: person.age };
+          summary: person.summary, role: person.role, personality: person.personality, now: Date.now() }), gender: person.gender, age: person.age };
         if (!store.saveNpc(npc).success) throw new Error("NPC 保存失败，请检查存储空间。");
         inserted.push(npc); connectedNames.add(personNameKey(person.name));
       }

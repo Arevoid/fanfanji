@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { saveReadingStore } from "../src/core/storage/repositories/readingRepository";
 import { getReadingBookBible, listReadingAnalysisEntities, listReadingAnalysisTasks, loadReadingAnalysisStore } from "../src/core/storage/repositories/readingAnalysisRepository";
-import { commitReadingChapterAnalysisResult, createReadingAnalysisTask, markReadingAnalysisCheckpoint, markReadingAnalysisFailed, prepareChapterAnalysisRequest, saveAnalysisEntity, saveBookBible, startReadingAnalysisTask } from "../src/features/reading/analysis/readingAnalysis";
-import { buildReadingChapterAnalysisPrompt, validateReadingChapterAnalysisResponse } from "../src/features/reading/analysis/readingAnalysisProtocol";
+import { commitReadingChapterAnalysisResult, createReadingAnalysisTask, markReadingAnalysisCheckpoint, markReadingAnalysisFailed, saveAnalysisEntity, saveBookBible, startReadingAnalysisTask } from "../src/features/reading/analysis/readingAnalysis";
+import { validateReadingChapterAnalysisResponse } from "../src/features/reading/analysis/readingAnalysisProtocol";
 import type { ReadingBook, ReadingStore } from "../src/domain/reading/types";
 
 class MemoryStorage implements Storage {
@@ -30,10 +30,6 @@ assert.equal(markReadingAnalysisFailed({ scope, taskId: task.id, error: "API 暂
 const resumed = startReadingAnalysisTask(scope, task.id, 6);
 assert.equal(resumed.attempts, 2, "retry resumes from persisted checkpoint");
 assert.equal(markReadingAnalysisCheckpoint({ scope, taskId: task.id, chapterId: "analysis-chapter-2", now: 7 }).status, "completed");
-const request = prepareChapterAnalysisRequest({ scope, chapterId: "analysis-chapter-1", chapterText: "第一章正文".repeat(4000), previousSummary: "前文" });
-assert.equal(request.chapterId, "analysis-chapter-1");
-assert.equal(request.chapterText.length, 16000, "chapter payload is bounded");
-assert.throws(() => prepareChapterAnalysisRequest({ scope: { userIdentityId: "identity-b", bookId: book.id }, chapterId: "analysis-chapter-1", chapterText: "越权" }), /找不到|不属于/);
 saveAnalysisEntity({ ...scope, id: "reading-entity-identity-a-analysis-book-character-主角", kind: "character", name: "主角", aliases: [], summary: "核心人物", chapterIds: ["analysis-chapter-1"], attributes: {}, confidence: 0.9, analysisVersion: "v1", createdAt: 8, updatedAt: 8 });
 assert.equal(listReadingAnalysisEntities(scope, "character").length, 1);
 saveBookBible({ ...scope, id: "bible-a", version: 1, analysisVersion: "v1", premise: "一个关于选择的故事", worldRules: ["规则一"], storyLines: [], coreCharacterIds: ["entity-char"], keyLocationIds: [], keyFactionIds: [], timeline: [], isUserEdited: true, createdAt: 9, updatedAt: 9 });
@@ -41,9 +37,6 @@ assert.equal(getReadingBookBible(scope)?.premise, "一个关于选择的故事")
 const otherScope = { userIdentityId: "identity-b", bookId: book.id };
 assert.equal(listReadingAnalysisTasks(otherScope).length, 0);
 assert.equal(loadReadingAnalysisStore().value.tasks.length, 1);
-const prompt = buildReadingChapterAnalysisPrompt({ scope, chapterId: "analysis-chapter-1", chapterTitle: "第一章", chapterText: "章节正文", previousSummary: "前文摘要" });
-assert.doesNotMatch(prompt.system, /identity-a|analysis-book/);
-assert.equal(prompt.chapterTextLength, 4);
 const validated = validateReadingChapterAnalysisResponse({ summary: "本章摘要", keyPoints: ["关键点"], entities: [{ kind: "character", name: "主角", aliases: ["他"], summary: "人物出现", attributes: { role: "视角人物" }, confidence: 0.8 }], premise: "故事 premise", worldRules: ["规则"] });
 assert.equal(validated.ok, true);
 if (!validated.ok) throw new Error("expected valid analysis response");
@@ -55,4 +48,26 @@ assert.equal(getReadingBookBible(scope)?.premise, "一个关于选择的故事",
 assert.deepEqual(getReadingBookBible(scope)?.worldRules, ["规则一"]);
 assert.equal(listReadingAnalysisEntities(scope, "character").length, 1);
 assert.equal(validateReadingChapterAnalysisResponse({ summary: "", entities: [] }).ok, false);
+// Stored queued/running chapter_summary tasks (created by the removed
+// novel-analysis UI) are cancelled once on load and persisted; live
+// book_bible tasks and finished chapter_summary tasks are untouched.
+localStorage.setItem("phone_reading_analysis_store_v1", JSON.stringify({
+  version: 1,
+  tasks: [
+    { ...scope, id: "legacy-running", type: "chapter_summary", status: "running", inputVersion: "v1", chapterIds: ["analysis-chapter-1"], completedChapterIds: [], checkpointIndex: 0, attempts: 1, createdAt: 20, updatedAt: 20 },
+    { ...scope, id: "legacy-queued", type: "chapter_summary", status: "queued", inputVersion: "v1", chapterIds: ["analysis-chapter-1"], completedChapterIds: [], checkpointIndex: 0, attempts: 0, createdAt: 21, updatedAt: 21 },
+    { ...scope, id: "legacy-done", type: "chapter_summary", status: "completed", inputVersion: "v1", chapterIds: ["analysis-chapter-1"], completedChapterIds: ["analysis-chapter-1"], checkpointIndex: 1, attempts: 1, createdAt: 22, updatedAt: 22 },
+    { ...scope, id: "live-bible", type: "book_bible", status: "running", inputVersion: "v1", chapterIds: ["analysis-chapter-1"], completedChapterIds: [], checkpointIndex: 0, attempts: 1, createdAt: 23, updatedAt: 23 },
+  ],
+  chapterSummaries: [], entities: [], bookBibles: [],
+}));
+const migratedTasks = loadReadingAnalysisStore().value.tasks;
+assert.equal(migratedTasks.find((task) => task.id === "legacy-running")?.status, "cancelled");
+assert.equal(migratedTasks.find((task) => task.id === "legacy-queued")?.status, "cancelled");
+assert.equal(migratedTasks.find((task) => task.id === "legacy-done")?.status, "completed", "finished tasks are untouched");
+assert.equal(migratedTasks.find((task) => task.id === "live-bible")?.status, "running", "book_bible story preparation is untouched");
+const persistedTasks = JSON.parse(localStorage.getItem("phone_reading_analysis_store_v1") || "{}").tasks as Array<{ id: string; status: string }>;
+assert.equal(persistedTasks.find((task) => task.id === "legacy-running")?.status, "cancelled", "migration is persisted");
+assert.equal(loadReadingAnalysisStore().value.tasks.length, 4, "migration deletes no tasks");
+
 console.log("reading analysis task, checkpoint and scope tests passed");

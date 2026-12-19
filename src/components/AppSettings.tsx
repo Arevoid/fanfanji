@@ -313,7 +313,6 @@ const BACKUP_KEYS = [
   "phone_relationship_network_interaction_records_v1",
   "phone_relationship_network_pending_interactions_v1",
   "phone_relationship_network_pending_moments_v1",
-  "phone_relationship_network_npc_automation_states_v1",
   "phone_proactive_actions_v1",
   "phone_group_memory_sync_v1",
   "phone_character_phone_index_v2",

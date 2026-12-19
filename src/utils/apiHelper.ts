@@ -785,7 +785,7 @@ async function runMemoryExtractionTextTransport(params: MemoryExtractionParams,l
         templateType: params.templateType,
         scenario: params.scenario,
         sourceReferenceMode: params.sourceReferenceMode,
-        includeV2Shadow: params.enableV2Shadow,
+        includePlanLifecycleSignal: params.enableV2Shadow,
       });
 
       const result = await request({
@@ -873,6 +873,7 @@ async function apiExtractMemoriesImpl(params: {
   relationId?: string;
   conversationId?: string;
   parentActionId?: string;
+  /** Wire name for the plan-lifecycle signal request; see memoryTypes. */
   enableV2Shadow?: boolean;
   purpose?: AiPurpose;
   /** Internal accounting lineage; never sent to the Provider. */
