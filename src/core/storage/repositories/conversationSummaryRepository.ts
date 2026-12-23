@@ -7,6 +7,7 @@ import {
 import { isExactTruthScope } from "../../../domain/characterKnowledge/knowledgeConflictPolicy";
 import { getConversationSummaryLayer, createConversationSummaryRecord } from "../../../domain/characterKnowledge/conversationSummaryProjection";
 import { normalizeKnowledgeClaim } from "../../../domain/characterKnowledge/knowledgeWritePolicy";
+import { pruneConversationSummaries } from "../../../domain/characterKnowledge/knowledgeRetentionPolicy";
 import { reconcileOfflineSources } from "../../../domain/characterKnowledge/offlineSourceValidity";
 import { loadOfflineStories, readOfflineSourceStories } from "./offlineRepository";
 import { storageKeys } from "../storageKeys";
@@ -116,7 +117,7 @@ export const loadConversationSummaries = (): StorageResult<ConversationSummaryRe
   }) };
 };
 export const saveConversationSummaries = (records: readonly ConversationSummaryRecord[]): StorageWriteResult =>
-  writeArray(storageKeys.conversationSummaries, normalizeConversationSummaries(records));
+  writeArray(storageKeys.conversationSummaries, pruneConversationSummaries(normalizeConversationSummaries(records), Date.now()));
 export const listConversationSummariesByRelation = (
   scope: CharacterTruthScope,
   records: readonly ConversationSummaryRecord[] = loadConversationSummaries().value,

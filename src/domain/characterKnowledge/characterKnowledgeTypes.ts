@@ -14,6 +14,14 @@ export interface CharacterTruthScope {
 }
 
 export type KnowledgeKind = "fact" | "preference" | "plan" | "belief" | "hypothesis";
+/**
+ * Layered memory model aligned with the new 小手机: event (a dated happening),
+ * session (one conversation's residue), episodic (a lived scene), fact (a
+ * durable proposition), profile (who someone is / prefers) and archive
+ * (cold, retained for history). Optional on stored records: old data and old
+ * backups without it stay valid and the layer is derived from kind/status.
+ */
+export type MemoryLayer = "event" | "session" | "episodic" | "fact" | "profile" | "archive";
 export type KnowledgeSubject = "user" | "character" | "relationship" | "other";
 export type TruthStatus = "asserted" | "confirmed" | "inferred" | "disputed" | "retracted" | "legacy_unverified";
 export type TemporalStatus = "past" | "present" | "future" | "timeless" | "unknown";
@@ -147,9 +155,19 @@ export interface KnowledgeClaim extends CharacterTruthScope {
   confidence: number;
   /** Optional 1-10 importance supplied by a trusted writer; retrieval derives a safe fallback. */
   importance?: number;
+  /** Layer in the event/session/episodic/fact/profile/archive model; derived when absent. */
+  layer?: MemoryLayer;
+  /** 0-1 emotional impact recorded at write time; absent means unknown, never guessed. */
+  emotionImpact?: number;
+  /** Dominant emotion label recorded at write time (e.g. 开心/难过/生气); absent means unknown. */
+  mainEmotion?: string;
+  /** Place the memory is tied to, only when the source actually named one. */
+  location?: string;
   /** Only an explicit user action can pin a core memory. Relevance remains required. */
   coreMemory?: boolean;
   archivedAt?: number;
+  /** When the record became retracted/superseded/skipped; physical deletion follows 90 days later. */
+  retiredAt?: number;
   userConfirmed: boolean;
   /** Manual pause only; the claim remains stored and can be recovered later. */
   recallDisabled?: boolean;
@@ -194,6 +212,10 @@ export interface KnowledgeWriteCandidate extends CharacterTruthScope {
   requestedTruthStatus?: TruthStatus;
   confidence?: number;
   importance?: number;
+  layer?: MemoryLayer;
+  emotionImpact?: number;
+  mainEmotion?: string;
+  location?: string;
   userConfirmed?: boolean;
   occurredAt?: number;
   recordedAt: number;

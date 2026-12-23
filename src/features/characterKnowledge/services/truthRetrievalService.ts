@@ -17,7 +17,8 @@ import { knowledgeEvidenceLabel } from "../../../domain/characterKnowledge/knowl
 import { isExactTruthScope } from "../../../domain/characterKnowledge/knowledgeConflictPolicy";
 import { isKnowledgeTemporallyActive, temporalStatusLabel } from "../../../domain/characterKnowledge/knowledgeTemporalPolicy";
 import { selectKnowledgeForPrivatePrompt } from "../../../domain/characterKnowledge/knowledgeVisibilityPolicy";
-import { DEFAULT_TRUTH_PROMPT_CHARACTER_LIMIT, truncatePromptText } from "../../../domain/memory/memoryRecallPolicy";
+import { DEFAULT_TRUTH_PROMPT_CHARACTER_LIMIT, MAX_MEMORY_RECALL_CHARACTERS, MAX_MEMORY_RECALL_RECORDS, MAX_MEMORY_RECALL_TOKENS, truncatePromptText } from "../../../domain/memory/memoryRecallPolicy";
+import { memoryTagMatchesQuery, memoryTagRecallWeight } from "../../../domain/characterKnowledge/memoryLayerPolicy";
 import { buildSemanticVector, cosineSimilarity } from "../../../domain/memory/semanticVector";
 import { isConversationSummarySourceValid } from "./conversationSummaryService";
 import { asksForHistory, isHistoricalKnowledgeVersion } from "../../../domain/characterKnowledge/knowledgeEvolution";
@@ -31,7 +32,12 @@ import { getMemoryReadMode } from "../../../core/storage/repositories/memoryRead
 import { rankRelevantMemories } from "../../../domain/memory/MemoryRetriever";
 
 export interface TruthRetrievalInput {
-  /** Explicit direct-chat contract: item count remains bounded, text is not clipped. */
+  /**
+   * Direct-chat contract: recall may use the large-but-finite hard budget
+   * (MAX_MEMORY_RECALL_CHARACTERS / MAX_MEMORY_RECALL_TOKENS) instead of the
+   * small default prompt budget. It is never actually unbounded: whole
+   * records that would overflow the budget are skipped.
+   */
   unboundedMemory?:boolean;
   mentionChannel?:string;
   /** Only an isolated continuing story may observe its own post-import output. */
@@ -294,6 +300,7 @@ const rankClaims = (claims: readonly KnowledgeClaim[], queryText: string, limit:
         + claimImportance(leftClaim) * (["confirmed", "asserted"].includes(leftClaim.truthStatus) ? 4 : 0.25)
         + leftClaim.confidence
         + (leftClaim.coreMemory ? 24 : 0) - (leftClaim.archivedAt ? 4 : 0)
+        + memoryTagRecallWeight(leftClaim, normalizedQuery)
         + leftRecency * 2 - (left.trainedScore<.9&&recentlyMentioned(leftClaim,mentionNow,mentions,mentionChannel)?12:0);
       const rightScore = right.textScore * 10
         + right.semanticScore * 3
@@ -303,12 +310,14 @@ const rankClaims = (claims: readonly KnowledgeClaim[], queryText: string, limit:
         + claimImportance(rightClaim) * (["confirmed", "asserted"].includes(rightClaim.truthStatus) ? 4 : 0.25)
         + rightClaim.confidence
         + (rightClaim.coreMemory ? 24 : 0) - (rightClaim.archivedAt ? 4 : 0)
+        + memoryTagRecallWeight(rightClaim, normalizedQuery)
         + rightRecency * 2 - (right.trainedScore<.9&&recentlyMentioned(rightClaim,mentionNow,mentions,mentionChannel)?12:0);
       return rightScore - leftScore || rightClaim.recordedAt - leftClaim.recordedAt || leftClaim.id.localeCompare(rightClaim.id);
     })
     // Even a small store must not inject unrelated facts.
     .filter((candidate) => {
-      return Boolean(normalizedQuery) && (candidate.textScore > 0 || candidate.trainedScore >= 0.4);
+      return Boolean(normalizedQuery) && (candidate.textScore > 0 || candidate.trainedScore >= 0.4
+        || memoryTagMatchesQuery(candidate.claim, normalizedQuery));
     })
     .map((candidate) => candidate.claim)
     .filter((claim) => { const group = root(claim.id); if (selectedGroups.has(group)) return false; selectedGroups.add(group); return true; })
@@ -319,7 +328,11 @@ const rankClaims = (claims: readonly KnowledgeClaim[], queryText: string, limit:
 export function retrieveTruthForPrivatePrompt(input: TruthRetrievalInput): TruthRetrievalResult {
   input = { ...input, claims: projectKnowledgeReadFrame(input.claims, input.knownAt) };
   const now = input.knownAt ?? input.now ?? Date.now();
-  const limit = Math.max(1, input.limit ?? 8);
+  const limit = Math.max(1, Math.min(MAX_MEMORY_RECALL_RECORDS, Math.floor(input.limit ?? 8) || 8));
+  const promptCharacterLimit = Math.min(MAX_MEMORY_RECALL_CHARACTERS,
+    Math.max(0, Math.floor(input.maxCharacters ?? (input.unboundedMemory ? MAX_MEMORY_RECALL_CHARACTERS : DEFAULT_TRUTH_PROMPT_CHARACTER_LIMIT))));
+  const promptTokenLimit = Math.min(MAX_MEMORY_RECALL_TOKENS,
+    Math.max(0, Math.floor(input.maxTokens ?? (input.unboundedMemory ? MAX_MEMORY_RECALL_TOKENS : DEFAULT_MEMORY_TOKEN_UPPER_BOUND))));
   const scenario = input.scenario ?? "private";
   const historical = asksForHistory(input.queryText || "");
   const constraints = input.queryConstraints || inferMemoryQueryConstraints(input.queryText || "", input.claims.filter((claim) => isExactTruthScope(claim, input.scope)));
@@ -423,8 +436,8 @@ export function retrieveTruthForPrivatePrompt(input: TruthRetrievalInput): Truth
     cooledSummaryIds,
     mentionChannel:input.mentionChannel,
     historicalRead:input.knownAt!==undefined&&!isolatedStoryMention,
-    claimExcerpts: input.unboundedMemory?undefined:input.claimExcerpts,
-    continuityText: scenario === "private" ? getCharacterContinuityContext(input.scope, input.claims, input.queryText || "", now, input.unboundedMemory?Infinity:900, input.supplementarySemanticScores,
+    claimExcerpts: input.claimExcerpts,
+    continuityText: scenario === "private" ? getCharacterContinuityContext(input.scope, input.claims, input.queryText || "", now, input.unboundedMemory?2400:900, input.supplementarySemanticScores,
       { queryConstraints: constraints, alreadyPromptedMessageIds: input.alreadyPromptedMessageIds, alreadyPromptedTexts: input.alreadyPromptedTexts,
         store: input.continuitySnapshot, knownAt: input.knownAt,mentionChannel:input.mentionChannel,mentionNow:input.mentionNow }) : "",
     projection,
@@ -433,8 +446,8 @@ export function retrieveTruthForPrivatePrompt(input: TruthRetrievalInput): Truth
     shadowedLegacyMemoryIds: scopedClaims
       .filter((claim) => claim.source.kind === "legacy_memory" && Boolean(claim.source.sourceRecordId))
       .map((claim) => claim.source.sourceRecordId as string),
-    promptCharacterLimit: input.maxCharacters ?? DEFAULT_TRUTH_PROMPT_CHARACTER_LIMIT,
-    promptTokenLimit: input.maxTokens ?? DEFAULT_MEMORY_TOKEN_UPPER_BOUND,
+    promptCharacterLimit,
+    promptTokenLimit,
     diagnostics,
   };
 }
@@ -465,7 +478,7 @@ export function explainTruthProjection(input: TruthRetrievalInput): TruthProject
           && !claim.supersededById,
       ),
     input.queryText || "",
-    Math.max(1, input.limit ?? 8),
+    Math.max(1, Math.min(MAX_MEMORY_RECALL_RECORDS, input.limit ?? 8)),
   ).map((claim) => claim.id));
   return input.claims.map((claim) => {
     if (!isExactTruthScope(claim, input.scope)) return { claimId: claim.id, included: false, reason: "scope_mismatch", source: claim.source };
@@ -514,8 +527,10 @@ export function formatTruthRetrievalForPrompt(result: TruthRetrievalResult, opti
     const offset=position===message.content.lastIndexOf(quote)?`，引文起点${position+1}`:"";
     return `（剧情ID:${story.id}；剧情来源顺序：第${story.messages.indexOf(message)+1}段${offset}；剧情时间线索：${storyTimeForEvidence(points,message,quote,story.messages.indexOf(message))}）`;
   };
-  const maxCharacters = result.unboundedMemory?Infinity:Math.max(0, options.maxCharacters ?? result.promptCharacterLimit ?? DEFAULT_TRUTH_PROMPT_CHARACTER_LIMIT);
-  const maxTokens = result.unboundedMemory?Infinity:options.maxTokens ?? result.promptTokenLimit ?? DEFAULT_MEMORY_TOKEN_UPPER_BOUND;
+  const maxCharacters = Math.min(MAX_MEMORY_RECALL_CHARACTERS, Math.max(0,
+    options.maxCharacters ?? result.promptCharacterLimit ?? (result.unboundedMemory ? MAX_MEMORY_RECALL_CHARACTERS : DEFAULT_TRUTH_PROMPT_CHARACTER_LIMIT)));
+  const maxTokens = Math.min(MAX_MEMORY_RECALL_TOKENS, Math.max(0,
+    options.maxTokens ?? result.promptTokenLimit ?? (result.unboundedMemory ? MAX_MEMORY_RECALL_TOKENS : DEFAULT_MEMORY_TOKEN_UPPER_BOUND)));
   const buckets: [keyof KnowledgePromptProjection, string, string][] = [
     ["confirmedFacts", "Confirmed facts / 已确认事实", ""],
     ["userAssertions", "User assertions / 用户明确陈述", ""],

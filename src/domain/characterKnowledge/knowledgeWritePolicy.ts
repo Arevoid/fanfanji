@@ -19,6 +19,7 @@ import {
   type TruthStatus,
 } from "./characterKnowledgeTypes";
 import { inspectKnowledgeLanguageCues, normalizeKnowledgeTemporalSemantics } from "./knowledgeTemporalPolicy";
+import { deriveMemoryLayer, isMemoryLayer } from "./memoryLayerPolicy";
 
 const KNOWLEDGE_KINDS = new Set<KnowledgeKind>(["fact", "preference", "plan", "belief", "hypothesis"]);
 const KNOWLEDGE_SUBJECTS = new Set<KnowledgeSubject>(["user", "character", "relationship", "other"]);
@@ -116,6 +117,12 @@ const clampConfidence = (value: number | undefined, maximum: number): number =>
 const normalizeImportance = (value: number | undefined): number | undefined =>
   value === undefined ? undefined : Math.min(10, Math.max(1, Math.round(value)));
 
+/** Optional layer/tag fields: invalid values are dropped, never guessed. */
+const normalizeEmotionImpact = (value: unknown): number | undefined =>
+  isFiniteNumber(value) && value >= 0 && value <= 1 ? value : undefined;
+const normalizeTagText = (value: unknown): string | undefined =>
+  isNonEmpty(value) && value.trim().length <= 40 ? value.trim() : undefined;
+
 function resolveTruth(candidate: KnowledgeWriteCandidate): { truthStatus: TruthStatus; userConfirmed: boolean; confidence: number } {
   const { source } = candidate;
   if (source.kind !== "manual" && (["hearsay", "inference"].includes(source.interpretation?.acquisition || "") || /听说|据说|转述|告诉我|跟我说/u.test(source.evidenceQuote || candidate.statement))) {
@@ -185,6 +192,15 @@ export function evaluateKnowledgeWrite(candidate: KnowledgeWriteCandidate): Know
       perspective: buildKnowledgePerspective({ ...normalizedCandidate, source }),
       confidence: truth.confidence,
       ...(normalizeImportance(candidate.importance) !== undefined ? { importance: normalizeImportance(candidate.importance) } : {}),
+      layer: isMemoryLayer(candidate.layer) ? candidate.layer : deriveMemoryLayer({
+        kind: temporal.kind, temporalStatus: temporal.temporalStatus, status: "active",
+        source, occurredAt: candidate.occurredAt,
+      }),
+      ...(normalizeEmotionImpact(candidate.emotionImpact) !== undefined
+        ? { emotionImpact: normalizeEmotionImpact(candidate.emotionImpact) }
+        : source.experience?.kind === "strong_emotion" ? { emotionImpact: source.experience.significance } : {}),
+      ...(normalizeTagText(candidate.mainEmotion) ? { mainEmotion: normalizeTagText(candidate.mainEmotion) } : {}),
+      ...(normalizeTagText(candidate.location) ? { location: normalizeTagText(candidate.location) } : {}),
       userConfirmed: truth.userConfirmed,
       ...(candidate.occurredAt !== undefined ? { occurredAt: candidate.occurredAt } : {}),
       recordedAt: candidate.recordedAt,
@@ -245,6 +261,13 @@ export function normalizeKnowledgeClaim(value: unknown): KnowledgeClaim | undefi
     ...(isFiniteNumber(value.importance) ? { importance: Math.round(value.importance) } : {}),
     ...(typeof value.coreMemory === "boolean" ? { coreMemory: value.coreMemory } : {}),
     ...(isFiniteNumber(value.archivedAt) ? { archivedAt: value.archivedAt } : {}),
+    ...(isFiniteNumber(value.retiredAt) ? { retiredAt: value.retiredAt } : {}),
+    ...(isMemoryLayer(value.layer) ? { layer: value.layer } : {}),
+    ...(normalizeEmotionImpact(value.emotionImpact) !== undefined ? { emotionImpact: normalizeEmotionImpact(value.emotionImpact) }
+      : source.experience?.kind === "strong_emotion" ? { emotionImpact: source.experience.significance } : {}),
+    ...(normalizeTagText(value.mainEmotion) ? { mainEmotion: normalizeTagText(value.mainEmotion) } : {}),
+    ...(normalizeTagText(value.location) ? { location: normalizeTagText(value.location) }
+      : normalizeKnowledgeEvent(value.event)?.place ? { location: normalizeKnowledgeEvent(value.event)!.place!.slice(0, 40) } : {}),
     userConfirmed: value.userConfirmed,
     ...(value.offlineArchiveManaged===true?{offlineArchiveManaged:true}:{}),
     ...(value.admissionStatus ? {admissionStatus:value.admissionStatus as KnowledgeClaim["admissionStatus"]}:{}),

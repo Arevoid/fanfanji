@@ -35,7 +35,8 @@ export const buildTruthVectorRecords = (
     characterId: claim.characterId,
     userIdentityId: claim.userIdentityId,
     ...(claim.conversationId ? { conversationId: claim.conversationId } : {}),
-    text: claim.statement,
+    // Vectors only: the index must not become a second plaintext copy.
+    text: "",
     vector: buildSemanticVector(claim.statement),
     updatedAt: now,
   }));
@@ -47,7 +48,7 @@ export const buildTruthVectorRecords = (
     characterId: summary.characterId,
     userIdentityId: summary.userIdentityId,
     ...(summary.conversationId ? { conversationId: summary.conversationId } : {}),
-    text: summary.summary,
+    text: "",
     vector: buildSemanticVector(summary.summary),
     updatedAt: now,
   }));
@@ -118,4 +119,38 @@ export async function loadTruthVectorIndex(scope: CharacterTruthScope): Promise<
   } catch {
     return [];
   }
+}
+
+/** Delete every vector of one exact scope (forget / relation cleanup). */
+export async function deleteTruthVectorIndexForScope(scope: CharacterTruthScope): Promise<void> {
+  const scopeKey = truthVectorScopeKey(scope);
+  const operation = async (): Promise<void> => {
+    try {
+      const existing = await loadTruthVectorIndexRecords(scopeKey);
+      if (existing.length) await removeTruthVectorIndexRecords(existing.map((record) => record.id));
+    } catch { /* no IndexedDB: nothing stored */ }
+  };
+  const resultPromise = vectorIndexWriteQueue.then(operation, operation);
+  vectorIndexWriteQueue = resultPromise.then(() => undefined, () => undefined);
+  return resultPromise;
+}
+
+/** Delete vectors by relation and/or character (relationship/character deletion). */
+export async function deleteTruthVectorIndexForRelations(
+  relationIds: readonly string[],
+  characterIds: readonly string[] = [],
+): Promise<void> {
+  const relations = new Set(relationIds.filter(Boolean));
+  const characters = new Set(characterIds.filter(Boolean));
+  if (!relations.size && !characters.size) return;
+  const operation = async (): Promise<void> => {
+    try {
+      const existing = await loadTruthVectorIndexRecords();
+      const stale = existing.filter((record) => relations.has(record.relationId) || characters.has(record.characterId));
+      if (stale.length) await removeTruthVectorIndexRecords(stale.map((record) => record.id));
+    } catch { /* no IndexedDB: nothing stored */ }
+  };
+  const resultPromise = vectorIndexWriteQueue.then(operation, operation);
+  vectorIndexWriteQueue = resultPromise.then(() => undefined, () => undefined);
+  return resultPromise;
 }

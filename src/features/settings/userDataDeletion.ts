@@ -9,6 +9,10 @@ import { cinemaAssetDb } from "../../core/storage/cinemaAssetDb";
 import { characterPhoneDb } from "../../core/storage/characterPhoneDb";
 import { audioDb } from "../../core/storage/audioDb";
 import { cleanupOrphanedStorageResources } from "../../core/storage/storageDiagnostics";
+import { CANONICAL_MEMORY_STORAGE_KEYS, SEMANTIC_MEMORY_INDEX_METADATA_PREFIX } from "../../core/storage/memoryContentKeys";
+import { clearTruthVectorIndexRecords } from "../../core/storage/truthVectorIndexDb";
+import { memoryProjectionJobRepository } from "../../core/storage/repositories/memoryProjectionJobRepository";
+import { invalidateMemoryCaches } from "../../core/storage/memoryCacheInvalidation";
 
 /**
  * Formal app data is intentionally separate from rebuildable caches.  Every
@@ -85,6 +89,18 @@ const clearOrphanedSharedAssets = async (): Promise<void> => {
   await cleanupOrphanedStorageResources();
 };
 
+/**
+ * Derived memory indexes hold plaintext copies (semantic index metadata and
+ * truth vectors). They are rebuildable, so app deletion clears them whole
+ * rather than trying to filter scopes that no longer exist.
+ */
+const clearCanonicalMemoryIndexes = async (): Promise<void> => {
+  await readingAssetDb.deleteMetadataMatching((key) => key.startsWith(SEMANTIC_MEMORY_INDEX_METADATA_PREFIX));
+  try { await clearTruthVectorIndexRecords(); } catch { /* no IndexedDB: no vectors can exist */ }
+  try { await memoryProjectionJobRepository.clearAll(); } catch { /* same */ }
+  invalidateMemoryCaches();
+};
+
 const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
   chat: {
     keys: [
@@ -101,8 +117,11 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
       storageKeys.proactiveActions,
       storageKeys.relationshipBlockedDeliveries,
       storageKeys.relationshipFriendRequests,
+      ...CANONICAL_MEMORY_STORAGE_KEYS,
     ],
+    prefixes: ["phone_memory_", "phone_character_memory_"],
     clearBinary: async () => {
+      await clearCanonicalMemoryIndexes();
       await messageEntryDb.clearAll();
       await clearMetadataKey("messages-v4");
       const clearedVoices = await saveInnerVoiceRecords([]);
@@ -119,11 +138,13 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
       storageKeys.continuityRuntime,
       storageKeys.characterLifeRuntime,
       storageKeys.characterSchedule,
-      storageKeys.characterKnowledgeClaims,
-      storageKeys.characterKnowledgeMigrationState,
-      storageKeys.behaviorCorrections,
+      ...CANONICAL_MEMORY_STORAGE_KEYS,
     ],
-    clearBinary: () => clearMetadataKey("character-archive-v4"),
+    prefixes: ["phone_memory_", "phone_character_memory_"],
+    clearBinary: async () => {
+      await clearCanonicalMemoryIndexes();
+      await clearMetadataKey("character-archive-v4");
+    },
   },
   worldbook: {
     keys: [storageKeys.worldBookEntries],
@@ -208,8 +229,10 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
     clearBinary: () => cinemaAssetDb.clearAll(),
   },
   offline: {
-    keys: [storageKeys.offlineStories, "offline_custom_style_presets"],
+    keys: [storageKeys.offlineStories, "offline_custom_style_presets", ...CANONICAL_MEMORY_STORAGE_KEYS],
+    prefixes: ["phone_memory_", "phone_character_memory_"],
     clearBinary: async () => {
+      await clearCanonicalMemoryIndexes();
       await offlineStoryDb.clearAll();
       await offlineStoryEntryDb.clearAll();
       await clearOrphanedSharedAssets();
@@ -219,7 +242,9 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
     prefixes: ["phone_forum_"],
   },
   memory: {
-    keys: [storageKeys.memoryVaultItems, storageKeys.memoryVaultSettings],
+    keys: [...CANONICAL_MEMORY_STORAGE_KEYS],
+    prefixes: ["phone_memory_", "phone_character_memory_"],
+    clearBinary: clearCanonicalMemoryIndexes,
   },
   relationshipNetwork: {
     prefixes: ["phone_relationship_network_"],
@@ -255,6 +280,11 @@ const USER_DATA_MANIFEST: Record<UserDataAppId, DataManifest> = {
     keys: [storageKeys.mcpServers, storageKeys.mcpPolicy, storageKeys.mcpResearchSeed, storageKeys.mcpHotSearchSeed, storageKeys.mcpYowwSeed],
   },
 };
+
+/** Explicit whitelist keys for one app (prefix matches resolve at deletion time). */
+export function getUserDataManifestKeys(appId: UserDataAppId): readonly string[] {
+  return USER_DATA_MANIFEST[appId]?.keys || [];
+}
 
 function collectKeys(manifest: DataManifest): string[] {
   if (!getLocalStorage()) return [];

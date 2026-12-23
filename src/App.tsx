@@ -47,6 +47,7 @@ import { isContentStorageMigrationActive } from "./core/storage/contentStorageRu
 import { loadRelationships, saveRelationships } from "./core/storage/repositories/relationshipRepository";
 import { startCharacterContinuityRuntime } from "./features/characterKnowledge/services/characterContinuityRuntime";
 import { mutateSourceMessages } from "./features/characterKnowledge/services/sourceMessageMutationService";
+import { COMPRESSED_MEMORY_CLEARED_EVENT, clearCompressedMemoryFromCharacters, clearCompressedMemoryFromRelationships } from "./features/characterKnowledge/services/compressedMemoryCleanupService";
 import { appendMany as appendKnowledgeClaims, loadKnowledgeClaims, retractBySourceMessageIds, retractBySourceStoryIds } from "./core/storage/repositories/characterKnowledgeRepository";
 import { loadConversationSummaries, retractConversationSummariesBySourceMessageIds, conversationSummaryRepository } from "./core/storage/repositories/conversationSummaryRepository";
 import { loadBehaviorCorrections, retractBehaviorCorrectionsBySourceMessageIds } from "./core/storage/repositories/behaviorCorrectionRepository";
@@ -2125,7 +2126,15 @@ export default function App() {
         setPlaybackOrigin(null);
       }
       if (selected.has("offline")) setOfflineStories([]);
-      if (selected.has("memory")) setMemories([]);
+      // Chat/archive/offline/memory deletion also removes the canonical
+      // memory layer; in-memory copies must not resurrect it on next save.
+      if (["memory", "chat", "characters", "offline"].some((id) => selected.has(id as UserDataAppId))) {
+        setMemories([]);
+        setRelationships((previous) => previous.map((relation) => relation.compressedMemory
+          ? { ...relation, compressedMemory: undefined, lastImmediateSummaryMsgId: undefined } : relation));
+        setCharacters((previous) => previous.map((character) => character.compressedMemory
+          ? { ...character, compressedMemory: undefined, lastImmediateSummaryMsgId: undefined } : character));
+      }
 
       // Keep the settings page visible after the destructive operation. This
       // gives the user an immediate, clickable way to leave the page instead
@@ -2137,6 +2146,20 @@ export default function App() {
     };
     window.addEventListener(USER_DATA_RESET_EVENT, handleUserDataReset);
     return () => window.removeEventListener(USER_DATA_RESET_EVENT, handleUserDataReset);
+  }, []);
+
+  // Source deletion/forgetting clears legacy compressedMemory in storage;
+  // mirror it in state so the next save cannot write the summary back.
+  useEffect(() => {
+    const handleCompressedMemoryCleared = (event: Event) => {
+      const detail = (event as CustomEvent<{ relationIds?: string[]; characterIds?: string[] }>).detail || {};
+      const relationIds = new Set(detail.relationIds || []);
+      const characterIds = new Set(detail.characterIds || []);
+      if (relationIds.size) setRelationships((previous) => clearCompressedMemoryFromRelationships(previous, relationIds));
+      if (characterIds.size) setCharacters((previous) => clearCompressedMemoryFromCharacters(previous, characterIds));
+    };
+    window.addEventListener(COMPRESSED_MEMORY_CLEARED_EVENT, handleCompressedMemoryCleared);
+    return () => window.removeEventListener(COMPRESSED_MEMORY_CLEARED_EVENT, handleCompressedMemoryCleared);
   }, []);
 
   // A one-time, idempotent bridge from character-keyed legacy data to the
@@ -2231,7 +2254,9 @@ export default function App() {
   const [recallSettings, setRecallSettings] = useState<MemoryVaultSettings>(() => loadMemorySettings({
     extractModel: "default-chat-model",
     recallCount: 5,
-    autoExtract: true,
+    // Automatic memory organization/extraction is opt-in for new installs;
+    // stored settings of existing users are loaded as-is and unaffected.
+    autoExtract: false,
     extractInterval: 10,
   }).value);
   useEffect(()=>installOfflineArchiveExecutor(async(story,options)=>{

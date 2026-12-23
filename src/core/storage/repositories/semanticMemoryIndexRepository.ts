@@ -3,12 +3,24 @@ import type { CharacterTruthScope } from "../../../domain/characterKnowledge/cha
 import { isSemanticMemoryIndex, type SemanticMemoryIndex } from "../../../domain/memory/semanticMemoryIndex";
 import { canWriteMemoryStorage } from "../memoryWriterCoordination";
 import {readJson,writeJson} from "../storageAdapter";
+import {createId} from "../../id/createId";
 export const MEMORY_INDEX_CLEANUP_KEY="phone_memory_index_cleanup_v1";
 interface MemoryIndexCleanupJob {id:string;relationIds:string[];characterIds:string[]}
 export function readSemanticMemoryCleanupQueue(){
   const read=readJson<MemoryIndexCleanupJob[]>(MEMORY_INDEX_CLEANUP_KEY,[]);
   const valid=read.valid&&Array.isArray(read.value)&&read.value.every(job=>job&&typeof job.id==="string"&&Array.isArray(job.relationIds)&&job.relationIds.every(id=>typeof id==="string")&&Array.isArray(job.characterIds)&&job.characterIds.every(id=>typeof id==="string"));
   return {...read,valid,value:valid?read.value:[]};
+}
+/** Queue derived-index removal for a scope and start processing it. */
+export function queueSemanticMemoryCleanup(relationIds: readonly string[], characterIds: readonly string[] = []): void {
+  const read = readSemanticMemoryCleanupQueue();
+  if (read.valid && (relationIds.length || characterIds.length)) {
+    writeJson(MEMORY_INDEX_CLEANUP_KEY, [...read.value, {
+      id: createId("index-cleanup"),
+      relationIds: [...relationIds], characterIds: [...characterIds],
+    }]);
+  }
+  void processSemanticMemoryCleanup();
 }
 let cleanup:Promise<boolean>|undefined;
 export function processSemanticMemoryCleanup():Promise<boolean>{

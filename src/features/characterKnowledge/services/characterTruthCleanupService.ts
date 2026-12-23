@@ -8,6 +8,11 @@ import {MEMORY_INDEX_CLEANUP_KEY,readSemanticMemoryCleanupQueue,processSemanticM
 import {createId} from "../../../core/id/createId";
 import {MEMORY_MENTION_KEY,loadMemoryMentions} from "../../../core/storage/repositories/memoryMentionRepository";
 import {invalidateMemoryCaches} from "../../../core/storage/memoryCacheInvalidation";
+import {readJson} from "../../../core/storage/storageAdapter";
+import type {KnowledgeClaim} from "../../../domain/characterKnowledge/characterKnowledgeTypes";
+import {filterLegacyMemorySnapshot,filterMemoryReviewHistory,MEMORY_LEGACY_SNAPSHOT_STORAGE_KEY,MEMORY_REVIEW_HISTORY_STORAGE_KEY} from "./memoryDeletionCascade";
+import {clearStoredCompressedMemory} from "./compressedMemoryCleanupService";
+import {deleteTruthVectorIndexForRelations} from "./truthVectorIndexService";
 
 interface CharacterTruthCleanupResult {
   durable?: Promise<{success:boolean}>;
@@ -23,18 +28,26 @@ export function removeCharacterTruthForRelations(relationIds: readonly string[],
   const deletedCharacters=new Set(characterIds);
   const queue=readSemanticMemoryCleanupQueue();
   const mentions=loadMemoryMentions();
-  if(!claims.valid||!summaries.valid||!corrections.valid||!continuity.valid||!queue.valid||!mentions.valid)return {claimsRemoved:false,summariesRemoved:false,correctionsRemoved:false,continuityRemoved:false};
+  const reviewHistory=readJson<Array<{before?:KnowledgeClaim;after?:KnowledgeClaim}>>(MEMORY_REVIEW_HISTORY_STORAGE_KEY,[]);
+  const legacySnapshot=readJson<Record<string,unknown>|undefined>(MEMORY_LEGACY_SNAPSHOT_STORAGE_KEY,undefined);
+  if(!claims.valid||!summaries.valid||!corrections.valid||!continuity.valid||!queue.valid||!mentions.valid||!reviewHistory.valid||!legacySnapshot.valid)return {claimsRemoved:false,summariesRemoved:false,correctionsRemoved:false,continuityRemoved:false};
   const store=continuity.value;
   const write=replaceMemoryStores({[storageKeys.characterKnowledgeClaims]:claims.value.filter(c=>!removed.has(c.relationId)&&!deletedCharacters.has(c.characterId)),
     [storageKeys.conversationSummaries]:summaries.value.filter(c=>!removed.has(c.relationId)&&!deletedCharacters.has(c.characterId)),[storageKeys.behaviorCorrections]:corrections.value.filter(c=>!removed.has(c.relationId)&&!deletedCharacters.has(c.characterId)),
     [MEMORY_INDEX_CLEANUP_KEY]:[...queue.value,{id:createId("memory-cleanup"),relationIds:[...relationIds],characterIds:[...characterIds]}],
     [MEMORY_MENTION_KEY]:mentions.value.filter(r=>!removed.has(r.scope.relationId)&&!deletedCharacters.has(r.scope.characterId)),
+    ...(Array.isArray(reviewHistory.value)?{[MEMORY_REVIEW_HISTORY_STORAGE_KEY]:filterMemoryReviewHistory(reviewHistory.value,
+      record=>removed.has(record.relationId)||deletedCharacters.has(record.characterId))}:{}),
+    ...(legacySnapshot.value&&typeof legacySnapshot.value==="object"?{[MEMORY_LEGACY_SNAPSHOT_STORAGE_KEY]:
+      filterLegacyMemorySnapshot(legacySnapshot.value,{relationIds:removed,characterIds:deletedCharacters})}:{}),
     [CHARACTER_CONTINUITY_KEY]:{...store,revision:store.revision+1,impressions:store.impressions.filter(c=>!removed.has(c.scope.relationId)&&!deletedCharacters.has(c.scope.characterId)),
       tasks:store.tasks.filter(c=>!removed.has(c.scope.relationId)&&!deletedCharacters.has(c.scope.characterId)),
       life:store.life.filter(c=>!deletedCharacters.has(c.characterId)),lifeStates:store.lifeStates?.filter(c=>!deletedCharacters.has(c.characterId)),
-      lifeWitnesses:store.lifeWitnesses?.filter(c=>!deletedCharacters.has(c.ownerCharacterId)),forgotten:store.forgotten.filter(c=>!deletedCharacters.has(c.scope.characterId)),
+      lifeWitnesses:store.lifeWitnesses?.filter(c=>!deletedCharacters.has(c.ownerCharacterId)),forgotten:store.forgotten.filter(c=>!removed.has(c.scope.relationId)&&!deletedCharacters.has(c.scope.characterId)),
       suppressedImpressions:store.suppressedImpressions?.filter(c=>!removed.has(c.scope.relationId)&&!deletedCharacters.has(c.scope.characterId))}});
-  if(write.success){invalidateMemoryCaches();void processSemanticMemoryCleanup();}
+  if(write.success){invalidateMemoryCaches();void processSemanticMemoryCleanup();
+    clearStoredCompressedMemory([...relationIds],[...characterIds]);
+    void deleteTruthVectorIndexForRelations(relationIds,characterIds);}
   return {claimsRemoved:write.success,summariesRemoved:write.success,correctionsRemoved:write.success,continuityRemoved:write.success,...(write.durable?{durable:write.durable}:{})};
 }
 export async function removeCharacterTruthForRelationsDurable(relationIds:readonly string[],characterIds:readonly string[]=[]):Promise<CharacterTruthCleanupResult>{

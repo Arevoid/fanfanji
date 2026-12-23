@@ -14,6 +14,7 @@ import { restoreMemoryStoreBackup } from "../features/characterKnowledge/service
 import { readMemoryContinuityBackup, setCoreMemory, getRemainingLegacyMemories, confirmMemoryPersistence } from "../features/characterKnowledge/services/memoryManagementService";
 import {MEMORY_GALLERY_CATEGORIES,memoryGalleryCategories,isMemoryGalleryOldMaterial,memoryGalleryEvidenceLabel,memoryGalleryTitle,memoryGalleryDisplayText,relatedMemorySummaries,type MemoryGalleryCategory} from "../domain/memory/memoryGallery";
 import { forgetKnowledgeClaim,filterRecallableKnowledge } from "../features/characterKnowledge/services/characterContinuityService";
+import { cleanupAfterMemoryRecordDeletion } from "../features/characterKnowledge/services/memoryDeletionCascade";
 import {isConversationSummarySourceValid} from "../domain/characterKnowledge/conversationSummaryProjection";
 import { MemoryAutoLoad } from "../features/characterKnowledge/components/MemoryAutoLoad";
 import { MemoryContinuityPanel, type MemoryView } from "../features/characterKnowledge/components/MemoryContinuityPanel";
@@ -547,6 +548,10 @@ export default function AppMemory({
       }
       if (await onSaveMemories(memories.filter((candidate) => candidate.id !== record.id)) === false) return false;
     }
+    // Every single-record deletion path (retract / summary / rule /
+    // compatibility) invalidates derived caches and queues index cleanup,
+    // so a deleted record cannot keep surfacing through semantic recall.
+    cleanupAfterMemoryRecordDeletion(record.scope.relationId, record.scope.characterId);
     setSelectedMemoryCenterRecord(null);
     return true;
   };

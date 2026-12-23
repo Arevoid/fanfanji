@@ -11,6 +11,7 @@ import {
   supersedeKnowledgeClaim,
 } from "../../../domain/characterKnowledge/knowledgeConflictPolicy";
 import { normalizeKnowledgeClaim } from "../../../domain/characterKnowledge/knowledgeWritePolicy";
+import { pruneKnowledgeClaims } from "../../../domain/characterKnowledge/knowledgeRetentionPolicy";
 import { markConversationSummariesStaleBySourceClaimIds } from "./conversationSummaryRepository";
 import { storageKeys } from "../storageKeys";
 import type { StorageResult, StorageWriteResult } from "../storageTypes";
@@ -68,7 +69,7 @@ export const loadKnowledgeClaims = (): StorageResult<KnowledgeClaim[]> => {
 };
 
 export const saveKnowledgeClaims = (claims: readonly KnowledgeClaim[]): StorageWriteResult =>
-  writeArray(storageKeys.characterKnowledgeClaims, normalizeKnowledgeClaims(claims));
+  writeArray(storageKeys.characterKnowledgeClaims, pruneKnowledgeClaims(normalizeKnowledgeClaims(claims), Date.now()));
 
 const saveKnowledgeClaimsAfterMutation = (
   previous: readonly KnowledgeClaim[],

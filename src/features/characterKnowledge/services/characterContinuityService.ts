@@ -2,14 +2,18 @@ import { resolveCharacterTextSettings } from "../../../domain/character/characte
 import type { Character, UserSettings } from "../../../types";
 import type { CharacterTruthScope, KnowledgeClaim } from "../../../domain/characterKnowledge/characterKnowledgeTypes";
 import { isExactTruthScope } from "../../../domain/characterKnowledge/knowledgeConflictPolicy";
-import { acceptImpression, acceptLifeEpisode, applyLifeContinuation, eligibleImpressionEvidence, isForgottenKnowledge, reconcileImpressions, reviseImpression,
+import { acceptImpression, acceptLifeEpisode, applyLifeContinuation, eligibleImpressionEvidence, isForgottenKnowledge, makeForgottenKnowledgeRecord, reconcileImpressions, reviseImpression,
   selectCharacterContinuityContext, projectCharacterContinuityReadFrame, type CharacterImpression, type CharacterContinuityStore } from "../../../domain/memory/characterContinuity";
 import { CHARACTER_CONTINUITY_KEY, loadCharacterContinuity, updateCharacterContinuity } from "../../../core/storage/repositories/characterContinuityRepository";
 import { CHARACTER_EXPERIENCE_INSTRUCTION, normalizeCharacterExperience } from "../../../domain/memory/characterExperience";
 import { loadKnowledgeClaims, normalizeKnowledgeClaims } from "../../../core/storage/repositories/characterKnowledgeRepository";
 import { apiChat } from "../../../utils/apiHelper";
 import { createId } from "../../../core/id/createId";
-import { sourceRevision } from "../../../domain/characterKnowledge/knowledgeEvolution";
+import { deriveKnowledgeSemantics, sourceRevision } from "../../../domain/characterKnowledge/knowledgeEvolution";
+import { readJson } from "../../../core/storage/storageAdapter";
+import { filterLegacyMemorySnapshot, filterMemoryReviewHistory, MEMORY_LEGACY_SNAPSHOT_STORAGE_KEY, MEMORY_REVIEW_HISTORY_STORAGE_KEY } from "./memoryDeletionCascade";
+import { clearStoredCompressedMemory } from "./compressedMemoryCleanupService";
+import { deleteTruthVectorIndexForScope } from "./truthVectorIndexService";
 import { listRelationshipNetworkSocialLinksForIdentity } from "../../../core/storage/repositories/relationshipNetworkSocialLinkRepository";
 import { listRelationshipNetworkNpcsForIdentity } from "../../../core/storage/repositories/relationshipNetworkRepository";
 import { initialLifeState, reduceContinuousLife, selectNpcLifeKnowledge } from "../../../domain/memory/continuousLifeState";
@@ -161,10 +165,16 @@ export function forgetKnowledgeClaim(claim: KnowledgeClaim,relatedClaimIds:reado
   const sources=new Set(read.value.filter(record=>affected.has(record.id)).flatMap(record=>record.source.messageIds||[]));
   const store = continuity.value;
   const remembered = { ...store, revision: store.revision + 1,
-    forgotten: [...store.forgotten, ...targets.map(target=>({ scope: { characterId: target.characterId, relationId: target.relationId,
-      userIdentityId: target.userIdentityId, conversationId: target.conversationId }, statement: target.statement,
-      claimId: target.id, semanticKey: target.semantics?.key, semanticValue: target.semantics?.value, sourceIds: target.source.messageIds || [],
-      forgottenAt: Date.now(), sourceRecordId: target.source.sourceRecordId, organizationSourceId: target.organizationSourceId }))],
+    // Tombstones keep hashes only: the forgotten plaintext must not survive
+    // in the very record that exists to keep it forgotten.
+    forgotten: [...store.forgotten, ...targets.map(target=>makeForgottenKnowledgeRecord({
+      scope: { characterId: target.characterId, relationId: target.relationId,
+        userIdentityId: target.userIdentityId, conversationId: target.conversationId },
+      statement: target.statement, claimId: target.id,
+      semanticKey: (target.semantics || deriveKnowledgeSemantics(target))?.key,
+      semanticValue: (target.semantics || deriveKnowledgeSemantics(target))?.value,
+      sourceIds: target.source.messageIds || [], forgottenAt: Date.now(),
+      sourceRecordId: target.source.sourceRecordId, organizationSourceId: target.organizationSourceId }))],
     impressions: store.impressions.filter(record=>!isExactTruthScope(record.scope,claim)||!record.sourceClaimIds.some(id=>affected.has(id))),
   };
   let records = read.value.map((record) => isExactTruthScope(record, claim)
@@ -184,13 +194,25 @@ export function forgetKnowledgeClaim(claim: KnowledgeClaim,relatedClaimIds:reado
       && normalizedParent.statement.includes(record.statement) ? { ...record, organizationSourceRevision: organizationSourceRevision(normalizedParent) } : record);
   }
   }
+  const reviewHistory=readJson<Array<{before?:KnowledgeClaim;after?:KnowledgeClaim}>>(MEMORY_REVIEW_HISTORY_STORAGE_KEY,[]);
+  const legacySnapshot=readJson<Record<string,unknown>|undefined>(MEMORY_LEGACY_SNAPSHOT_STORAGE_KEY,undefined);
+  if(!reviewHistory.valid||!legacySnapshot.valid)return { success: false, error: "validation" as const };
+  const forgottenStatements=targets.map(target=>target.statement);
   const result=replaceMemoryStores({ [storageKeys.characterKnowledgeClaims]: normalizeKnowledgeClaims(records), [CHARACTER_CONTINUITY_KEY]: remembered,
+    ...(Array.isArray(reviewHistory.value)?{[MEMORY_REVIEW_HISTORY_STORAGE_KEY]:filterMemoryReviewHistory(reviewHistory.value,
+      record=>isExactTruthScope(record,claim)&&(affected.has(record.id)||forgottenStatements.includes(record.statement)))}:{}),
+    ...(legacySnapshot.value&&typeof legacySnapshot.value==="object"?{[MEMORY_LEGACY_SNAPSHOT_STORAGE_KEY]:
+      filterLegacyMemorySnapshot(legacySnapshot.value,{claimIds:affected,statements:forgottenStatements})}:{}),
     [storageKeys.conversationSummaries]:summaries.value.filter(record=>!isExactTruthScope(record,claim)||!record.sourceClaimIds.some(id=>affected.has(id))&&!record.sourceMessageIds.some(id=>sources.has(id))),
     [storageKeys.behaviorCorrections]:corrections.value.filter(record=>!isExactTruthScope(record,claim)||!record.sourceMessageIds.some(id=>sources.has(id))),
     [MEMORY_MENTION_KEY]:mentions.value.filter(record=>!isExactTruthScope(record.scope,claim)||!affected.has(record.claimId)),
     [storageKeys.memoryVaultItems]:legacy.value.filter(record=>record.characterId!==claim.characterId||record.relationId!==claim.relationId||!record.sourceKnowledgeClaimIds?.some(id=>affected.has(id))&&record.id!==claim.source.sourceRecordId&&record.id!==claim.organizationSourceId),
     [MEMORY_INDEX_CLEANUP_KEY]:[...queue.value,{id:createId("forget-index"),relationIds:[claim.relationId],characterIds:[]}] });
-  if(result.success){invalidateMemoryCaches();void processSemanticMemoryCleanup();}
+  if(result.success){
+    invalidateMemoryCaches();void processSemanticMemoryCleanup();
+    clearStoredCompressedMemory([claim.relationId],[claim.characterId]);
+    void deleteTruthVectorIndexForScope(claim);
+  }
   return result;
 }
 

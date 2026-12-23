@@ -11,6 +11,10 @@ import { replaceMemoryStores, confirmMemoryPersistence } from "../../../core/sto
 import { storageKeys } from "../../../core/storage/storageKeys";
 import { retractKnowledgeClaimsBySourceMessageIds } from "../../../domain/characterKnowledge/knowledgeConflictPolicy";
 import { invalidateMemoryCaches } from "../../../core/storage/memoryCacheInvalidation";
+import { filterLegacyMemorySnapshot, filterMemoryReviewHistory, MEMORY_LEGACY_SNAPSHOT_STORAGE_KEY, MEMORY_REVIEW_HISTORY_STORAGE_KEY } from "./memoryDeletionCascade";
+import { clearStoredCompressedMemory } from "./compressedMemoryCleanupService";
+import { deleteTruthVectorIndexForRelations } from "./truthVectorIndexService";
+import type { KnowledgeClaim } from "../../../domain/characterKnowledge/characterKnowledgeTypes";
 
 export const SOURCE_MUTATION_KEY = "phone_memory_source_mutation_v1";
 interface SourceMutation { version: 1; ids: string[]; targets: Message[]; replacements: Message[] }
@@ -61,6 +65,10 @@ export async function mutateSourceMessages(targets: readonly Message[], replacem
       }
     }
     const scopeMatches=(record:{characterId?:string;relationId?:string;conversationId?:string})=>targets.some(message=>message.characterId===record.characterId&&message.relationId===record.relationId&&message.conversationId===record.conversationId);
+    const reviewHistory=readJson<Array<{before?:KnowledgeClaim;after?:KnowledgeClaim}>>(MEMORY_REVIEW_HISTORY_STORAGE_KEY,[]);
+    const legacySnapshot=readJson<Record<string,unknown>|undefined>(MEMORY_LEGACY_SNAPSHOT_STORAGE_KEY,undefined);
+    if(!reviewHistory.valid||!legacySnapshot.valid)return false;
+    const invalidStatements=claims.value.filter(claim=>invalid.has(claim.id)).map(claim=>claim.statement);
     const written=replaceMemoryStores({
       // Replay only needs exact scope keys. Do not duplicate a large chat or
       // base64 image payload into the small synchronous recovery journal.
@@ -72,9 +80,20 @@ export async function mutateSourceMessages(targets: readonly Message[], replacem
       [MEMORY_MENTION_KEY]:mentions.value.filter(record=>!scopeMatches(record.scope)||!removed.has(record.replyId.replace(/^chat:/u,""))&&!invalid.has(record.claimId)),
       [CHARACTER_CONTINUITY_KEY]:{...continuity.value,revision:continuity.value.revision+1,
         impressions:continuity.value.impressions.map(record=>scopeMatches(record.scope)&&record.sourceClaimIds.some(id=>invalid.has(id))?{...record,status:"invalid"}:record)},
+      ...(Array.isArray(reviewHistory.value)?{[MEMORY_REVIEW_HISTORY_STORAGE_KEY]:filterMemoryReviewHistory(reviewHistory.value,
+        record=>scopeMatches(record)&&(invalid.has(record.id)||invalidStatements.includes(record.statement)))}:{}),
+      ...(legacySnapshot.value&&typeof legacySnapshot.value==="object"?{[MEMORY_LEGACY_SNAPSHOT_STORAGE_KEY]:
+        filterLegacyMemorySnapshot(legacySnapshot.value,{claimIds:invalid,statements:invalidStatements})}:{}),
     });
     if(!(await confirmMemoryPersistence(written)).success)return false;
     invalidateMemoryCaches();
+    // The legacy plaintext summary and vector copies must not outlive the
+    // deleted/edited source messages.
+    clearStoredCompressedMemory(
+      [...new Set(targets.map(message=>message.relationId).filter((id):id is string=>Boolean(id)))],
+      [...new Set(targets.map(message=>message.characterId))]);
+    void deleteTruthVectorIndexForRelations(
+      [...new Set(targets.map(message=>message.relationId).filter((id):id is string=>Boolean(id)))]);
     return await recoverSourceMessageMutation();
   } finally {busy=false;}
 }

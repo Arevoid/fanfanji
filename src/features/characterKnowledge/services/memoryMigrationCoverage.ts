@@ -16,9 +16,9 @@ export function hasUnprocessedLegacyMemory(){
 }
 /** Counts only sources in the consent snapshot; new chat writes don't move the goalpost. */
 export function readMemoryMigrationCoverage(){
- const snapshot=readJson<{claims?:KnowledgeClaim[]}>("phone_memory_continuity_legacy_snapshot_v1",{}),live=loadKnowledgeClaims(),organization=readMemoryOrganization();
+ const snapshot=readJson<{claims?:KnowledgeClaim[];claimIds?:string[]}>("phone_memory_continuity_legacy_snapshot_v1",{}),live=loadKnowledgeClaims(),organization=readMemoryOrganization();
  if(!snapshot.valid||!snapshot.value||snapshot.value.claims!==undefined&&!Array.isArray(snapshot.value.claims)||!live.valid||!organization.valid)return {valid:false,total:0,organized:0,preserved:0,filtered:0,inactive:0,pending:0,awaitingReview:0,missing:0,savedBatches:0,failedBatches:0};
- const sources=snapshot.value.claims||[];
+ const sources=snapshot.value.claims?.length?snapshot.value.claims:(snapshot.value.claimIds||[]).map(id=>({id} as KnowledgeClaim));
  const projected=finalizeLegacySourceCutover(live.value,organization.value.processed,new Set(organization.value.reviewIds));
  let organized=0,preserved=0,filtered=0,inactive=0,pending=0,awaitingReview=0,missing=0;
  const organizedSourceIds:string[]=[];

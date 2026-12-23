@@ -7,6 +7,15 @@ import type { MemoryItem } from "../../types";
  */
 export const DEFAULT_MEMORY_RECALL_CHARACTER_LIMIT = 4_800;
 export const DEFAULT_TRUTH_PROMPT_CHARACTER_LIMIT = 6_000;
+/**
+ * Hard recall ceilings. Direct chat used to recall with no character/token
+ * bound at all (up to 300 records of any length); now even the most generous
+ * caller is clamped to these totals and whole records that would overflow
+ * are skipped. Byte-token = UTF-8 bytes, the conservative token upper bound.
+ */
+export const MAX_MEMORY_RECALL_RECORDS = 300;
+export const MAX_MEMORY_RECALL_CHARACTERS = 24_000;
+export const MAX_MEMORY_RECALL_TOKENS = 12_000;
 
 export interface MemoryRecallBudget {
   maxItems: number;
@@ -20,13 +29,14 @@ export const normalizeMemoryRecallBudget = (
   maxItems: Math.max(1, Math.min(50, Math.floor(budget?.maxItems ?? fallbackItems))),
   maxCharacters: budget?.maxCharacters === undefined
     ? undefined
-    : Math.max(120, Math.floor(budget.maxCharacters)),
+    : Math.min(MAX_MEMORY_RECALL_CHARACTERS, Math.max(120, Math.floor(budget.maxCharacters))),
 });
 
 /**
- * Keep complete memory records whenever possible.  A single oversized newest
- * record is allowed through (and is clipped only as a last resort) so a large
- * manually confirmed fact cannot make the whole recall empty.
+ * Keep complete memory records within the character budget. A record that
+ * would overflow is skipped whole; if even the first record exceeds the
+ * whole budget it enters as a marked excerpt instead of blowing the budget,
+ * so one huge legacy record cannot make recall unbounded or empty.
  */
 export function selectMemoryItemsWithinBudget(
   memories: readonly MemoryItem[],
@@ -40,7 +50,13 @@ export function selectMemoryItemsWithinBudget(
   let usedCharacters = 0;
   for (const memory of candidates) {
     const cost = memory.content.length;
-    if (selected.length > 0 && usedCharacters + cost > normalized.maxCharacters) continue;
+    if (usedCharacters + cost > normalized.maxCharacters) {
+      if (selected.length === 0 && normalized.maxCharacters >= 120) {
+        selected.push({ ...memory, content: truncatePromptText(memory.content, normalized.maxCharacters) });
+        usedCharacters = normalized.maxCharacters;
+      }
+      continue;
+    }
     selected.push(memory);
     usedCharacters += cost;
   }

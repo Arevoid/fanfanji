@@ -16,8 +16,38 @@ export const loadMemories = (fallback: MemoryItem[]): StorageResult<MemoryItem[]
     })),
   };
 };
+/** Legacy MemoryItem rows share the canonical per-character soft cap. */
+export const MEMORY_ITEMS_PER_CHARACTER_LIMIT = 2000;
+export function pruneMemoryItems(memories: readonly MemoryItem[]): MemoryItem[] {
+  const seen = new Set<string>();
+  const deduped = memories.filter((memory) => {
+    if (!memory || typeof memory.id !== "string" || seen.has(memory.id)) return false;
+    seen.add(memory.id);
+    return true;
+  });
+  const byCharacter = new Map<string, MemoryItem[]>();
+  for (const memory of deduped) {
+    const rows = byCharacter.get(memory.characterId) || [];
+    rows.push(memory);
+    byCharacter.set(memory.characterId, rows);
+  }
+  const evicted = new Set<MemoryItem>();
+  for (const rows of byCharacter.values()) {
+    let excess = rows.length - MEMORY_ITEMS_PER_CHARACTER_LIMIT;
+    if (excess <= 0) continue;
+    const candidates = rows.filter((memory) => !memory.isManual)
+      .sort((left, right) => (left.importance ?? 5) - (right.importance ?? 5)
+        || left.timestamp - right.timestamp || left.id.localeCompare(right.id));
+    for (const candidate of candidates) {
+      if (excess <= 0) break;
+      evicted.add(candidate);
+      excess -= 1;
+    }
+  }
+  return evicted.size ? deduped.filter((memory) => !evicted.has(memory)) : deduped;
+}
 export const saveMemories = (memories: MemoryItem[]): StorageWriteResult =>
-  writeArray(storageKeys.memoryVaultItems, compressMemoriesForStorage(memories).records);
+  writeArray(storageKeys.memoryVaultItems, compressMemoriesForStorage(pruneMemoryItems(memories)).records);
 export const compressStoredMemories = (now = Date.now()): { result: MemoryCompressionResult; write: StorageWriteResult } => {
   const raw = readArray<MemoryItem>(storageKeys.memoryVaultItems, []);
   const alreadyCompressedIds = new Set(raw.value

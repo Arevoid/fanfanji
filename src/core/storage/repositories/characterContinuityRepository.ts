@@ -46,7 +46,11 @@ export function isCharacterContinuityStore(value: unknown): value is CharacterCo
       && ["completed", "planned", "cancelled"].includes(item.status as string))
     && Array.isArray(value.tasks) && value.tasks.every((item) => object(item) && text(item.id) && scope(item.scope) && text(item.day)
       && finite(item.startedAt) && Number.isInteger(item.attempts) && (item.attempts as number) > 0 && ["running", "completed", "failed"].includes(item.status as string))
-    && Array.isArray(value.forgotten) && value.forgotten.every((item) => object(item) && scope(item.scope) && text(item.statement) && strings(item.sourceIds)
+    && Array.isArray(value.forgotten) && value.forgotten.every((item) => object(item) && scope(item.scope)
+      && (text(item.statement) || text(item.statementHash))
+      && (item.statement === undefined || text(item.statement)) && (item.statementHash === undefined || text(item.statementHash))
+      && (item.semanticKeyHash === undefined || text(item.semanticKeyHash)) && (item.semanticHash === undefined || text(item.semanticHash))
+      && strings(item.sourceIds)
       && (item.claimId === undefined || text(item.claimId)) && (item.forgottenAt === undefined || finite(item.forgottenAt))
       && (item.sourceRecordId === undefined || text(item.sourceRecordId)) && (item.organizationSourceId === undefined || text(item.organizationSourceId)));
 }

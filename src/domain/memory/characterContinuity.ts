@@ -44,8 +44,57 @@ export interface CharacterContinuityStore {
   version: 1; revision: number; impressions: CharacterImpression[]; life: CharacterLifeEpisode[];
   lifeStates?: ContinuousLifeState[];
   lifeWitnesses?: LifeWitness[];
-  tasks: ContinuityTask[]; forgotten: { scope: CharacterTruthScope; claimId?: string; statement: string; semanticKey?: string; semanticValue?: string; sourceIds: string[];
-    forgottenAt?: number; sourceRecordId?: string; organizationSourceId?: string }[];
+  tasks: ContinuityTask[]; forgotten: ForgottenKnowledgeRecord[];
+}
+/**
+ * Deletion tombstone. New records store only hashes of the statement and of
+ * the semantic key/value, never the forgotten plaintext itself; the optional
+ * plaintext fields exist solely so pre-batch-8 tombstones remain readable.
+ */
+export interface ForgottenKnowledgeRecord {
+  scope: CharacterTruthScope; claimId?: string;
+  statement?: string; statementHash?: string;
+  semanticKey?: string; semanticValue?: string;
+  semanticKeyHash?: string; semanticHash?: string;
+  sourceIds: string[];
+  forgottenAt?: number; sourceRecordId?: string; organizationSourceId?: string;
+}
+/** cyrb53 double-seed hash; enough to recognise a re-imported copy, not reversible. */
+export function forgottenTextHash(text: string): string {
+  const normalized = text.trim().normalize("NFKC");
+  const hash = (seed: number): number => {
+    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let index = 0; index < normalized.length; index += 1) {
+      const ch = normalized.charCodeAt(index);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  };
+  return `${hash(0).toString(16)}.${hash(1).toString(16)}`;
+}
+export const forgottenSemanticHash = (key: string, value?: string): string =>
+  forgottenTextHash(value === undefined ? key : `${key}\u0000${value}`);
+export function makeForgottenKnowledgeRecord(input: {
+  scope: CharacterTruthScope; claimId?: string; statement: string;
+  semanticKey?: string; semanticValue?: string; sourceIds: string[];
+  forgottenAt?: number; sourceRecordId?: string; organizationSourceId?: string;
+}): ForgottenKnowledgeRecord {
+  return {
+    scope: input.scope,
+    ...(input.claimId ? { claimId: input.claimId } : {}),
+    statementHash: forgottenTextHash(input.statement),
+    ...(input.semanticKey ? {
+      semanticKeyHash: forgottenTextHash(input.semanticKey),
+      ...(input.semanticValue !== undefined ? { semanticHash: forgottenSemanticHash(input.semanticKey, input.semanticValue) } : {}),
+    } : {}),
+    sourceIds: input.sourceIds,
+    ...(input.forgottenAt !== undefined ? { forgottenAt: input.forgottenAt } : {}),
+    ...(input.sourceRecordId ? { sourceRecordId: input.sourceRecordId } : {}),
+    ...(input.organizationSourceId ? { organizationSourceId: input.organizationSourceId } : {}),
+  };
 }
 export const emptyCharacterContinuity = (): CharacterContinuityStore => ({
   version: 1, revision: 0, impressions: [], life: [], tasks: [], forgotten: [],
@@ -64,13 +113,24 @@ export function projectCharacterContinuityReadFrame(store: CharacterContinuitySt
     }), lifeStates: [], lifeWitnesses: store.lifeWitnesses?.filter((record) => record.acquiredAt <= knownAt) };
 }
 export function isForgottenKnowledge(claim: KnowledgeClaim, records: CharacterContinuityStore["forgotten"]): boolean {
+  const statementHash = forgottenTextHash(claim.statement);
+  const semantics = claim.semantics || deriveKnowledgeSemantics(claim);
+  const sameStatement = (record: ForgottenKnowledgeRecord): boolean =>
+    record.statement !== undefined ? record.statement === claim.statement : record.statementHash === statementHash;
+  const sameSemantics = (record: ForgottenKnowledgeRecord): boolean => {
+    if (!semantics) return false;
+    if (record.semanticKey !== undefined) {
+      return record.semanticKey === semantics.key && (!record.semanticValue || record.semanticValue === semantics.value);
+    }
+    if (record.semanticHash) return record.semanticHash === forgottenSemanticHash(semantics.key, semantics.value);
+    return Boolean(record.semanticKeyHash) && record.semanticKeyHash === forgottenTextHash(semantics.key);
+  };
   return records.some((record) => isExactTruthScope(claim, record.scope) && (
-    (record.forgottenAt === undefined || (claim.source.statementAt ?? claim.recordedAt) <= record.forgottenAt) && (record.statement === claim.statement
-      || record.semanticKey && record.semanticKey === (claim.semantics || deriveKnowledgeSemantics(claim))?.key
-        && (!record.semanticValue || record.semanticValue === (claim.semantics || deriveKnowledgeSemantics(claim))?.value))
+    (record.forgottenAt === undefined || (claim.source.statementAt ?? claim.recordedAt) <= record.forgottenAt)
+      && (sameStatement(record) || sameSemantics(record))
     || record.claimId && (claim.id === record.claimId || claim.organizationSourceId === record.claimId)
-    || record.organizationSourceId && claim.organizationSourceId === record.organizationSourceId && record.statement === claim.statement
-    || record.sourceRecordId && claim.source.sourceRecordId === record.sourceRecordId && record.statement === claim.statement
+    || record.organizationSourceId && claim.organizationSourceId === record.organizationSourceId && sameStatement(record)
+    || record.sourceRecordId && claim.source.sourceRecordId === record.sourceRecordId && sameStatement(record)
     || claim.source.messageIds?.some((id) => record.sourceIds.includes(id))));
 }
 export function eligibleImpressionEvidence(claim: KnowledgeClaim, scope: CharacterTruthScope, now: number): boolean {
