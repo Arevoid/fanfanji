@@ -3260,7 +3260,7 @@ export default function AppCharacterPhone({
   );
   const phoneMeView = (
     <div className="flex min-h-0 flex-1 flex-col bg-slate-50 text-[var(--text-primary)]">
-      <div className="relative box-border flex h-16 min-h-16 max-h-16 shrink-0 items-center justify-between border-b border-[var(--divider)] bg-[var(--surface)]/95 px-4 py-1.5 backdrop-blur-md">
+      <div className="relative box-border flex h-16 min-h-16 max-h-16 shrink-0 items-center justify-between border-b border-[var(--divider)] bg-[var(--surface)] px-4 py-1.5">
         <button type="button" onClick={() => { setActiveApp("home"); setPhoneSocialTab("chats"); }} className="app-nav-icon-button z-10 flex h-8 w-8 items-center justify-center" aria-label="返回桌面"><ChevronLeft className="h-4 w-4 text-slate-700" /></button>
         <h2 className="absolute left-1/2 -translate-x-1/2 text-sm font-bold">我</h2>
         <span className="h-8 w-8" aria-hidden="true" />
@@ -3287,7 +3287,7 @@ export default function AppCharacterPhone({
   );
   const phoneChatView = phoneChatMode === "conversation" && selectedContact ? (
     <div className="flex h-full min-h-0 flex-col bg-[#f7f7f7]" style={{ "--app-bg": "#f7f7f7" } as React.CSSProperties}>
-      <div className="relative box-border flex h-16 min-h-16 max-h-16 shrink-0 items-center justify-between border-b border-[var(--divider)] bg-[var(--surface)]/95 px-4 py-1.5 text-[var(--text-primary)] backdrop-blur-md">
+      <div className="relative box-border flex h-16 min-h-16 max-h-16 shrink-0 items-center justify-between border-b border-[var(--divider)] bg-[var(--surface)] px-4 py-1.5 text-[var(--text-primary)]">
         <button
           type="button"
           onClick={() => { setPhoneChatMode("inbox"); setSelectedThreadMessageId(null); setContactMenuOpen(false); }}
@@ -3438,7 +3438,7 @@ export default function AppCharacterPhone({
     </div>
   ) : phoneSocialTab === "moments" ? phoneMomentsView : phoneSocialTab === "me" ? phoneMeView : (
     <div className="flex h-full min-h-0 flex-col bg-white text-[var(--text-primary)]">
-      <div className="relative box-border flex h-16 min-h-16 max-h-16 shrink-0 items-center justify-between border-b border-[var(--divider)] bg-[var(--surface)]/95 px-4 py-1.5 backdrop-blur-md">
+      <div className="relative box-border flex h-16 min-h-16 max-h-16 shrink-0 items-center justify-between border-b border-[var(--divider)] bg-[var(--surface)] px-4 py-1.5">
         <button
           type="button"
           onClick={() => setActiveApp("home")}
@@ -4981,7 +4981,7 @@ export default function AppCharacterPhone({
                 <>
                   <section
                     aria-label="双时间小组件"
-                    className="rounded-[26px] border border-black/5 bg-white/88 px-4 py-5 shadow-[0_4px_14px_rgba(15,23,42,0.06)] backdrop-blur-xl"
+                    className="rounded-[26px] border border-black/5 bg-white/95 px-4 py-5 shadow-[0_4px_14px_rgba(15,23,42,0.06)]"
                   >
                     <div className="grid grid-cols-2 divide-x divide-neutral-400/45">
                       {[phoneCharacterLocation, phoneUserLocation].map((location, index) => (
@@ -5026,7 +5026,7 @@ export default function AppCharacterPhone({
               ) : (
                 <section
                   aria-label="最近生活轨迹"
-                  className="flex h-full min-h-0 flex-col rounded-[26px] border border-black/5 bg-white/78 px-4 py-4 shadow-[0_4px_14px_rgba(15,23,42,0.04)] backdrop-blur-xl"
+                  className="flex h-full min-h-0 flex-col rounded-[26px] border border-black/5 bg-white/95 px-4 py-4 shadow-[0_4px_14px_rgba(15,23,42,0.04)]"
                 >
                   <div className="flex shrink-0 items-center justify-between gap-3">
                     <div>
@@ -5077,7 +5077,7 @@ export default function AppCharacterPhone({
               ))}
             </div>
 
-            <nav className="grid shrink-0 grid-cols-4 items-center justify-items-center gap-3 rounded-[26px] border border-black/5 bg-white/65 px-3 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.06)] backdrop-blur-xl" aria-label="Dock">
+            <nav className="grid shrink-0 grid-cols-4 items-center justify-items-center gap-3 rounded-[26px] border border-black/5 bg-white/95 px-3 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.06)]" aria-label="Dock">
               {PHONE_DOCK_APPS.map((appId) => {
                 const isSystemApp = appId === "phone" || appId === "camera";
                 const tileClass = isSystemApp ? PHONE_SYSTEM_APP_TILE_CLASSES[appId] : PHONE_APP_TILE_CLASSES[appId];
@@ -5107,7 +5107,7 @@ export default function AppCharacterPhone({
             {appContent}
           </div>
         ) : (
-          <div className={`relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden ${activeApp === "phone" || activeApp === "browser" || activeApp === "schedule" ? "bg-white" : activeApp === "gallery" ? "bg-[#fcfbfb]" : "bg-white/70 backdrop-blur-xl"}`}>
+          <div className={`relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden ${activeApp === "phone" || activeApp === "browser" || activeApp === "schedule" ? "bg-white" : activeApp === "gallery" ? "bg-[#fcfbfb]" : "bg-white/95"}`}>
             {!isBrowserDetail && !isGalleryDetail && <div className={isBrowserHome
               ? "relative z-20 box-border flex h-16 min-h-16 max-h-16 shrink-0 items-center justify-between border-b-0 bg-transparent px-4 py-1.5 text-neutral-900"
               : `relative box-border flex h-16 min-h-16 max-h-16 shrink-0 items-center justify-between px-4 py-1.5 text-neutral-900 ${activeApp === "schedule" ? "bg-white border-b-0" : activeApp === "phone" || activeApp === "browser" || activeApp === "gallery" ? "bg-transparent border-b-0" : "border-b border-black/5"}`}
@@ -5169,7 +5169,7 @@ export default function AppCharacterPhone({
               {appContent}
             </main>
             {activeApp === "music" && (
-              <nav className="relative z-20 mx-5 mb-3 box-border grid h-16 min-h-16 max-h-16 shrink-0 grid-cols-3 gap-1 rounded-[clamp(20px,6vw,24px)] border border-white/90 bg-white/90 p-1.5 shadow-[0_8px_22px_rgba(48,62,72,0.12)] backdrop-blur-xl" aria-label="音乐应用导航">
+              <nav className="relative z-20 mx-5 mb-3 box-border grid h-16 min-h-16 max-h-16 shrink-0 grid-cols-3 gap-1 rounded-[clamp(20px,6vw,24px)] border border-white/90 bg-white/95 p-1.5 shadow-[0_8px_22px_rgba(48,62,72,0.12)]" aria-label="音乐应用导航">
                 {([
                   { id: "home" as const, label: "首页", icon: Home },
                   { id: "playlist" as const, label: "播放列表", icon: ListMusic },

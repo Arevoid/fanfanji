@@ -22,8 +22,7 @@
 .now-header {
   flex-shrink: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--surface) 97%, transparent);
 }
 
 .now-header .text-\[17px\] {
@@ -198,8 +197,7 @@
   margin: 0;
   padding: 13px 18px 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  background: color-mix(in srgb, var(--surface) 76%, transparent);
-  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--surface) 97%, transparent);
 }
 
 .now-status-main {

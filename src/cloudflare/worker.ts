@@ -13,6 +13,7 @@ import { safeErrorMessage, upstreamErrorExcerpt } from "../server/errorRedaction
 import { getNeteaseUpstreamPool, parseNeteaseUpstreamUrls } from "../server/neteaseUpstreamPool";
 import { McpProxyError, proxyMcpRequest } from "../server/mcpProxy";
 import { handleHotSearchMcp } from "../server/hotSearchMcp";
+import { ACCESS_TOKEN_UNAUTHORIZED_BODY, isAccessTokenAuthorized } from "../server/accessToken";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -20,6 +21,8 @@ interface Env {
   NETEASE_API_BASE_URLS?: string;
   /** HMAC secret for QR-login browser binding; set it so binding survives isolate changes. */
   NETEASE_QR_BINDING_SECRET?: string;
+  /** When set, /api proxy routes require this token (x-access-token header). */
+  FANFANJI_ACCESS_TOKEN?: string;
 }
 
 function json(body: unknown, status = 200) {
@@ -137,6 +140,12 @@ export default {
     const isHotSearchMcpRoute = url.pathname === "/api/hotsearch-mcp";
     if (!isImageRoute && !isMosslandRoute && !isElevenLabsRoute && !isTextRoute && !isMinimaxRoute && !isNeteaseRoute && !isMcpRoute && !isHotSearchMcpRoute) return withSecurityHeaders(await env.ASSETS.fetch(request));
     if (!isNeteaseRoute && request.method !== "POST") return json({ success: false, error: "代理接口只接受 POST 请求。" }, 405);
+    const streamQueryToken = url.pathname.startsWith("/api/music/netease/tracks/") && url.pathname.endsWith("/stream")
+      ? url.searchParams.get("access_token")
+      : null;
+    if (!isAccessTokenAuthorized(env.FANFANJI_ACCESS_TOKEN, request.headers, streamQueryToken)) {
+      return json(ACCESS_TOKEN_UNAUTHORIZED_BODY, 401);
+    }
 
     if (isNeteaseRoute) {
       const baseUrls = parseNeteaseUpstreamUrls(env.NETEASE_API_BASE_URL, env.NETEASE_API_BASE_URLS);

@@ -8357,7 +8357,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
             <div className={`chat-content-scope chat-page chat-theme chat-page__background shrink-0 ${activeStylePreset === "liquid-glass" ? "style-liquid-glass" : ""} ${hasUserCustomChatCss ? "user-custom-chat-css" : ""}`}>
             <header className={`flex items-center justify-between z-10 shrink-0 relative cv-header chat-header header app-top-container default-controls selection-controls ${
               isFloatingCute
-                ? "mx-3.5 mt-3.5 mb-1 bg-white/70 backdrop-blur-md rounded-[28px] border border-slate-200/50 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.06)] px-4 py-2"
+                ? "mx-3.5 mt-3.5 mb-1 bg-white/95 rounded-[28px] border border-slate-200/50 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.06)] px-4 py-2"
                 : "px-4 py-1.5 bg-transparent"
             }`}>
               <button
@@ -10436,7 +10436,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
           )}
 
           {isMultiSelectDeleteMode && (
-            <div className="chat-multi-select-toolbar absolute inset-x-0 bottom-0 z-[85] border-t border-stone-200/80 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-xl">
+            <div className="chat-multi-select-toolbar absolute inset-x-0 bottom-0 z-[85] border-t border-stone-200/80 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)]">
               <div className="mx-auto flex max-w-md items-center gap-3">
                 <button
                   type="button"
@@ -10516,7 +10516,7 @@ Your reply must contain third-person narrator descriptions of actions, backgroun
             {/* Attach Panel */}
               <AttachmentMenu id="chat-composer-tools" role="toolbar" data-tools-open={showAttachPanel ? "true" : "false"} data-tools-expanded={showMoreTools ? "true" : "false"} aria-label="聊天附加功能" className={`py-2.5 px-3 flex items-center justify-between gap-1 animate-slide-up select-none shrink-0 overflow-x-auto chat-composer__attachment-panel ${
                 activeStylePreset === "liquid-glass"
-                  ? "bg-white/60 backdrop-blur-md border-t border-white/40"
+                  ? "bg-white/95 border-t border-white/40"
                   : "bg-slate-50 border-t border-slate-100"
               }`}>
                 {/* 1. 相册 (Album) */}

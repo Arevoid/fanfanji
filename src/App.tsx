@@ -5500,7 +5500,7 @@ export default function App() {
             // Full screen app view ports with transitions
             <div 
               data-app-surface="other" data-app-transitioning={transitioning || undefined}
-              className={`absolute inset-0 z-30 overflow-hidden ${activeApp === "character-phone" ? "bg-transparent" : "bg-slate-50/92 backdrop-blur-md"} flex flex-col h-full`}
+              className={`absolute inset-0 z-30 overflow-hidden ${activeApp === "character-phone" ? "bg-transparent" : "bg-slate-50"} flex flex-col h-full`}
               style={{
                 display: !activeApp || activeApp === "chat" ? "none" : undefined,
                  paddingTop: settings.hideStatusBar || activeApp === "character-phone" ? "0px" : "calc(env(safe-area-inset-top, 0px) + 36px)",

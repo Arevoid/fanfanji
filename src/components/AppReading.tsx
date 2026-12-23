@@ -2283,7 +2283,7 @@ export default function AppReading({
       </main>
       <nav
         aria-label="阅读主导航"
-        className="grid shrink-0 grid-cols-3 border-t border-[var(--border)] bg-[var(--surface)]/95 px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur"
+        className="grid shrink-0 grid-cols-3 border-t border-[var(--border)] bg-[var(--surface)] px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2"
       >
         {(
           [

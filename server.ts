@@ -25,6 +25,7 @@ import { buildNeteaseQrBindingCookie, buildNeteaseSessionCookie, buildNeteaseUps
 import { getNeteaseUpstreamPool, parseNeteaseUpstreamUrls } from "./src/server/neteaseUpstreamPool";
 import { McpProxyError, proxyMcpRequest } from "./src/server/mcpProxy";
 import { handleHotSearchMcp } from "./src/server/hotSearchMcp";
+import { ACCESS_TOKEN_UNAUTHORIZED_BODY, isAccessTokenAuthorized } from "./src/server/accessToken";
 
 dotenv.config();
 
@@ -43,6 +44,23 @@ async function startServer() {
     res.setHeader("Content-Security-Policy", responseContentSecurityPolicy);
     res.locals.requestId = requestId;
     next();
+  });
+  // Optional access-token gate for every /api proxy route. Set
+  // FANFANJI_ACCESS_TOKEN to require the matching x-access-token header;
+  // unset keeps local/private deployments working as before.
+  const configuredAccessToken = process.env.FANFANJI_ACCESS_TOKEN?.trim() || "";
+  if (!configuredAccessToken) {
+    console.warn("[小手机] 警告：未设置 FANFANJI_ACCESS_TOKEN，/api 代理接口无鉴权，请勿直接公网部署；公网使用请设置该环境变量并在设置页填写相同令牌。");
+  }
+  app.use("/api", (req, res, next) => {
+    // The NetEase audio stream is loaded by an <audio> element, which cannot
+    // set headers, so that one route also accepts ?access_token=.
+    const queryToken = req.path.startsWith("/music/netease/tracks/") && req.path.endsWith("/stream")
+      ? (typeof req.query.access_token === "string" ? req.query.access_token : null)
+      : null;
+    const headers = { get: (name: string) => req.header(name) ?? null };
+    if (isAccessTokenAuthorized(configuredAccessToken, headers, queryToken)) return next();
+    return res.status(401).json(ACCESS_TOKEN_UNAUTHORIZED_BODY);
   });
   app.get("/healthz", (_req, res) => {
     res.json({ status: "ok", service: "fanfanji", version: process.env.npm_package_version || "0.0.0" });

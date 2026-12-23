@@ -506,7 +506,7 @@ export default function AppMusic({
             : "bottom-[50px] opacity-0 translate-y-4 scale-95 pointer-events-none"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3 bg-[var(--surface-muted)] backdrop-blur-sm shrink-0">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3 bg-[var(--surface-muted)] shrink-0">
           <h3 className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 uppercase tracking-wider">
             <ListMusic className="w-3.5 h-3.5" />
             <span>当前播放列表 ({(allTracks || []).length}首)</span>

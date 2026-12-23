@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 
 import { compressImagePreservingTransparency, isTransparencyPreservedImage } from "../utils/pngParser";
+import { getAccessToken, setAccessToken } from "../utils/accessToken";
 import { useTheme } from "../features/theme/ThemeProvider";
 import { type ThemeMode } from "../features/theme/theme";
 import { hasUserDesktopWallpaper } from "../features/theme/desktopBackground";
@@ -387,6 +388,7 @@ export default function AppSettings({
   const [iconUploadMessage, setIconUploadMessage] = React.useState("");
   const [chatEnterKeyNewline, setChatEnterKeyNewline] = React.useState(settings.chatEnterKeyNewline === true);
   const [globalCssTemplateCopied, setGlobalCssTemplateCopied] = React.useState(false);
+  const [serverAccessToken, setServerAccessToken] = React.useState(() => getAccessToken());
   const chatThemeFileInputRef = React.useRef<HTMLInputElement>(null);
   const desktopThemeFileInputRef = React.useRef<HTMLInputElement>(null);
   const [chatThemes, setChatThemes] = React.useState<ChatThemeEntry[]>(() => {
@@ -2844,6 +2846,26 @@ export default function AppSettings({
                     <span className={`absolute left-0.5 bg-white shadow-sm ${chatEnterKeyNewline ? "translate-x-[18px]" : "translate-x-0"}`} />
                   </button>
                 </div>
+              </div>
+
+              <div className="settings-section-header">服务器访问令牌</div>
+              <div className="bg-white p-5 rounded-[24px] border border-slate-100 shadow-sm space-y-3" data-access-token-settings>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800 tracking-wide">访问令牌（可选）</h4>
+                  <p className="text-[10px] text-slate-400 mt-1 leading-normal">服务器设置了 FANFANJI_ACCESS_TOKEN 时，在这里填相同的令牌，请求才会通过；本地自用、服务器没设令牌时留空即可。令牌只保存在这台设备的浏览器里，不进备份。</p>
+                </div>
+                <input
+                  type="password"
+                  value={serverAccessToken}
+                  autoComplete="off"
+                  placeholder="留空表示不带令牌"
+                  aria-label="服务器访问令牌"
+                  onChange={(event) => {
+                    setServerAccessToken(event.target.value);
+                    setAccessToken(event.target.value);
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-slate-400"
+                />
               </div>
 
               <div className="settings-section-header">自动生成</div>

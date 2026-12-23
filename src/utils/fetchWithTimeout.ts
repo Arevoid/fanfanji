@@ -1,3 +1,5 @@
+import { accessTokenHeaders } from "./accessToken";
+
 type ApiRequestErrorKind = "timeout" | "network" | "aborted";
 
 export class ApiRequestError extends Error {
@@ -61,7 +63,11 @@ export async function fetchWithTimeout(
   }, Math.max(1, timeoutMs));
 
   try {
-    return await fetchImplementation(input, { ...init, signal: controller.signal });
+    const tokenHeaders = accessTokenHeaders(input);
+    const headers = Object.keys(tokenHeaders).length
+      ? { ...Object.fromEntries(new Headers(init.headers).entries()), ...tokenHeaders }
+      : init.headers;
+    return await fetchImplementation(input, { ...init, headers, signal: controller.signal });
   } catch (error) {
     if (timedOut) {
       throw new ApiRequestError("timeout", `Request timed out after ${timeoutMs}ms.`, { timeoutMs, cause: error });

@@ -81,7 +81,7 @@ export default function ReadingStoryPlayShell(
       className="relative flex h-full flex-col overflow-hidden bg-[#0c0b0a] text-[#eee8df]"
       onClick={() => { if (panelsExpanded) setPanelsExpanded(false); }}
     >
-      <header className="relative z-30 flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0c0b0a]/95 px-3 py-2 backdrop-blur">
+      <header className="relative z-30 flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0c0b0a] px-3 py-2">
         <button
           type="button"
           onClick={props.onBack}
@@ -152,7 +152,7 @@ export default function ReadingStoryPlayShell(
             type="button"
             aria-expanded="false"
             onClick={() => setPanelsExpanded(true)}
-            className="flex h-10 items-center gap-2 rounded-full border border-white/10 bg-[#26221f]/95 px-3 text-[11px] font-bold shadow-lg backdrop-blur"
+            className="flex h-10 items-center gap-2 rounded-full border border-white/10 bg-[#26221f] px-3 text-[11px] font-bold shadow-lg"
           >
             <ChevronDown className="h-4 w-4 text-amber-300" />功能
           </button>
@@ -163,7 +163,7 @@ export default function ReadingStoryPlayShell(
                 key={panel.id}
                 type="button"
                 onClick={() => { setActivePanelId(panel.id); setPanelsExpanded(false); }}
-                className="flex h-10 items-center gap-2 rounded-full border border-white/10 bg-[#26221f]/95 px-3 text-[11px] font-bold shadow-lg backdrop-blur"
+                className="flex h-10 items-center gap-2 rounded-full border border-white/10 bg-[#26221f] px-3 text-[11px] font-bold shadow-lg"
               >
                 <span className="text-amber-300">{panel.icon}</span>
                 {panel.label}
@@ -175,7 +175,7 @@ export default function ReadingStoryPlayShell(
 
       <section
         aria-label="故事行动区"
-        className="relative z-30 shrink-0 border-t border-white/10 bg-[#12100e]/97 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-12px_35px_rgba(0,0,0,0.4)] backdrop-blur"
+        className="relative z-30 shrink-0 border-t border-white/10 bg-[#12100e] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-12px_35px_rgba(0,0,0,0.4)]"
       >
         <div className="mx-auto max-w-2xl">
           {props.choices.length > 0 && (

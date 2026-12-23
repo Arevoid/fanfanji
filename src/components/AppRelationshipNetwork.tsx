@@ -1087,7 +1087,7 @@ export default function AppRelationshipNetwork({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[#f6f4ef] text-[#332f2a]" data-theme-page="relationship-network">
-      <header className="relative z-30 flex shrink-0 items-center justify-between border-b border-[#e7e2d9] bg-[#faf9f6]/95 px-3 py-2 backdrop-blur-md">
+      <header className="relative z-30 flex shrink-0 items-center justify-between border-b border-[#e7e2d9] bg-[#faf9f6] px-3 py-2">
         <button type="button" onClick={onClose} className="app-nav-icon-button flex h-8 w-8 items-center justify-center" aria-label="返回主页">
           <ArrowLeft className="h-4 w-4" />
         </button>

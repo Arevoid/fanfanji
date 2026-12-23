@@ -1,4 +1,5 @@
 import type { McpDiscoveredTool, McpServerConfig, McpToolAccess, McpToolRequest, McpToolResult } from "../../domain/mcp/mcpTypes";
+import { accessTokenHeaders } from "../../utils/accessToken";
 
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 const MAX_RESULT_CHARS = 12_000;
@@ -60,7 +61,7 @@ async function fetchResponse(url: URL, body: unknown, options: { directFetch: bo
   const finalHeaders = applySessionHeaders(options.serverId, headers);
   const target = options.directFetch ? url.toString() : "/api/mcp-proxy";
   const requestBody = options.directFetch ? body : { url: url.toString(), body, headers: finalHeaders };
-  const response = await fetch(target, { method: "POST", headers: options.directFetch ? finalHeaders : { "Content-Type": "application/json" }, body: JSON.stringify(requestBody), signal: options.signal });
+  const response = await fetch(target, { method: "POST", headers: { ...(options.directFetch ? finalHeaders : { "Content-Type": "application/json" }), ...accessTokenHeaders(target) }, body: JSON.stringify(requestBody), signal: options.signal });
   const raw = await response.text();
   if (raw.length > MAX_RESPONSE_BYTES) throw new Error("MCP 返回内容过大，已拒绝读取。");
   if (!response.ok) throw new Error(`MCP 请求失败（${response.status}）：${raw.slice(0, 240)}`);
@@ -81,7 +82,7 @@ async function sendNotification(server: McpServerConfig, method: string, params:
   const finalHeaders = applySessionHeaders(server.id, headers);
   const target = server.directFetch ? url.toString() : "/api/mcp-proxy";
   const requestBody = server.directFetch ? { jsonrpc: "2.0", method, params } : { url: url.toString(), body: { jsonrpc: "2.0", method, params }, headers: finalHeaders };
-  await fetch(target, { method: "POST", headers: server.directFetch ? finalHeaders : { "Content-Type": "application/json" }, body: JSON.stringify(requestBody), signal });
+  await fetch(target, { method: "POST", headers: { ...(server.directFetch ? finalHeaders : { "Content-Type": "application/json" }), ...accessTokenHeaders(target) }, body: JSON.stringify(requestBody), signal });
 }
 
 async function initialize(server: McpServerConfig, signal?: AbortSignal): Promise<{ sessionId?: string }> {

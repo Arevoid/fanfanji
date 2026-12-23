@@ -1,4 +1,4 @@
-const CACHE_NAME = "fanfan-phone-0.0.0-abbe0ec13863";
+const CACHE_NAME = "fanfan-phone-0.0.0-bb55f9170942";
 const ASSETS_TO_CACHE = [
   "/",
   "/index.html",

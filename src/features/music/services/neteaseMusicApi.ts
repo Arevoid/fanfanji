@@ -1,4 +1,5 @@
 import { API_REQUEST_TIMEOUTS, describeApiRequestError, fetchWithTimeout, readResponseTextWithTimeout } from "../../../utils/fetchWithTimeout";
+import { getAccessToken } from "../../../utils/accessToken";
 import type {
   NeteaseAccount,
   NeteasePlayableTrack,
@@ -230,8 +231,11 @@ export const clearNeteaseMusicLibraryCache = (): void => {
   playlistTracksCache.clear();
 };
 
-export const getNeteaseTrackStreamUrl = (trackId: string, level: "standard" | "higher" | "exhigh" = "standard"): string =>
-  `/api/music/netease/tracks/${encodeURIComponent(trackId)}/stream?level=${encodeURIComponent(level)}`;
+export const getNeteaseTrackStreamUrl = (trackId: string, level: "standard" | "higher" | "exhigh" = "standard"): string => {
+  const token = getAccessToken();
+  const query = token ? `&access_token=${encodeURIComponent(token)}` : "";
+  return `/api/music/netease/tracks/${encodeURIComponent(trackId)}/stream?level=${encodeURIComponent(level)}${query}`;
+};
 
 export const getNeteaseLyrics = async (trackId: string): Promise<NeteaseLyrics> => {
   const payload = await requestJson(`/api/music/netease/tracks/${encodeURIComponent(trackId)}/lyrics`, { method: "GET" });

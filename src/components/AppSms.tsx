@@ -386,7 +386,7 @@ export default function AppSms({ activeIdentity, identities = [], characters, re
   const totalUnreadCount = previews.reduce((total, preview) => total + preview.unreadCount, 0);
 
   const header = (title: string, back?: () => void) => (
-    <header className="grid shrink-0 grid-cols-[40px_minmax(0,1fr)_40px] items-center border-b border-[var(--border)] bg-[var(--surface)]/95 px-3 py-2 text-[var(--text-primary)] backdrop-blur-xl">
+    <header className="grid shrink-0 grid-cols-[40px_minmax(0,1fr)_40px] items-center border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[var(--text-primary)]">
       <button type="button" onClick={back || onClose} className="app-nav-icon-button grid h-9 w-9 place-items-center" aria-label={back ? "返回" : "关闭短信"}>
         <ChevronLeft className="h-5 w-5" />
       </button>
@@ -429,7 +429,7 @@ export default function AppSms({ activeIdentity, identities = [], characters, re
 
       {page === "detail" && selectedCharacter && selectedTimeline && (
         <>
-          <header className="grid shrink-0 grid-cols-[40px_minmax(0,1fr)_40px] items-center border-b border-[var(--border)] bg-[var(--surface)]/95 px-3 py-2 text-[var(--text-primary)] backdrop-blur-xl">
+          <header className="grid shrink-0 grid-cols-[40px_minmax(0,1fr)_40px] items-center border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[var(--text-primary)]">
             <button type="button" onClick={() => setPage("list")} className="app-nav-icon-button grid h-9 w-9 place-items-center" aria-label="返回短信列表"><ChevronLeft className="h-5 w-5" /></button>
             <div className="min-w-0 text-center"><h1 className="truncate text-base font-bold tracking-tight text-[var(--text-primary)]">{selectedCharacter.name}</h1><p className="text-[10px] text-[var(--text-secondary)]">短信 · {selectedTimeline.mode === "unanchored" ? "未知时空" : selectedTimeline.label}</p></div>
             <button type="button" onClick={() => openSettings("detail")} className="app-nav-icon-button grid h-9 w-9 place-items-center" aria-label="短信设置"><Settings2 className="h-5 w-5" /></button>
